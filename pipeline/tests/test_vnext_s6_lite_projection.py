@@ -382,9 +382,9 @@ def test_apply_cli_requires_confirm() -> None:
 
 
 def test_content_md5_matches_sql_order() -> None:
-    rows = [("b", "x", "u2", 1, "v"), ("a", "y", "u1", 0, "v"), ("b", "z", "u3", 0, "v")]
-    text = "a\ty\tu1\t0\nb\tz\tu3\t0\nb\tx\tu2\t1"
-    assert applier.content_md5(rows) == hashlib.md5(text.encode()).hexdigest()
+    rows = [("b", "x", "u2", 1, None), ("a", "y", "u1", 0, "v"), ("b", "z", "u3", 0, "v")]
+    a, b = (hashlib.md5(t.encode()).hexdigest() for t in ("a\ty\tu1\t0\tv", "b\tz\tu3\t0\tv\nb\tx\tu2\t1\t"))
+    assert applier.content_md5(rows) == hashlib.md5((a + b).encode()).hexdigest()
 
 
 # --------------------------------------------------------------------------- percent-encoding (builder v2)

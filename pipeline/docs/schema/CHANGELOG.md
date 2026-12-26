@@ -22,6 +22,16 @@ Not applied. Spec: `docs/VNEXT_REBUILD_PLAN.md`, `docs/vnext/PROJECTION_SPEC.md`
 - Pre-release: available only as MOCK in `vnext_preview.building_images` on the
   `dev-ksangjo` branch (`engine = 'mock_preview'`).
 
+## [ready, not applied] `building_images` vnext-s6-labels-v1 — classification and typed covers
+
+Waits for the load to test, then the user's approval for live.
+
+- **Changed columns:** all classification columns, `is_cover_default`, `cover_slot`, `engine`, `engine_version`,
+  `projection_version`. Field descriptions: `docs/HANDOFF_ARCHIBE_DB.md` §5.4.
+- **Rows:** 699,038 before and after; 684,531 classified. Ids, urls and order unchanged. Schema and the other tables unchanged.
+- **Going back:** apply the S6-lite artifact with the same loader.
+- Counts, hashes and local rehearsal: `.claude/ops/jobs/20261227_vnext_s6_labels.md`.
+
 ## 2026-10-26 — added `public.building_images` (vnext-s6-lite-v1, unclassified)
 
 - **Added:** `public.building_images` per `docs/vnext/BUILDING_IMAGES_DDL_v1_1.sql` (v1 shape;

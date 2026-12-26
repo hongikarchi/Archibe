@@ -9,6 +9,7 @@ canonical/match_phash_check.py -text whitespace=cr-at-eol
 canonical/vnext_country_norm.py -text whitespace=cr-at-eol
 canonical/vnext_identity_candidates.py -text whitespace=cr-at-eol
 canonical/vnext_identity_candidates_v2.py -text whitespace=cr-at-eol
+docs/vnext/BUILDING_IMAGES_DDL_v1_1.sql -text
 docs/vnext/CONTRACT_GALLERY_SEMANTICS.md -text
 docs/vnext/CONTRACT_IDENTITY.md -text whitespace=cr-at-eol
 docs/vnext/IDENTITY_N100_PROTOCOL.md -text whitespace=cr-at-eol

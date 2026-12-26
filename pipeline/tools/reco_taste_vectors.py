@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Taste vectors for the result page: one 384-number vector per live building, from its text AND its photographs.
+
+  build  text vector (same recipe as canonical_v2_buildings.embedding) + average SigLIP2 photo vector, each centred and
+         scaled to length 1, joined in equal parts, reduced to 384 numbers. Reads local files only, no paid calls.
+  apply  load the built file into public.building_taste_vectors. DRY-RUN BY DEFAULT (rolls back).
+
+`embedding` stays as it is: the swipe phase has thresholds tuned to it. Only the result page reads the new table, and only
+with RECOMMENDATION['result_taste_vectors_enabled'] on. Going back = that setting off (or DROP TABLE; nothing else reads it).
+Measurement: docs/research/2026-12-27-recommendation-baseline.md, tools/reco_eval.py.
+
+  python tools/reco_taste_vectors.py build --data <data dir> --gallery <building_images.jsonl> --out <folder>
+  python tools/reco_taste_vectors.py apply --vectors <folder> --dsn-env DEV_DATABASE_URL [--apply --confirm-db-write]
+"""
+import argparse
+import hashlib
+import io
+import json
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from embed_strict import make_embedding_text  # noqa: E402
+
+SNAPSHOT = "canonical/legacy_neon_snapshot_2026q3.jsonl"
+PHOTO_VECTORS = "s3_full_v1/full/emb"
+TEXT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+DIM = 384
+JSON_COLUMNS = ("image_derived", "typology_tags", "material_visual", "architect_canonical_ids", "source_refs")
+TABLE = "public.building_taste_vectors"
+DDL = f"""
+CREATE TABLE IF NOT EXISTS {TABLE} (
+    canonical_bld_id TEXT PRIMARY KEY REFERENCES public.canonical_v2_buildings(canonical_bld_id) ON DELETE CASCADE,
+    taste_vector     vector({DIM}) NOT NULL
+);
+GRANT SELECT ON {TABLE} TO make_web;
+"""
+INDEX = "idx_building_taste_vectors_hnsw"   # same kind as on canonical_v2_buildings.embedding
+
+
+def live_buildings(data: Path) -> list[dict]:
+    rows = []
+    with open(data / SNAPSHOT, encoding="utf-8") as f:
+        for row in map(json.loads, f):
+            if row["is_publishable"] and row.get("display_cover_url"):
+                for column in JSON_COLUMNS:   # the snapshot keeps these as text
+                    if isinstance(row.get(column), str):
+                        row[column] = json.loads(row[column])
+                rows.append(row)
+    return rows
+
+
+def text_vectors(rows: list[dict], model: str) -> np.ndarray:
+    """What SentenceTransformer.encode gives for this model: mean of the token vectors, text cut at 128 tokens."""
+    import torch
+    from transformers import AutoModel, AutoTokenizer
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    tokenizer = AutoTokenizer.from_pretrained(model)
+    net = AutoModel.from_pretrained(model).to(device).eval()
+    texts = [make_embedding_text(r) for r in rows]
+    order = np.argsort([len(t) for t in texts])
+    out = np.zeros((len(rows), DIM), np.float32)
+    with torch.inference_mode():
+        for start in range(0, len(rows), 256):
+            pick = order[start:start + 256]
+            batch = tokenizer([texts[i] for i in pick], padding=True, truncation=True, max_length=128,
+                              return_tensors="pt").to(device)
+            hidden, mask = net(**batch).last_hidden_state, batch.attention_mask[..., None]
+            out[pick] = ((hidden * mask).sum(1) / mask.sum(1)).cpu().numpy()
+    return out
+
+
+def photo_vectors(ids: list[str], gallery: Path, folder: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Average SigLIP2 vector of each building's photographs. Picture number = line number in the gallery file."""
+    at = {b: i for i, b in enumerate(ids)}
+    with open(gallery, encoding="utf-8") as f:
+        owner = np.array([at.get(r["canonical_bld_id"], -1) if r["medium"] == "photograph" else -1
+                          for r in map(json.loads, f)])
+    total, count = np.zeros((len(ids), 1152), np.float32), np.zeros(len(ids), np.int32)
+    for path in sorted(folder.glob("*.npy")):
+        numbers = json.loads(path.with_suffix(".index.json").read_text(encoding="utf-8"))["img_idx"]
+        building = owner[numbers]
+        use = building >= 0
+        np.add.at(total, building[use], np.load(path)[use].astype(np.float32))
+        np.add.at(count, building[use], 1)
+    return total / np.maximum(count, 1)[:, None], count
+
+
+def centred(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Subtract the average, scale to length 1; a building without data stays all zero."""
+    has = np.linalg.norm(x, axis=1) > 0
+    mean = x[has].mean(0)
+    out = np.zeros_like(x)
+    out[has] = x[has] - mean
+    return unit(out), mean
+
+
+def unit(x: np.ndarray) -> np.ndarray:
+    return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
+
+
+def join(text: np.ndarray, photo: np.ndarray) -> dict[str, np.ndarray]:
+    text_c, text_mean = centred(text)
+    photo_c, photo_mean = centred(photo)
+    both = np.hstack([text_c, photo_c]) * 0.5 ** 0.5
+    _, directions = np.linalg.eigh((both.T @ both).astype(np.float64))
+    projection = directions[:, -DIM:].astype(np.float32)
+    # The averages and the projection are kept so that new buildings can be placed in the same space.
+    return dict(taste=unit(both @ projection), text_mean=text_mean, photo_mean=photo_mean, projection=projection)
+
+
+def sha256(path: Path) -> str:
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def build(args) -> dict:
+    rows = live_buildings(args.data)
+    ids = [r["canonical_bld_id"] for r in rows]
+    text = text_vectors(rows, args.model)
+    photo, count = photo_vectors(ids, args.gallery, args.data / PHOTO_VECTORS)
+    args.out.mkdir(parents=True, exist_ok=True)
+    np.savez(args.out / "taste_vectors.npz", ids=np.array(ids), text=text, **join(text, photo))
+    manifest = {"buildings": len(ids), "without_photograph": int((count == 0).sum()), "text_model": TEXT_MODEL,
+                "inputs": {"snapshot": sha256(args.data / SNAPSHOT), "gallery": sha256(args.gallery)},
+                "sha256": sha256(args.out / "taste_vectors.npz")}
+    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8", newline="\n")
+    return manifest
+
+
+def load(conn, ids, vectors, *, apply: bool) -> dict:
+    """Replace the whole table in one transaction; roll back unless every check passes and apply is asked for."""
+    lines = "".join(f"{b}\t[{','.join('%.9g' % x for x in v)}]\n" for b, v in zip(ids, vectors))
+    result = {"mode": "apply" if apply else "dry-run", "vectors": len(ids), "committed": False}
+    try:
+        with conn.cursor() as cur:
+            cur.execute(DDL)
+            cur.execute(f"SELECT count(*) FROM {TABLE}")
+            result["before"] = cur.fetchone()[0]
+            cur.execute(f"DELETE FROM {TABLE}")
+            cur.execute(f"DROP INDEX IF EXISTS public.{INDEX}")   # quicker to build once, after the rows
+            cur.copy_expert(f"COPY {TABLE} FROM STDIN", io.StringIO(lines))   # the foreign key refuses unknown buildings
+            cur.execute(f"SELECT count(*), count(*) FILTER (WHERE abs(vector_norm(taste_vector) - 1) < 1e-4) FROM {TABLE}")
+            result["after"], result["length_one"] = cur.fetchone()
+            cur.execute("SELECT count(*) FROM public.canonical_v2_buildings b WHERE is_publishable AND NOT EXISTS "
+                        f"(SELECT 1 FROM {TABLE} t WHERE t.canonical_bld_id = b.canonical_bld_id)")
+            result["live_without_vector"] = cur.fetchone()[0]
+            cur.execute(f"CREATE INDEX {INDEX} ON {TABLE} USING hnsw (taste_vector vector_cosine_ops)")
+            cur.execute(f"ANALYZE {TABLE}")
+        result["passed"] = result["after"] == result["length_one"] == len(ids)
+        if apply and result["passed"]:
+            conn.commit()
+            result["committed"] = True
+    finally:
+        conn.rollback()
+    return result
+
+
+def apply_command(args) -> dict:
+    if args.apply and not args.confirm_db_write:
+        raise SystemExit("--apply needs --confirm-db-write")
+    import psycopg2
+
+    path = args.vectors / "taste_vectors.npz"
+    if sha256(path) != json.loads((args.vectors / "manifest.json").read_text(encoding="utf-8"))["sha256"]:
+        raise SystemExit("taste_vectors.npz is not the file its manifest describes")
+    dsn = os.environ.get(args.dsn_env)
+    if not dsn:
+        raise SystemExit(f"env var {args.dsn_env} is empty (value never printed)")
+    z = np.load(path)
+    conn = psycopg2.connect(dsn)
+    try:
+        return load(conn, z["ids"], z["taste"], apply=args.apply)
+    finally:
+        conn.close()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(required=True)
+    b = commands.add_parser("build")
+    b.add_argument("--data", type=Path, required=True)
+    b.add_argument("--gallery", type=Path, required=True)
+    b.add_argument("--out", type=Path, required=True)
+    b.add_argument("--model", default=TEXT_MODEL, help="model name or a local folder with the same model")
+    b.set_defaults(run=build)
+    a = commands.add_parser("apply")
+    a.add_argument("--vectors", type=Path, required=True)
+    a.add_argument("--dsn-env", required=True)
+    a.add_argument("--apply", action="store_true")
+    a.add_argument("--confirm-db-write", action="store_true")
+    a.set_defaults(run=apply_command)
+    args = parser.parse_args()
+    print(json.dumps(args.run(args), indent=1))
+
+
+if __name__ == "__main__":
+    main()

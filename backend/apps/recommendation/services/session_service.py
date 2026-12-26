@@ -28,7 +28,7 @@ from ..perf_timing import stage
 from ..views._shared import _progress, _liked_id_only
 from ..taste_start import session_pool, session_selector
 from ..taste_start.tag_io import parse_tags
-from .hydration import hydrate_like_vectors
+from .hydration import hydrate_like_vectors, taste_like_vectors
 from .swipe_service import _build_action_card
 
 logger = logging.getLogger('apps.recommendation')
@@ -707,15 +707,19 @@ def build_predicted_cards(session):
     """
     # Hydrate like_vectors once; reused by all MMR / DPP calls below.
     _hydrated_lv_result = hydrate_like_vectors(session) if session.like_vectors else []
+    # MMR ranks in the text + photograph space when that is on and the likes have such vectors.
+    _taste_likes = taste_like_vectors(session) if RC['result_taste_vectors_enabled'] else []
+    _mmr_likes = _taste_likes or _hydrated_lv_result
 
     # Use MMR-diversified results when like_vectors available
-    if _hydrated_lv_result:
+    if _mmr_likes:
         predicted_cards = engine.get_top_k_mmr(
-            _hydrated_lv_result,
+            _mmr_likes,
             session.exposed_ids,
             k=RC['top_k_results'],
             round_num=session.current_round,
             multimodal_floor=session.multimodal_floor,
+            taste=bool(_taste_likes),
         )
     else:
         predicted_cards = engine.get_top_k_results(
@@ -732,11 +736,12 @@ def build_predicted_cards(session):
     if _overfetch_mult > 1 and _hydrated_lv_result:
         # Re-fetch with larger k via the MMR branch (already used when like_vectors exist)
         predicted_cards = engine.get_top_k_mmr(
-            _hydrated_lv_result,
+            _mmr_likes,
             session.exposed_ids,
             k=RC['top_k_results'] * _overfetch_mult,
             round_num=session.current_round,
             multimodal_floor=session.multimodal_floor,
+            taste=bool(_taste_likes),
         )
 
     # Capture initial cosine order BEFORE any reorder (needed for RRF composition)

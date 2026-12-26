@@ -441,6 +441,8 @@ RECOMMENDATION = {
     'taste_v2_pool_refresh_threshold': 20,      # refill the pool when unexposed candidates drop below
     'decay_rate': 0.05,              # gamma -- recency weight decay
     'mmr_penalty': 0.3,              # lambda -- diversity penalty
+    'result_taste_vectors_enabled': False,  # result page: rank by building_taste_vectors (text + photographs) instead of the text embedding
+    'result_taste_mmr_penalty': 0.1,  # diversity penalty when result_taste_vectors_enabled is on (measured on half A of the collections)
     'taste_pool_overfetch': 3,       # promote-to-taste pool: HNSW neighbours fetched = overfetch * pool target, MMR-downsampled to target
     'taste_pool_mmr_penalty': 1.0,   # promote-to-taste pool: diversity penalty in the MMR down-sample (measured: 0.3 barely moved pairwise similarity)
     'taste_pool_random_fraction': 0.2,  # promote-to-taste pool: share of uniformly random buildings kept for swipe-phase exploration

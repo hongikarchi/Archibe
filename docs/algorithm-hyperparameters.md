@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — DO NOT EDIT. Source: backend/config/settings.py RECOMMENDATION dict. -->
 <!-- Regenerate: python tools/gen-hyperparams.py   (CI fails if this file is stale) -->
 
-Generated from `backend/config/settings.py` `RECOMMENDATION` — **102 parameters**.
+Generated from `backend/config/settings.py` `RECOMMENDATION` — **104 parameters**.
 Values here are what production runs with (environment overrides are marked `env`).
 The *meaning* column is the inline comment on each key in `settings.py`; to document a
 parameter, comment it there. Design intent and phase semantics: `docs/algorithm.md`.
@@ -32,6 +32,8 @@ parameter, comment it there. Design intent and phase semantics: `docs/algorithm.
 | `taste_v2_pool_refresh_threshold` | 20 | int | refill the pool when unexposed candidates drop below |
 | `decay_rate` | 0.05 | float | gamma -- recency weight decay |
 | `mmr_penalty` | 0.3 | float | lambda -- diversity penalty |
+| `result_taste_vectors_enabled` | False | bool | result page: rank by building_taste_vectors (text + photographs) instead of the text embedding |
+| `result_taste_mmr_penalty` | 0.1 | float | diversity penalty when result_taste_vectors_enabled is on (measured on half A of the collections) |
 | `convergence_threshold` | 0.13 | float | epsilon -- tuned for convergence inside the 10-swipe target window |
 | `convergence_window` | 3 | int | consecutive pref-vector deltas below epsilon required to declare convergence |
 | `target_swipes` | 10 | int | product goal: taste should be captured within ~10 swipes |

@@ -162,7 +162,21 @@ def hydrate_like_vectors(session):
     return [r for r in result if r is not None]
 
 
-def _batch_fetch_embeddings(bld_ids):
+def taste_like_vectors(session):
+    """The session's likes in the text + photograph space of building_taste_vectors.
+
+    Same shape as hydrate_like_vectors. Likes without a taste vector are left out; [] when
+    there are none (or the table is missing), and the caller then ranks by the text embedding.
+    """
+    likes = [e for e in session.like_vectors or [] if isinstance(e, dict) and 'id' in e]
+    fetched = _batch_fetch_embeddings([e['id'] for e in likes], 'taste_vector', 'building_taste_vectors')
+    return [
+        {'embedding': fetched[e['id']], 'round': e.get('round', 0)}
+        for e in likes if e['id'] in fetched
+    ]
+
+
+def _batch_fetch_embeddings(bld_ids, column='embedding', table='canonical_v2_buildings'):
     """Batch-fetch embeddings from buildings DB for a list of ids.
 
     Returns dict {canonical_bld_id: list[float]}.
@@ -187,8 +201,8 @@ def _batch_fetch_embeddings(bld_ids):
     try:
         with connections['buildings'].cursor() as cur:
             cur.execute(
-                f'SELECT canonical_bld_id, embedding::text'
-                f' FROM canonical_v2_buildings'
+                f'SELECT canonical_bld_id, {column}::text'
+                f' FROM {table}'
                 f' WHERE canonical_bld_id IN ({placeholders})',
                 list(bld_ids),
             )

@@ -46,6 +46,7 @@
 | 대상 | 스키마 소유 | 데이터 쓰기 | 비고 |
 |---|---|---|---|
 | `archi_data.public.*` (6개 테이블, `building_images` 2026-10-26 추가) | **make_db (owner)** — 로더 DDL | **owner의 로더만** | 서비스는 SELECT 전용(`make_web`). 서비스 쪽 Django router가 마이그레이션 차단 |
+| `archi_data.public.building_taste_vectors` (결과 화면 추천용 벡터. 준비만 됨, 아직 어디에도 없음) | make_db (owner) — `tools/reco_taste_vectors.py` | owner의 로더만 | `RESULT_TASTE_VECTORS_ENABLED=true`일 때만 서비스가 읽는다. 실제 데이터베이스에는 사용자가 이름을 들어 승인한 뒤에만 넣는다 |
 | `archi_data.vnext_preview.*` | make_db (owner) | owner의 seed 스크립트 (dev 브랜치에만 존재) | 실험/사전공개용. prod에는 없음 |
 | `user_data.*` | **archi-tinder Django migrations** | 서비스 런타임(`make_web_app`) | 스키마 변경은 PR의 마이그레이션 파일로만 |
 
@@ -284,6 +285,7 @@ WHERE canonical_bld_id = %(bld)s ORDER BY sort_order;
 | C11 | `building_images` 분류·커버 컬럼이 비어 있음 (`vnext-s6-lite-v1`인 동안. 다음 릴리스에서 채움, §5.4) | 필터에 쓰지 말 것. 갤러리 순서는 `ORDER BY sort_order`, 커버는 `display_cover_url` |
 | C12 | `building_images`는 Divisare·Architizer 이미지만 | 행이 없는 건물은 `all_images` fallback (`LEFT JOIN`) |
 | C13 | FK가 ON DELETE CASCADE — 부모 행 삭제 시 이미지 행도 삭제됨 | owner: 건물 로더 재-upsert(삭제 포함) 후 `tools/vnext_building_images_apply.py` 재실행 |
+| C14 | `building_taste_vectors`도 FK가 ON DELETE CASCADE이고, 벡터가 없는 건물은 추천 결과에 나오지 않음 | owner: 건물 로더 재-upsert(삭제·추가 포함) 후 `tools/reco_taste_vectors.py build`와 `apply`를 다시 실행. 빠진 건물이 있으면 넣기를 거부한다 |
 
 ## 8. DEV/PROD 일관성 규칙 (필수)
 

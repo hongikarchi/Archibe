@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Taste vectors for the result page: one 384-number vector per live building, from its text AND its photographs.
 
-  build  text vector (same recipe as canonical_v2_buildings.embedding) + average SigLIP2 photo vector, each centred and
-         scaled to length 1, joined in equal parts, reduced to 384 numbers. Reads local files only, no paid calls.
+  build  text vector (same recipe as canonical_v2_buildings.embedding) + average SigLIP2 photo vector, each centred, with
+         half of what the buildings of one country have in common taken away, scaled to length 1, joined in equal parts,
+         reduced to 384 numbers. Reads local files only, no paid calls.
   apply  load the built file into public.building_taste_vectors. DRY-RUN BY DEFAULT (rolls back).
 
-`embedding` stays as it is: the swipe phase has thresholds tuned to it. Only the result page reads the new table, and only
-with RECOMMENDATION['result_taste_vectors_enabled'] on. Going back = that setting off (or DROP TABLE; nothing else reads it).
+`embedding` stays as it is: the swipe phase has thresholds tuned to it. Only the result page and the board recommendations
+read the new table, and only with RESULT_TASTE_VECTORS_ENABLED=true. Going back = that setting off, then DROP TABLE if wanted.
+A load fills a second table and swaps the names at the end, so readers never wait for it. A live building without a vector
+would silently never be recommended: the load then refuses (--allow-missing loads anyway). After a building load that
+deletes rows, load again: the foreign key deletes their vectors too.
 Measurement: docs/research/2026-12-27-recommendation-baseline.md, tools/reco_eval.py.
 
   python tools/reco_taste_vectors.py build --data <data dir> --gallery <building_images.jsonl> --out <folder>
@@ -29,16 +33,28 @@ SNAPSHOT = "canonical/legacy_neon_snapshot_2026q3.jsonl"
 PHOTO_VECTORS = "s3_full_v1/full/emb"
 TEXT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 DIM = 384
+PLACE_SHARE = 0.5     # share of the country average taken away: 0 gave three times as many one-country lists
+PLACE_PRIOR = 20      # a country with few buildings loses less: n / (n + 20)
 JSON_COLUMNS = ("image_derived", "typology_tags", "material_visual", "architect_canonical_ids", "source_refs")
 TABLE = "public.building_taste_vectors"
-DDL = f"""
-CREATE TABLE IF NOT EXISTS {TABLE} (
-    canonical_bld_id TEXT PRIMARY KEY REFERENCES public.canonical_v2_buildings(canonical_bld_id) ON DELETE CASCADE,
+NEW = TABLE + "_new"
+CREATE_NEW = f"""
+CREATE TABLE {NEW} (
+    canonical_bld_id TEXT CONSTRAINT building_taste_vectors_new_pkey PRIMARY KEY
+                     CONSTRAINT building_taste_vectors_building_fkey
+                     REFERENCES public.canonical_v2_buildings(canonical_bld_id) ON DELETE CASCADE,
     taste_vector     vector({DIM}) NOT NULL
 );
-GRANT SELECT ON {TABLE} TO make_web;
+GRANT SELECT ON {NEW} TO make_web;
 """
-INDEX = "idx_building_taste_vectors_hnsw"   # same kind as on canonical_v2_buildings.embedding
+INDEX_NEW = f"CREATE INDEX building_taste_vectors_new_hnsw ON {NEW} USING hnsw (taste_vector vector_cosine_ops)"
+SWAP = f"""
+SET LOCAL lock_timeout = '5s';
+DROP TABLE IF EXISTS {TABLE};
+ALTER TABLE {NEW} RENAME TO building_taste_vectors;
+ALTER INDEX public.building_taste_vectors_new_pkey RENAME TO building_taste_vectors_pkey;
+ALTER INDEX public.building_taste_vectors_new_hnsw RENAME TO building_taste_vectors_hnsw;
+"""
 
 
 def live_buildings(data: Path) -> list[dict]:
@@ -87,7 +103,7 @@ def photo_vectors(ids: list[str], gallery: Path, folder: Path) -> tuple[np.ndarr
         use = building >= 0
         np.add.at(total, building[use], np.load(path)[use].astype(np.float32))
         np.add.at(count, building[use], 1)
-    return total / np.maximum(count, 1)[:, None], count
+    return total / np.maximum(count, 1)[:, None].astype(np.float32), count
 
 
 def centred(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -99,18 +115,33 @@ def centred(x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return unit(out), mean
 
 
+def less_place(x: np.ndarray, country: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Take away part of the country averages of centred vectors, so that a list does not gather in one country."""
+    has = np.linalg.norm(x, axis=1) > 0
+    names, number = np.unique(country, return_inverse=True)
+    taken = np.zeros((len(names), x.shape[1]), np.float32)
+    for c in range(len(names)):
+        own = x[has & (number == c)]
+        if len(own):
+            taken[c] = PLACE_SHARE * len(own) / (len(own) + PLACE_PRIOR) * own.mean(0)
+    return unit(x - taken[number]) * has[:, None], taken
+
+
 def unit(x: np.ndarray) -> np.ndarray:
     return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
 
 
-def join(text: np.ndarray, photo: np.ndarray) -> dict[str, np.ndarray]:
+def join(text: np.ndarray, photo: np.ndarray, country: np.ndarray) -> dict[str, np.ndarray]:
     text_c, text_mean = centred(text)
     photo_c, photo_mean = centred(photo)
-    both = np.hstack([text_c, photo_c]) * 0.5 ** 0.5
+    text_c, text_place = less_place(text_c, country)
+    photo_c, photo_place = less_place(photo_c, country)
+    both = np.hstack([text_c, photo_c]) * np.float32(0.5 ** 0.5)
     _, directions = np.linalg.eigh((both.T @ both).astype(np.float64))
     projection = directions[:, -DIM:].astype(np.float32)
     # The averages and the projection are kept so that new buildings can be placed in the same space.
-    return dict(taste=unit(both @ projection), text_mean=text_mean, photo_mean=photo_mean, projection=projection)
+    return dict(taste=unit(both @ projection), text_mean=text_mean, photo_mean=photo_mean, projection=projection,
+                countries=np.unique(country), text_place=text_place, photo_place=photo_place)
 
 
 def sha256(path: Path) -> str:
@@ -123,8 +154,9 @@ def build(args) -> dict:
     ids = [r["canonical_bld_id"] for r in rows]
     text = text_vectors(rows, args.model)
     photo, count = photo_vectors(ids, args.gallery, args.data / PHOTO_VECTORS)
+    country = np.array([r.get("location_country") or "" for r in rows])
     args.out.mkdir(parents=True, exist_ok=True)
-    np.savez(args.out / "taste_vectors.npz", ids=np.array(ids), text=text, **join(text, photo))
+    np.savez(args.out / "taste_vectors.npz", ids=np.array(ids), text=text, **join(text, photo, country))
     manifest = {"buildings": len(ids), "without_photograph": int((count == 0).sum()), "text_model": TEXT_MODEL,
                 "inputs": {"snapshot": sha256(args.data / SNAPSHOT), "gallery": sha256(args.gallery)},
                 "sha256": sha256(args.out / "taste_vectors.npz")}
@@ -132,29 +164,28 @@ def build(args) -> dict:
     return manifest
 
 
-def load(conn, ids, vectors, *, apply: bool) -> dict:
-    """Replace the whole table in one transaction; roll back unless every check passes and apply is asked for."""
+def load(conn, ids, vectors, *, apply: bool, allow_missing: bool = False) -> dict:
+    """Fill a new table and swap it in, one transaction; roll back unless every check passes and apply is asked for."""
     lines = "".join(f"{b}\t[{','.join('%.9g' % x for x in v)}]\n" for b, v in zip(ids, vectors))
     result = {"mode": "apply" if apply else "dry-run", "vectors": len(ids), "committed": False}
     try:
         with conn.cursor() as cur:
-            cur.execute(DDL)
-            cur.execute(f"SELECT count(*) FROM {TABLE}")
-            result["before"] = cur.fetchone()[0]
-            cur.execute(f"DELETE FROM {TABLE}")
-            cur.execute(f"DROP INDEX IF EXISTS public.{INDEX}")   # quicker to build once, after the rows
-            cur.copy_expert(f"COPY {TABLE} FROM STDIN", io.StringIO(lines))   # the foreign key refuses unknown buildings
-            cur.execute(f"SELECT count(*), count(*) FILTER (WHERE abs(vector_norm(taste_vector) - 1) < 1e-4) FROM {TABLE}")
+            cur.execute(CREATE_NEW)
+            cur.copy_expert(f"COPY {NEW} FROM STDIN", io.StringIO(lines))   # the foreign key refuses unknown buildings
+            cur.execute(f"SELECT count(*), count(*) FILTER (WHERE abs(vector_norm(taste_vector) - 1) < 1e-4) FROM {NEW}")
             result["after"], result["length_one"] = cur.fetchone()
             cur.execute("SELECT count(*) FROM public.canonical_v2_buildings b WHERE is_publishable AND NOT EXISTS "
-                        f"(SELECT 1 FROM {TABLE} t WHERE t.canonical_bld_id = b.canonical_bld_id)")
+                        f"(SELECT 1 FROM {NEW} t WHERE t.canonical_bld_id = b.canonical_bld_id)")
             result["live_without_vector"] = cur.fetchone()[0]
-            cur.execute(f"CREATE INDEX {INDEX} ON {TABLE} USING hnsw (taste_vector vector_cosine_ops)")
-            cur.execute(f"ANALYZE {TABLE}")
-        result["passed"] = result["after"] == result["length_one"] == len(ids)
-        if apply and result["passed"]:
-            conn.commit()
-            result["committed"] = True
+            result["passed"] = (result["after"] == result["length_one"] == len(ids)
+                                and (allow_missing or not result["live_without_vector"]))
+            if result["passed"]:
+                cur.execute(INDEX_NEW)
+                cur.execute(f"ANALYZE {NEW}")
+                if apply:
+                    cur.execute(SWAP)
+                    conn.commit()
+                    result["committed"] = True
     finally:
         conn.rollback()
     return result
@@ -174,7 +205,7 @@ def apply_command(args) -> dict:
     z = np.load(path)
     conn = psycopg2.connect(dsn)
     try:
-        return load(conn, z["ids"], z["taste"], apply=args.apply)
+        return load(conn, z["ids"], z["taste"], apply=args.apply, allow_missing=args.allow_missing)
     finally:
         conn.close()
 
@@ -193,9 +224,12 @@ def main() -> None:
     a.add_argument("--dsn-env", required=True)
     a.add_argument("--apply", action="store_true")
     a.add_argument("--confirm-db-write", action="store_true")
+    a.add_argument("--allow-missing", action="store_true", help="load although some live buildings have no vector")
     a.set_defaults(run=apply_command)
     args = parser.parse_args()
-    print(json.dumps(args.run(args), indent=1))
+    result = args.run(args)
+    print(json.dumps(result, indent=1))
+    sys.exit(0 if result.get("passed", True) else 1)
 
 
 if __name__ == "__main__":

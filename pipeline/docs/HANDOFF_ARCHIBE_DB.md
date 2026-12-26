@@ -198,6 +198,23 @@
 - 기존 `all_images` 대비: 동일 670,121 / 신규 28,917 / 빠짐 179,274 (대부분 Archello 153,563 + Metalocus 4,366, Divisare 브라우저 비호환 원본 pdf/tiff 등 포함).
 - 분류값이 채워지는 시점(S3)에 같은 테이블에 값이 들어간다. 컬럼 모양은 바뀌지 않는다.
 
+**다음 릴리스 `vnext-s6-labels-v1` (파일 준비됨, 2026-12-27. test·prod에는 아직 없음).** 행 수, ID, URL, `sort_order`는 그대로이고 비어 있던 컬럼만 채운다.
+지금 어느 릴리스인지는 `SELECT DISTINCT projection_version FROM building_images`로 확인한다.
+
+| 컬럼 | 채워지는 값 | 예 |
+|---|---|---|
+| `medium` | 사진·도면·렌더링·모형 구분. 684,531행 | `photograph` 554,711 / `drawing` 97,785 / `rendering` 25,720 / `physical_model` 6,315 |
+| `semantic_type[]` | 무엇을 보여주는지. 여러 개일 수 있음 | `{interior}`, `{exterior_overall,aerial}` |
+| `spatial_context`, `framing_scale`, `camera_angle`, `project_state`, `project_legibility` | 실내외, 거리, 시점, 완공 여부, 건물이 읽히는 정도 | `interior`, `overall`, `eye_level`, `visibly_finished`, `high` |
+| `drawing_kind` | 도면 종류. 도면이 아니면 NULL | `plan`, `section` |
+| `cover_slot[]` | 종류별 대표 사진. 건물마다 종류당 최대 1장 | exterior 26,228동 / interior 31,799 / drawing 20,393 / aerial 4,343 / detail 32,272 |
+| `is_cover_default` | 기본 대표 사진. **사진(`photograph`)에만** 붙음 | 35,933동. 나머지는 `display_cover_url`을 쓴다 |
+| `engine`, `engine_version` | 분류한 모델 | codex 재분류 76,102행, 나머지는 로컬 모델 |
+
+- 분류가 비어 있는 행이 14,507개 남는다 (범위 밖 12,200, 종류를 정하지 못함 2,059, 실패 248). `medium IS NULL`이면 "분류 없음"으로 다룬다.
+- 분류는 모델이 붙인 값이다. 거르는 조건보다 순서를 정하는 데 먼저 쓴다.
+- 작업 기록: `.claude/ops/jobs/20261227_vnext_s6_labels.md`.
+
 ## 6. 샘플 SQL
 
 ```sql
@@ -264,7 +281,7 @@ WHERE canonical_bld_id = %(bld)s ORDER BY sort_order;
 | C8 | `display_cover_url` NULL 203행 | 서빙 쿼리에 `display_cover_url IS NOT NULL` |
 | C9 | 서빙 커버는 `display_cover_url` (`cover_image_url_default`와 대부분 다름) | 커버엔 항상 display_cover_url |
 | C10 | `canonical_v2_architects.email` 항상 NULL | UI에 노출하지 말 것 |
-| C11 | `building_images` 분류·커버 컬럼이 비어 있음 (S3 전) | 필터에 쓰지 말 것. 갤러리 순서는 `ORDER BY sort_order`, 커버는 `display_cover_url` |
+| C11 | `building_images` 분류·커버 컬럼이 비어 있음 (`vnext-s6-lite-v1`인 동안. 다음 릴리스에서 채움, §5.4) | 필터에 쓰지 말 것. 갤러리 순서는 `ORDER BY sort_order`, 커버는 `display_cover_url` |
 | C12 | `building_images`는 Divisare·Architizer 이미지만 | 행이 없는 건물은 `all_images` fallback (`LEFT JOIN`) |
 | C13 | FK가 ON DELETE CASCADE — 부모 행 삭제 시 이미지 행도 삭제됨 | owner: 건물 로더 재-upsert(삭제 포함) 후 `tools/vnext_building_images_apply.py` 재실행 |
 

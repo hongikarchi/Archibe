@@ -214,6 +214,11 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # Callers without an account are counted by address. One proxy (CloudFront)
+    # stands before the server and adds the visitor's address as the LAST entry of
+    # X-Forwarded-For; whatever the visitor put in front of it is not looked at.
+    # One more proxy = one more here, or all visitors share one count.
+    'NUM_PROXIES': 1,
     'DEFAULT_THROTTLE_RATES': {
         # Scoped throttle for the anonymous image-load telemetry beacon.
         # Budget: ~1-2 images/card × 30 swipes/min = 60-90 events/min; 120/min is a safe cap.

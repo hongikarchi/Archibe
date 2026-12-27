@@ -73,3 +73,42 @@ class TestRecommendationThrottles:
         )
         scopes = [LLMSearchThrottle.scope, ReportGenerateThrottle.scope, ReportImageThrottle.scope]
         assert len(scopes) == len(set(scopes)), f"Duplicate scopes: {scopes}"
+
+
+class TestVisitorAddress:
+    """Callers without an account are counted by the address the proxy saw (#490)."""
+
+    @staticmethod
+    def _allowed(**meta):
+        from django.contrib.auth.models import AnonymousUser
+        from rest_framework.request import Request
+        from rest_framework.test import APIRequestFactory
+        from apps.recommendation.throttles import ArchitectRecommendationsThrottle
+
+        request = Request(APIRequestFactory().get('/', **meta))
+        request.user = AnonymousUser()
+        return ArchitectRecommendationsThrottle().allow_request(request, None)
+
+    @pytest.fixture(autouse=True)
+    def _clear_cache(self):
+        from django.core.cache import cache
+        cache.clear()
+        yield
+        cache.clear()
+
+    def test_invented_address_does_not_reset_the_count(self):
+        for i in range(30):
+            assert self._allowed(HTTP_X_FORWARDED_FOR=f'10.0.0.{i}, 203.0.113.7')
+        assert not self._allowed(HTTP_X_FORWARDED_FOR='10.9.9.9, 203.0.113.7')
+        assert not self._allowed(HTTP_X_FORWARDED_FOR='203.0.113.7')
+
+    def test_another_visitor_has_a_count_of_their_own(self):
+        for _ in range(31):
+            self._allowed(HTTP_X_FORWARDED_FOR='203.0.113.7')
+        assert self._allowed(HTTP_X_FORWARDED_FOR='198.51.100.4')
+
+    def test_without_a_proxy_the_connection_counts(self):
+        for _ in range(30):
+            assert self._allowed(REMOTE_ADDR='127.0.0.1')
+        assert not self._allowed(REMOTE_ADDR='127.0.0.1')
+        assert self._allowed(REMOTE_ADDR='127.0.0.2')

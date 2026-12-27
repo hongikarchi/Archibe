@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { fetchDiscoveryFeed, discoveryFeedback, promoteToTaste, VerifyRequiredError } from '../api/client.ts'
+import { fetchDiscoveryFeed, takeWarmDiscoveryFeed, discoveryFeedback, promoteToTaste, VerifyRequiredError } from '../api/client.ts'
 import { reportWriteError } from '../utils/reportWriteError.ts'
 import SwipeCard from '../components/SwipeCard.tsx'
 import { useCardSize } from '../hooks/useCardSize.ts'
@@ -287,7 +287,7 @@ export default function DiscoveryPage({ showToast, onLogout }) {
 
   // -- Fetch next chunk --
   // Passes current deck ids as buffer so the server won't re-serve them.
-  const fetchPage = useCallback(async (currentDeck, reset = false) => {
+  const fetchPage = useCallback(async (currentDeck, reset = false, warm: ReturnType<typeof takeWarmDiscoveryFeed> = null) => {
     if (fetchingRef.current) return
     fetchingRef.current = true
 
@@ -300,7 +300,8 @@ export default function DiscoveryPage({ showToast, onLogout }) {
     setError('')
 
     try {
-      const result = await fetchDiscoveryFeed(bufferIds)
+      let result = warm ? await warm : null
+      if (!result?.cards.length) result = await fetchDiscoveryFeed(bufferIds)
       if (!isActiveRef.current || requestId !== requestIdRef.current) return
 
       setDeck(prev => (reset ? result.cards : [...prev, ...result.cards]))
@@ -317,8 +318,10 @@ export default function DiscoveryPage({ showToast, onLogout }) {
 
   // Initial load — skip if deck was restored from sessionStorage cache
   useEffect(() => {
+    // Taken even when the deck is restored: an unused look-ahead must not show up later.
+    const warm = takeWarmDiscoveryFeed()
     if (initialDeckLengthRef.current > 0) return
-    fetchPage([], true)
+    fetchPage([], true, warm)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

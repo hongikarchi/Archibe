@@ -342,8 +342,8 @@ class ProjectRecommendationsView(APIView):
     """GET /api/v1/projects/{project_id}/recommendations/ — FULL-REPORT-UI-1.
 
     Owner, or anyone (incl. anonymous) when the board is public and not temp.
-    Otherwise: anonymous -> 404 (identical to unknown id), authenticated
-    non-owner -> 403 {'detail': 'Forbidden'}; unknown project 404. The access check runs
+    Otherwise 404, identical to an unknown id, for anonymous and signed-in callers
+    alike (no existence oracle). The access check runs
     BEFORE the cache lookup, so the (requester-independent) cached payload is
     only served to permitted callers.
     Response: {'predicted_like_images': [card, ...]} — same cards and order as
@@ -359,14 +359,9 @@ class ProjectRecommendationsView(APIView):
 
         profile = _get_profile(request)
         project = Project.objects.only('project_id', 'user_id', 'visibility', 'is_temp').filter(project_id=pk).first()
-        if project is None:
+        is_owner = project and profile and project.user_id == profile.pk
+        if project is None or (not is_owner and (project.visibility != 'public' or project.is_temp)):
             return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-        is_owner = profile and project.user_id == profile.pk
-        if not is_owner and (project.visibility != 'public' or project.is_temp):
-            if not request.user.is_authenticated:
-                # Same 404 as an unknown id: no existence oracle for anonymous.
-                return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-            return Response({'detail': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
 
         cache_key = get_project_recommendations_cache_key(str(pk))
         cached = _cache.get(cache_key)

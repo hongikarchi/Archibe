@@ -291,8 +291,9 @@ SIMPLE_JWT = {
 # -- CORS ------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:5174').split(',')
 CORS_ALLOW_CREDENTIALS = True
-# Let browser JS read the Server-Timing header (ServerTimingMiddleware) on cross-origin calls.
-CORS_EXPOSE_HEADERS = ['server-timing']
+# Let browser JS read these headers on cross-origin calls: Server-Timing (ServerTimingMiddleware)
+# and Retry-After (429 backoff in the frontend).
+CORS_EXPOSE_HEADERS = ['server-timing', 'retry-after']
 
 # -- Cache (required for DRF throttling, IMP-5 Gemini context-cache, IMP-8 async prefetch) --
 # INFRA-REDIS-1 (2026-05-26): Redis is the prod cache backend so PR 3 (BACK-AUTH-1 JWT user-row cache)

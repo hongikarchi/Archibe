@@ -41,7 +41,6 @@ from ..throttles import PromoteToTasteThrottle
 from ..taste_start import session_pool, session_selector, swipe_rules
 from ..discovery_feed import (  # noqa: F401
     DISCOVERY_DRAFT_PREFIX,
-    create_discovery_draft,  # re-exported; tests patch this name
     get_or_create_recent_discovery_draft,
     get_discovery_draft,
     _tier_from_project_rows,

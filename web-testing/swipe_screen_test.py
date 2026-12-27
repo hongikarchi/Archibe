@@ -47,11 +47,12 @@ PROJECT = f"/projects/{PID}/"
 REPORT = f"/projects/{PID}/report/generate/"
 REPORT_IMAGE = f"/projects/{PID}/report/generate-image/"
 
-# Header/tab-bar background calls. Their timing is not part of the swipe
-# session, so they are answered but left out of the ordered call list.
+# Header/tab-bar background calls and the early Discover feed. Their timing is
+# not part of the swipe session, so they are answered but left out of the ordered call list.
 NOISE = {
     ("GET", "/auth/me/"): {"user_id": 1, "display_name": "Tester", "features": {}},
     ("GET", "/notifications/unread-count/"): {"count": 0},
+    ("GET", "/discovery/"): {"cards": []},
     ("POST", "/telemetry/image-load/"): {},
 }
 
@@ -872,17 +873,13 @@ def exit_after_a_like_keeps_the_board(w):
     w.key()
     w.wait_card("Tower B")
     w.wait_decoded("D")
-    # The home screen loads its own deck; that is not part of the swipe session.
-    w.on("GET", "/discovery/", {"results": [], "has_more": False})
     w.click("Exit session")
     w.click("Go home")
     w.wait("home screen", lambda: w.page.url == f"{APP}/discovery")
-    w.wait_calls("GET", "/discovery/", 1)
     w.settle()
     assert w.stored_project()["backendId"] == PID
     assert w.page.evaluate(f"localStorage.getItem('archithon_activeId_{USER}')") is None
-    swipe_calls = [c for c in w.calls if not c[1].startswith("/discovery/")]
-    assert swipe_calls == [swipe_call("A", "BC")], swipe_calls
+    assert w.calls == [swipe_call("A", "BC")], w.calls
 
 
 def browser_back_with_no_likes_deletes_the_board(w):

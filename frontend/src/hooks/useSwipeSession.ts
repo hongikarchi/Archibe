@@ -47,14 +47,14 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
   // not on mount, where the restore effect below has yet to read it.
   // The guide card has no id to restore by: a flag says it is still on screen or queued.
   const guideKey = `archithon_guideCard_${userId}_${activeProjectId}`
+  const currentKey = `archithon_currentCard_${userId}_${activeProjectId}`
   const hadCardRef = useRef(false)
   useEffect(() => {
     if (!userId || !activeProjectId) return
-    const key = `archithon_currentCard_${userId}_${activeProjectId}`
     if (currentCard?.image_id && currentCard.image_id !== '__action_card__') {
-      localStorage.setItem(key, currentCard.image_id)
+      localStorage.setItem(currentKey, currentCard.image_id)
     } else if (currentCard || hadCardRef.current) { // action card, or card gone
-      localStorage.removeItem(key)
+      localStorage.removeItem(currentKey)
     }
     if (currentCard && [currentCard, prefetchCard, prefetchCard2].some(isActionCard)) {
       localStorage.setItem(guideKey, '1')
@@ -62,7 +62,7 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
       localStorage.removeItem(guideKey)
     }
     hadCardRef.current = !!currentCard
-  }, [currentCard, prefetchCard, prefetchCard2, userId, activeProjectId, guideKey])
+  }, [currentCard, prefetchCard, prefetchCard2, userId, activeProjectId, guideKey, currentKey])
 
   // On refresh, re-init swipe session if the user was on the swipe route
   const swipeRestored = useRef(false)
@@ -92,8 +92,7 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
         // then falls back to creating a new session if resume fails.
         // Also pass the persisted currentCard hint so the resume returns the
         // exact card the user was looking at, not the backend's last selection.
-        const hintKey = `archithon_currentCard_${userId}_${activeProjectId}`
-        const currentHint = localStorage.getItem(hintKey) || null
+        const currentHint = localStorage.getItem(currentKey) || null
         const guideAhead = !!localStorage.getItem(guideKey)
         initSession(activeProjectId, project.filters, project.sessionId || null, currentHint, undefined, undefined, false, { guideAhead })
       }
@@ -264,6 +263,9 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
       // of Bug 1 (cards stop loading) -- if the user tried to interact while
       // null, the handler returned early and never recovered.
       setIsSwipeLoading(true)
+      // The swiped card stays current until saved: a reload meanwhile must ask for
+      // the next card, as on the instant path, or the swiped one comes back.
+      if (savedPrefetch) localStorage.setItem(currentKey, savedPrefetch.image_id)
     }
   }
 
@@ -357,6 +359,7 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
     // Only revert UI if we hadn't already swapped to a different card
     // When canInstantSwap was true, user is already looking at savedPrefetch -- don't revert
     if (!canInstantSwap) {
+      localStorage.setItem(currentKey, swipedCard.image_id) // same card: the effect does not run
       setCurrentCard(swipedCard)
       setPrefetchCard(savedPrefetch)
       setPrefetchCard2(savedPrefetch2)

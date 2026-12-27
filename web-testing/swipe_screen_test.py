@@ -962,7 +962,7 @@ def reload_while_saving_slow_path(w):
     w.hold_names.add("B")
     w.started(ready=False)
     w.wait("photo B requested", lambda: "B" in w.held_photos)
-    w.on("POST", SWIPES, Hold())
+    w.on("POST", SWIPES, Hold(), Hold())
     w.key()
     w.wait_calls("POST", SWIPES, 1)
     w.wait("loading overlay", w.loading)
@@ -970,6 +970,10 @@ def reload_while_saving_slow_path(w):
     w.on("GET", STATE, session("B", "C", "D", n=1))
     w.page.reload()
     w.wait_card("Tower B")
+    # The reload cuts the save off. A page still running then sends it once more (same
+    # key, so it counts once): seen on slow machines, both are right.
+    if w.count("POST", SWIPES) == 2:
+        assert w.calls.pop(1) == swipe_call("A", "BC"), w.calls
     w.expect([swipe_call("A", "BC"), ("GET", f"{STATE}?current={bld('B')}", None)])
 
 

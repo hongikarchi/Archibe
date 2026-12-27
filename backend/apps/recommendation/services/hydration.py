@@ -163,13 +163,15 @@ def hydrate_like_vectors(session):
 
 
 def taste_like_vectors(session):
-    """The session's likes in the text + photograph space of building_taste_vectors.
+    """The session's likes in the text + photograph + city space of building_taste_vectors.
 
     Same shape as hydrate_like_vectors. Likes without a taste vector are left out; [] when
     there are none (or the table is missing), and the caller then ranks by the text embedding.
     """
     likes = [e for e in session.like_vectors or [] if isinstance(e, dict) and 'id' in e]
     fetched = _batch_fetch_embeddings([e['id'] for e in likes], 'taste_vector', 'building_taste_vectors')
+    if likes and not fetched:
+        logger.warning('taste_like_vectors: none of %d likes has a taste vector, ranking by text', len(likes))
     return [
         {'embedding': fetched[e['id']], 'round': e.get('round', 0)}
         for e in likes if e['id'] in fetched

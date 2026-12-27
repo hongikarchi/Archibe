@@ -707,7 +707,7 @@ def build_predicted_cards(session):
     """
     # Hydrate like_vectors once; reused by all MMR / DPP calls below.
     _hydrated_lv_result = hydrate_like_vectors(session) if session.like_vectors else []
-    # MMR ranks in the text + photograph space when that is on and the likes have such vectors.
+    # MMR ranks in the text + photograph + city space when that is on and the likes have such vectors.
     _taste_likes = taste_like_vectors(session) if RC['result_taste_vectors_enabled'] else []
     _mmr_likes = _taste_likes or _hydrated_lv_result
 

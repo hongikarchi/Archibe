@@ -1,4 +1,5 @@
-"""Result page ranked by building_taste_vectors (text + photographs): off by default, and safe without data."""
+"""Result page ranked by building_taste_vectors (text + photographs + city): off by default, and safe without data."""
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -10,7 +11,7 @@ import apps.recommendation.views  # noqa: F401 -- import-order guard (services<-
 from apps.recommendation import engine
 from apps.recommendation.services import hydration, session_service
 
-TEXT, TASTE = [1.0] + [0.0] * 383, [0.0] * 383 + [1.0]
+TEXT, TASTE = [1.0] + [0.0] * 383, [1.0] + [0.0] * 447
 
 
 def _ranking_call(stored):
@@ -33,6 +34,7 @@ def _ranking_call(stored):
 def _empty_cache():
     from django.core.cache import cache
     cache.clear()
+    engine.clear_centroid_cache()
 
 
 BOTH = {'canonical_v2_buildings': {'B1': TEXT, 'B2': TEXT}, 'building_taste_vectors': {'B2': TASTE}}
@@ -66,7 +68,7 @@ def test_ranking_reads_its_own_table_and_penalty(taste, expected, monkeypatch):
     monkeypatch.setitem(settings.RECOMMENDATION, 'result_taste_mmr_penalty', 0.1)
     rows = []
     for name, angle in (('A', 0.1), ('B', 0.2), ('C', -0.5)):
-        vector = np.zeros(384)
+        vector = np.zeros(448 if taste else 384)
         vector[:2] = np.cos(angle), np.sin(angle)
         rows.append((name, '[' + ','.join(map(str, vector)) + ']'))
     asked = []
@@ -80,6 +82,15 @@ def test_ranking_reads_its_own_table_and_penalty(taste, expected, monkeypatch):
 
     monkeypatch.setattr(engine, 'connection', SimpleNamespace(cursor=Cursor))
     monkeypatch.setattr(engine, '_row_to_card', lambda row: row['canonical_bld_id'])
-    likes = [{'embedding': TEXT, 'round': 1}]
+    likes = [{'embedding': TASTE if taste else TEXT, 'round': 1}]
     assert engine.get_top_k_mmr(likes, ['X'], k=2, round_num=1, taste=taste) == expected
     assert ('building_taste_vectors' in asked[0]) is taste
+
+
+def test_a_stored_taste_vector_is_read_at_its_own_length():
+    text = '[' + ','.join(['2'] + ['0'] * 447) + ']'
+    cursor = SimpleNamespace(execute=lambda *a: None, fetchall=lambda: [('B1', text)])
+    connection = SimpleNamespace(cursor=lambda: nullcontext(cursor))
+    session = SimpleNamespace(like_vectors=[{'id': 'B1', 'round': 3}])
+    with patch.object(hydration, 'connections', {'buildings': connection}):
+        assert hydration.taste_like_vectors(session) == [{'embedding': TASTE, 'round': 3}]

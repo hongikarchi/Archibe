@@ -10,13 +10,22 @@ def test_join_gives_length_one_vectors_and_keeps_buildings_without_photographs()
     photo = rng.normal(size=(600, 1152)).astype(np.float32)
     photo[7] = 0
     country = np.array(["A", "B"] * 300)
-    out = R.join(text, photo, country)
-    assert out["taste"].shape == (600, R.DIM)
+    cities = ["Tokyo", ""] * 300
+    out = R.join(text, photo, country, cities)
+    assert out["taste"].shape == (600, R.DIM + R.CITY_DIM)
     assert np.allclose(np.linalg.norm(out["taste"], axis=1), 1, atol=1e-5)
     # The stored averages and projection place a building again where it was.
     own = R.unit(R.unit(text[7:8] - out["text_mean"]) - out["text_place"][list(out["countries"]).index("B")])
     again = np.hstack([own, np.zeros((1, 1152), np.float32)]) @ out["projection"]
-    assert np.allclose(R.unit(again), out["taste"][7], atol=1e-4)
+    assert np.allclose(R.unit(again), R.unit(out["taste"][7:8, :R.DIM]), atol=1e-4)
+    assert not out["taste"][7, R.DIM:].any()                         # no city, no code
+
+
+def test_buildings_of_one_city_share_a_code():
+    tokyo, ward, milan, milano, none = R.city_codes(["Tokyo", "Shibuya-ku, T\u014dky\u014d", "Milan", "Milano", ""])
+    assert np.isclose(np.linalg.norm(tokyo), 1) and tokyo @ ward > 0.5
+    assert np.array_equal(milan, milano) and abs(tokyo @ milano) < 0.4
+    assert not none.any()
 
 
 def test_buildings_of_one_country_are_less_alike_afterwards():

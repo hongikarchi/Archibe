@@ -32,7 +32,7 @@ parameter, comment it there. Design intent and phase semantics: `docs/algorithm.
 | `taste_v2_pool_refresh_threshold` | 20 | int | refill the pool when unexposed candidates drop below |
 | `decay_rate` | 0.05 | float | gamma -- recency weight decay |
 | `mmr_penalty` | 0.3 | float | lambda -- diversity penalty |
-| `result_taste_vectors_enabled` | `os.getenv('RESULT_TASTE_VECTORS_ENABLED', 'false').lower() == 'true'` | env | result page and board recommendations (cached 10 min): rank by building_taste_vectors (text + photographs) instead of the text embedding; do not combine with dpp_topk_enabled, which re-ranks by the text embedding |
+| `result_taste_vectors_enabled` | `os.getenv('RESULT_TASTE_VECTORS_ENABLED', 'false').lower() == 'true'` | env | result page and board recommendations (cached 10 min): rank by building_taste_vectors (text + photographs + city) instead of the text embedding; do not combine with dpp_topk_enabled, which re-ranks by the text embedding |
 | `result_taste_mmr_penalty` | 0.1 | float | diversity penalty when result_taste_vectors_enabled is on (measured on half A of the collections) |
 | `convergence_threshold` | 0.13 | float | epsilon -- tuned for convergence inside the 10-swipe target window |
 | `convergence_window` | 3 | int | consecutive pref-vector deltas below epsilon required to declare convergence |

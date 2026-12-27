@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Taste vectors for the result page: one 384-number vector per live building, from its text AND its photographs.
+"""Taste vectors for the result page: one vector of 448 numbers per live building, from its text, its photographs
+and its city.
 
   build  text vector (same recipe as canonical_v2_buildings.embedding) + average SigLIP2 photo vector, each centred, with
-         half of what the buildings of one country have in common taken away, scaled to length 1, joined in equal parts,
-         reduced to 384 numbers. Reads local files only, no paid calls.
+         more than half of what the buildings of one country have in common taken away, scaled to length 1, joined in equal parts,
+         reduced to 384 numbers; then a small code of 64 numbers for the city. Likes from one city share that code, so a
+         person who likes a city gets it; with likes from several cities it thins out. Local files only, no paid calls.
   apply  load the built file into public.building_taste_vectors. DRY-RUN BY DEFAULT (rolls back).
 
 `embedding` stays as it is: the swipe phase has thresholds tuned to it. Only the result page and the board recommendations
@@ -21,7 +23,9 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -33,8 +37,14 @@ SNAPSHOT = "canonical/legacy_neon_snapshot_2026q3.jsonl"
 PHOTO_VECTORS = "s3_full_v1/full/emb"
 TEXT_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 DIM = 384
-PLACE_SHARE = 0.5     # share of the country average taken away: 0 gave three times as many one-country lists
+PLACE_SHARE = 0.6     # share of the country average taken away: 0 gave three times as many one-country lists
 PLACE_PRIOR = 20      # a country with few buildings loses less: n / (n + 20)
+CITY_DIM = 64
+CITY_SHARE = 0.17     # length of the city code in a vector of length 1: 0.25 and more gave more one-country lists
+SAME_CITY = {"milan": "milano", "venice": "venezia", "lisbon": "lisboa", "turin": "torino", "florence": "firenze",
+             "rome": "roma", "naples": "napoli", "munchen": "munich", "wien": "vienna", "koln": "cologne",
+             "seville": "sevilla", "geneve": "geneva", "praha": "prague", "antwerpen": "antwerp",
+             "bruxelles": "brussels", "gent": "ghent", "den haag": "the hague", "padua": "padova"}
 JSON_COLUMNS = ("image_derived", "typology_tags", "material_visual", "architect_canonical_ids", "source_refs")
 TABLE = "public.building_taste_vectors"
 NEW = TABLE + "_new"
@@ -43,7 +53,7 @@ CREATE TABLE {NEW} (
     canonical_bld_id TEXT CONSTRAINT building_taste_vectors_new_pkey PRIMARY KEY
                      CONSTRAINT building_taste_vectors_building_fkey
                      REFERENCES public.canonical_v2_buildings(canonical_bld_id) ON DELETE CASCADE,
-    taste_vector     vector({DIM}) NOT NULL
+    taste_vector     vector({DIM + CITY_DIM}) NOT NULL
 );
 GRANT SELECT ON {NEW} TO make_web;
 """
@@ -127,11 +137,28 @@ def less_place(x: np.ndarray, country: np.ndarray) -> tuple[np.ndarray, np.ndarr
     return unit(x - taken[number]) * has[:, None], taken
 
 
+def city_names(city: str) -> list[str]:
+    """"Shibuya-ku, Tokyo" -> both names, without accents and capitals, one spelling per city."""
+    letters = "".join(c for c in unicodedata.normalize("NFKD", city.casefold()) if not unicodedata.combining(c))
+    names = [n.strip().removesuffix(" city") for n in re.split(r"[,/()]", letters)]
+    return [n for n in dict.fromkeys(SAME_CITY.get(n, n) for n in names) if n]
+
+
+def city_codes(cities: list[str]) -> np.ndarray:
+    """+1 and -1 from the hash of each name: one city, one code; two cities are close to unrelated. No city: all zero."""
+    out = np.zeros((len(cities), CITY_DIM), np.float32)
+    for i, city in enumerate(cities):
+        for name in city_names(city):
+            bits = np.unpackbits(np.frombuffer(hashlib.sha256(name.encode()).digest(), np.uint8)[:CITY_DIM // 8])
+            out[i] += bits * np.float32(2) - 1
+    return unit(out)
+
+
 def unit(x: np.ndarray) -> np.ndarray:
     return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1e-9)
 
 
-def join(text: np.ndarray, photo: np.ndarray, country: np.ndarray) -> dict[str, np.ndarray]:
+def join(text: np.ndarray, photo: np.ndarray, country: np.ndarray, cities: list[str]) -> dict[str, np.ndarray]:
     text_c, text_mean = centred(text)
     photo_c, photo_mean = centred(photo)
     text_c, text_place = less_place(text_c, country)
@@ -140,7 +167,9 @@ def join(text: np.ndarray, photo: np.ndarray, country: np.ndarray) -> dict[str, 
     _, directions = np.linalg.eigh((both.T @ both).astype(np.float64))
     projection = directions[:, -DIM:].astype(np.float32)
     # The averages and the projection are kept so that new buildings can be placed in the same space.
-    return dict(taste=unit(both @ projection), text_mean=text_mean, photo_mean=photo_mean, projection=projection,
+    taste = np.hstack([unit(both @ projection) * np.float32((1 - CITY_SHARE ** 2) ** 0.5), city_codes(cities) * np.float32(CITY_SHARE)])
+    # 5 decimals: the app reads vectors as text, and shorter numbers are read faster.
+    return dict(taste=unit(taste).round(5), text_mean=text_mean, photo_mean=photo_mean, projection=projection,
                 countries=np.unique(country), text_place=text_place, photo_place=photo_place)
 
 
@@ -155,8 +184,9 @@ def build(args) -> dict:
     text = text_vectors(rows, args.model)
     photo, count = photo_vectors(ids, args.gallery, args.data / PHOTO_VECTORS)
     country = np.array([r.get("location_country") or "" for r in rows])
+    cities = [r.get("location_city") or "" for r in rows]
     args.out.mkdir(parents=True, exist_ok=True)
-    np.savez(args.out / "taste_vectors.npz", ids=np.array(ids), text=text, **join(text, photo, country))
+    np.savez(args.out / "taste_vectors.npz", ids=np.array(ids), text=text, **join(text, photo, country, cities))
     manifest = {"buildings": len(ids), "without_photograph": int((count == 0).sum()), "text_model": TEXT_MODEL,
                 "inputs": {"snapshot": sha256(args.data / SNAPSHOT), "gallery": sha256(args.gallery)},
                 "sha256": sha256(args.out / "taste_vectors.npz")}

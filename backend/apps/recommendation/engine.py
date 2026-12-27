@@ -1721,7 +1721,7 @@ def get_top_k_mmr(
     Get top-k results using MMR for final recommendations.
     Uses recency-weighted K-Means centroids when round_num is provided.
     taste=True: like_vectors come from hydration.taste_like_vectors, and candidates are
-    compared by building_taste_vectors (text + photographs) instead of the text embedding.
+    compared by building_taste_vectors (text + photographs + city) instead of the text embedding.
     Returns list of ImageCard dicts.
     """
     if k is None:

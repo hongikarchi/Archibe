@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Offline yardstick for the result page: a made-up person likes 6 buildings of one Divisare theme collection
 (or 3 + 3 of two; also 12, where the app works with two centres). How many of the 20 buildings shown next belong to that
-theme, and how often do 15 or more come from one country? "one place" uses collections named after a place instead: someone
-who does like a place must still get it. No user data.
+theme, and how often do 15 or more come from one country? "one place" uses collections named after a place instead, "one
+city" those of a city: someone who does like a place must still get it. No user data.
 
 Compares today's ranking with the ranking by taste vectors (tools/reco_taste_vectors.py build). Rules, limits and results:
 docs/research/2026-12-27-recommendation-baseline.md. Collections are split in two halves by a hash of their name: make
-choices on half A. Half B was opened twice on 2026-12-27; a later choice needs another judge.
+choices on half A. Half B was opened three times on 2026-12-27; a later choice needs another judge.
 
   python tools/reco_eval.py --data <data dir> --vectors <folder with taste_vectors.npz> [--half A] [--seed 1] [--draws 20]
 """
@@ -45,8 +45,8 @@ SHOWN, DECAY, TWO_CENTRES_FROM = 20, 0.05, 11      # RECOMMENDATION: top_k_resul
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 
 
-def collections(data: Path, rows: list[dict]) -> tuple[dict, dict, np.ndarray]:
-    """Theme and place collections of 30 to 800 live buildings, and which buildings are in any collection at all."""
+def collections(data: Path, rows: list[dict]) -> tuple[dict, dict, dict, np.ndarray]:
+    """Theme, place and city collections of 30 to 800 live buildings, and which buildings are in any collection at all."""
     article = {int(a): i for i, r in enumerate(rows) for a in (r["source_refs"] or {}).get("divisare", [])}
     db = sqlite3.connect(f"file:{(data / COLLECTIONS).as_posix()}?mode=ro&immutable=1", uri=True)
     members, album = defaultdict(set), {}
@@ -61,7 +61,7 @@ def collections(data: Path, rows: list[dict]) -> tuple[dict, dict, np.ndarray]:
     judged[list(set().union(*members.values()))] = True
     sized = {t: np.array(sorted(m)) for t, m in members.items() if 30 <= len(m) <= 800}
     return ({t: m for t, m in sized.items() if album[t] in ALBUMS and not PLACE.search(t)},
-            {t: m for t, m in sized.items() if PLACE.search(t)}, judged)
+            {t: m for t, m in sized.items() if PLACE.search(t)}, {t: m for t, m in sized.items() if album[t] == "cities"}, judged)
 
 
 def half(tag: str) -> str:
@@ -141,7 +141,7 @@ def main() -> None:
     z = np.load(args.vectors / "taste_vectors.npz")
     rows = live_buildings(args.data)
     assert [r["canonical_bld_id"] for r in rows] == z["ids"].tolist(), "vectors were built from another snapshot"
-    themes, places, judged = collections(args.data, rows)
+    themes, places, cities, judged = collections(args.data, rows)
     text, text_c, taste = (torch.tensor(v, device=DEVICE) for v in (z["text"], centred(z["text"])[0], z["taste"].astype(np.float32)))
     methods = {"today": (text, 0.3, False), "text only, centred": (text_c, 0.1, True), "text + photographs": (taste, 0.1, True)}
     allowed = torch.tensor(judged, device=DEVICE)
@@ -150,7 +150,8 @@ def main() -> None:
 
     print(f"{len(rows)} live buildings, {judged.sum()} judged; half {args.half}, seed {args.seed}")
     for title, groups, two, n in (("one taste", themes, False, 6), ("two tastes", themes, True, 6), ("one taste", themes, False, 12),
-                                  ("two tastes", themes, True, 12), ("one place", places, False, 6)):
+                                  ("two tastes", themes, True, 12), ("one place", places, False, 6),
+                                  ("one city", cities, False, 6)):
         tags = sorted(t for t in groups if half(t) == args.half)
         likes, themes_of = sessions(groups, tags, args.draws if n == 6 else max(1, args.draws // 4), two, args.seed, n)
         theme = np.array([t[0] for t in themes_of])

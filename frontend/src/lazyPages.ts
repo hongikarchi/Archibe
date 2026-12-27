@@ -10,6 +10,7 @@
  * visible flash on the most common first paint).
  */
 import { lazy } from 'react'
+import { warmDiscoveryFeed } from './api/discovery.ts'
 
 const RELOAD_KEY = 'archithon_chunk_reload_at'
 
@@ -72,12 +73,15 @@ export const VerifyGateModal = lazyPage(() => import('./components/VerifyGateMod
 /**
  * Warm the chunks of the pages a user is most likely to open next (TabBar
  * destinations + the swipe page that follows search) once the browser is idle
- * after first render. Failures are ignored — the real navigation retries.
+ * after first render, and ask ahead for the first Discover cards. Failures are
+ * ignored — the real navigation retries.
  */
 export function prefetchLikelyNextPages() {
   const run = () => {
     ;[loadSwipePage, loadTasteStartPage, loadUserProfilePage, loadPeopleDiscoveryPage, loadResultsPage]
       .forEach(load => { load().catch(() => {}) })
+    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData
+    if (!saveData && !window.location.pathname.startsWith('/discovery')) warmDiscoveryFeed()
   }
   if (typeof window.requestIdleCallback === 'function') {
     window.requestIdleCallback(run, { timeout: 5000 })

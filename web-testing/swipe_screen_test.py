@@ -342,9 +342,16 @@ class World:
         """Give a call that must NOT happen the time to show up."""
         self.page.wait_for_timeout(ms)
 
-    def expect(self, calls):
+    def expect(self, calls, side=()):
+        """Exactly these calls in this order. `side`: calls the app sends at the same
+        moment as others; each must be there once too, but its place is not fixed."""
         actual = [list(c) for c in self.calls]
         wanted = [list(c) for c in calls]
+        for call in map(list, side):
+            if call in actual:
+                actual.remove(call)
+            else:
+                wanted.append(call)
         if actual != wanted:
             lines = ["API calls differ.", "expected:"]
             lines += [f"  {json.dumps(c, ensure_ascii=False)}" for c in wanted]
@@ -550,10 +557,9 @@ def action_card_right_opens_results(w):
     w.settle()
     w.expect([
         swipe_call("A", ""),
-        ("GET", RESULT, None),
         ("POST", REPORT, {"client_liked_count": 1}),
         ("POST", REPORT_IMAGE, None),
-    ])
+    ], side=[("GET", RESULT, None)])
 
 
 def action_card_back_from_results(w):
@@ -735,12 +741,8 @@ def completed_replies(w):
                           "report_stale": False, "liked_ids": [{"id": bld("A")}], "is_temp": True})
 
 
-COMPLETION_CALLS = [
-    ("GET", RESULT, None),
-    ("POST", REPORT_IMAGE, None),
-    ("POST", REPORT, {"client_liked_count": 1}),
-    ("GET", PROJECT, None),
-]
+COMPLETION_CALLS = [("POST", REPORT, {"client_liked_count": 1}), ("GET", PROJECT, None)]
+COMPLETION_SIDE_CALLS = [("GET", RESULT, None), ("POST", REPORT_IMAGE, None)]
 
 
 def reach_results_of_completed_session(w):
@@ -756,7 +758,7 @@ def reach_results_of_completed_session(w):
     w.wait_calls("GET", PROJECT, 1)
     w.wait("empty deck", lambda: w.see("No more cards · check results above"))
     w.settle()
-    w.expect([swipe_call("A", "")] + COMPLETION_CALLS)
+    w.expect([swipe_call("A", "")] + COMPLETION_CALLS, side=COMPLETION_SIDE_CALLS)
     assert w.page.url == f"{APP}/swipe", "today the results screen does not open by itself"
     w.wait("project renamed", lambda: w.stored_project()["projectName"] == "Quiet Concrete")
 
@@ -771,7 +773,8 @@ def completed_session(w):
     w.wait_calls("GET", PROJECT, 2)
     w.settle()
     # The result fetched at completion is reused (4 s window); only the board is read again.
-    w.expect([swipe_call("A", "")] + COMPLETION_CALLS + [("GET", PROJECT, None)])
+    w.expect([swipe_call("A", "")] + COMPLETION_CALLS + [("GET", PROJECT, None)],
+             side=COMPLETION_SIDE_CALLS)
 
 
 def finish_while_last_swipe_is_saving(w):
@@ -1127,8 +1130,8 @@ def resume_from_board_page(w):
     w.click("Continue exploring")
     w.wait_card("Tower H")
     assert w.see("20%") and w.page.url == f"{APP}/swipe"
-    w.expect([("GET", PROJECT, None), ("GET", f"/projects/{PID}/recommended_architects/", None),
-              ("GET", RESULT, None), ("GET", PROJECT, None), ("GET", STATE, None)])
+    w.expect([("GET", PROJECT, None), ("GET", RESULT, None), ("GET", PROJECT, None), ("GET", STATE, None)],
+             side=[("GET", f"/projects/{PID}/recommended_architects/", None)])
 
 
 SCENARIOS = [

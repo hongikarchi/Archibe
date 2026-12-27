@@ -510,6 +510,32 @@ def action_card_right_opens_results(w):
     ])
 
 
+def action_card_back_from_results(w):
+    """The action card flew off on the right swipe: it is back on the way back."""
+    action_card_right_opens_results(w)
+    w.page.go_back()
+    w.wait_card("ACTION")
+    w.key("left")
+    w.wait_card("Tower D")
+
+
+def action_card_back_after_opting_in_while_saving(w):
+    w.started(pf=ACTION, pf2=None)
+    held = Hold()
+    w.on("POST", SWIPES, held)
+    w.key()
+    w.wait_card("ACTION")
+    w.on("GET", RESULT, {"liked_images": [], "predicted_images": []})
+    w.key("right")
+    w.wait_calls("GET", RESULT, 1)
+    w.page.go_back()
+    w.wait_card("ACTION")
+    w.on("POST", REPORT, {"final_report": REPORT_BODY, "axis_scores": {}})
+    held.release(swipe_reply("D", n=1))         # leave no request open
+    w.wait_calls("POST", REPORT, 1)
+    w.settle()
+
+
 def action_card_left_keeps_exploring(w):
     w.started(pf=ACTION, pf2="C")
     w.on("POST", SWIPES, swipe_reply("D", n=1), swipe_reply("E", n=2))
@@ -830,6 +856,16 @@ def exit_with_no_likes_deletes_the_board(w):
     w.expect([("GET", PROJECT, None), ("DELETE", PROJECT, None)])
 
 
+def exit_with_board_deleted_elsewhere(w):
+    w.started()
+    w.on("GET", PROJECT, Status(404, {"detail": "Not found."}))
+    w.click("Exit session")
+    w.click("Start new project")
+    w.wait("project dropped", lambda: w.stored_project() is None)
+    w.settle()
+    w.expect([("GET", PROJECT, None)])
+
+
 def exit_after_a_like_keeps_the_board(w):
     w.started()
     w.on("POST", SWIPES, swipe_reply("D", n=1))
@@ -946,6 +982,8 @@ SCENARIOS = [
     ("5b action card left -> keep exploring", action_card_left_keeps_exploring),
     ("5c action card left, empty queue", action_card_left_with_empty_queue_asks_state),
     ("5d action card left, only tail card", action_card_left_shows_the_tail_card),
+    ("5e action card right, back: card there", action_card_back_from_results),
+    ("5f same, previous swipe still saving", action_card_back_after_opting_in_while_saving),
     ("6a network: resend succeeds", network_error_one_resend_succeeds),
     ("6b network: slow path gives up", network_error_slow_path_retries_once_then_stops),
     ("6c network: slow path auto retry ok", network_error_slow_path_auto_retry_succeeds),
@@ -960,6 +998,7 @@ SCENARIOS = [
     ("8b second swipe while saving, slow", second_swipe_while_saving_slow_path),
     ("9 reload restores card and progress", reload_restores_card_and_progress),
     ("10a exit with no likes", exit_with_no_likes_deletes_the_board),
+    ("10g exit, board deleted elsewhere", exit_with_board_deleted_elsewhere),
     ("10b exit after a like", exit_after_a_like_keeps_the_board),
     ("10c browser back with no likes", browser_back_with_no_likes_deletes_the_board),
     ("10d browser back after a like", browser_back_after_a_like_keeps_the_card),

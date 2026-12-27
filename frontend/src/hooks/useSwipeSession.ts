@@ -69,6 +69,12 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
   useEffect(() => { currentCardRef.current = currentCard }, [currentCard])
   // Keep activeProjectIdRef in sync so setTimeout closures detect project-switch / session-end
   useEffect(() => { activeProjectIdRef.current = activeProjectId }, [activeProjectId])
+  // SwipePage stays mounted on other routes, so an action card swiped right to
+  // the report is still off screen on the way back: remount it. On return, not
+  // on departure, or it would snap back while the results page is loading.
+  useEffect(() => {
+    if (pathname === '/swipe' && isActionCard(currentCardRef.current)) setCardResetToken(n => n + 1)
+  }, [pathname])
   useEffect(() => {
     if (swipeRestored.current) return
     if (pathname === '/swipe' && activeProjectId && userId) {

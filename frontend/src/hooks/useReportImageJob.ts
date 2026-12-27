@@ -5,7 +5,7 @@ import { createReportImageJobs } from '../utils/reportImageJobs.ts'
 // App-wide persona-image job store (see utils/reportImageJobs.js).
 // 70s timeout: the backend holds a duplicate request up to ~25s before a 202.
 export const reportImageJobs = createReportImageJobs(
-  (id: string, { regenerate = false }: { regenerate?: boolean } = {}) => generateReportImage(id, { regenerate, timeoutMs: 70000 }),
+  (id: string, { regenerate = false, jobId }: { regenerate?: boolean, jobId?: string } = {}) => generateReportImage(id, { regenerate, jobId, timeoutMs: 70000 }),
 )
 
 /** Subscribe to one project's persona-image job. Returns { status, image, mime, regen, regenFailed }. */

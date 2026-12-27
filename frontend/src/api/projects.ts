@@ -111,8 +111,8 @@ export async function generateReport(projectId, { regenerate = false, clientLike
   ))
 }
 
-export async function generateReportImage(projectId, { regenerate = false, timeoutMs }: { regenerate?: boolean, timeoutMs?: number } = {}) {
-  return callApi('POST', `/projects/${projectId}/report/generate-image/`, regenerate ? { regenerate: true } : undefined, true, timeoutMs)
+export async function generateReportImage(projectId, { regenerate = false, jobId, timeoutMs }: { regenerate?: boolean, jobId?: string, timeoutMs?: number } = {}) {
+  return callApi('POST', `/projects/${projectId}/report/generate-image/`, regenerate ? { regenerate: true, job_id: jobId } : undefined, true, timeoutMs)
 }
 
 /**

@@ -188,3 +188,21 @@ test('never-regenerate rule: start() on done/with-image entries sends no regener
   await jobs.regenerate('p1')       // explicit refresh button
   assert.deepEqual(opts, [false, true])
 })
+
+test('regenerate: every POST of one job carries the same jobId, the next job a new one, start() none', async () => {
+  const ids = []
+  const replies = [IMG, { status: 'in_progress', retry_after: 5 }, new Error('timeout'), IMG, IMG]
+  const jobs = createReportImageJobs(async (id, o) => {
+    ids.push(o.jobId)
+    const r = replies.shift()
+    if (r instanceof Error) throw r
+    return r
+  }, noWait)
+  await jobs.start('p1')
+  await jobs.regenerate('p1')          // 202, then a timeout, then the image
+  await jobs.regenerate('p1')
+  assert.equal(ids[0], undefined)
+  assert.ok(ids[1])
+  assert.deepEqual(ids.slice(1, 4), [ids[1], ids[1], ids[1]])
+  assert.ok(ids[4] && ids[4] !== ids[1])
+})

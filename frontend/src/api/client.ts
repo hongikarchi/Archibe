@@ -12,7 +12,7 @@ export { socialLogin, completeOnboarding, promoteAccount, devLogin, logout, getM
 export { normalizeCard, getImageSource, emitImageLoadEvent } from './images.ts'
 export { startSession, getSessionState, recordSwipe, getResult } from './sessions.ts'
 export { listProjects, getProject, updateProject, deleteProject, getBuildings, getBoardBuildings, generateReport, generateReportImage, getProjectRecommendations, createProject, VerifyRequiredError } from './projects.ts'
-export { fetchDiscoveryFeed, discoveryFeedback, promoteToTaste } from './discovery.ts'
+export { fetchDiscoveryFeed, warmDiscoveryFeed, takeWarmDiscoveryFeed, discoveryFeedback, promoteToTaste } from './discovery.ts'
 export { getUserProfile, updateMyProfile } from './profiles.ts'
 export { reactToProject, unreactToProject, getLikedBoards, followUser, unfollowUser, getFollowStatus } from './social.ts'
 export { listContests, getContest, addContestInterest, removeContestInterest } from './contests.ts'

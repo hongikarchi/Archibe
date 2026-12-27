@@ -1,6 +1,7 @@
-import { callApi } from './core.ts'
+import { callApi, getToken } from './core.ts'
 import { normalizeCard } from './images.ts'
 import { VerifyRequiredError } from './projects.ts'
+import { preloadPhoto } from '../utils/preloadPhoto.ts'
 
 const DISCOVERY_TIMEOUT_MS = 30000      // discovery feed can be slow on cold backend (~8s+)
 
@@ -12,6 +13,44 @@ export async function fetchDiscoveryFeed(bufferIds: string[] = []) {
     tier: data.tier ?? null,
     tasteState: data.taste_state || 'cold',
   }
+}
+
+// -- Look-ahead of the first chunk -------------------------------------------
+// The CDN resizes a photo on its first request (~2 s), so the first chunk and
+// its first photos are asked for while the user is still on another page.
+const WARM_TTL_MS = 10 * 60 * 1000
+
+type DiscoveryFeed = Awaited<ReturnType<typeof fetchDiscoveryFeed>>
+let warm: { promise: Promise<DiscoveryFeed | null>, at: number, user: string } | null = null
+let discoveryOpened = false
+
+export function warmDiscoveryFeed() {
+  const user = sessionStorage.getItem('archithon_user')
+  if (discoveryOpened || !user || !getToken() || warm?.user === user) return
+  const entry = { at: Date.now(), user, promise: null as unknown as Promise<DiscoveryFeed | null> }
+  warm = entry
+  entry.promise = fetchDiscoveryFeed([]).then(feed => {
+    // Already taken: the page asks for its own photos, at normal priority.
+    if (warm === entry) feed.cards.slice(0, 2).forEach(c => preloadPhoto(c?.image_url, c?.image_srcset))
+    return feed
+  }, () => {
+    if (warm === entry) warm = null
+    return null
+  })
+}
+
+/** Hands the look-ahead out once. Null (now or when resolved) = fetch as usual. */
+export function takeWarmDiscoveryFeed() {
+  const entry = warm
+  warm = null
+  discoveryOpened = true
+  if (!entry || entry.user !== sessionStorage.getItem('archithon_user')) return null
+  return Date.now() - entry.at > WARM_TTL_MS ? null : entry.promise
+}
+
+export function _resetWarmDiscoveryFeed() {
+  warm = null
+  discoveryOpened = false
 }
 
 export async function discoveryFeedback(canonicalBldId: string, action: 'like' | 'dislike', draftId?: string | number | null) {

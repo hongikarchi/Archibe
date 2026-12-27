@@ -76,11 +76,11 @@ class TestTempBoardPerObjectGates:
         temp = _board(pb, is_temp=True)
         assert _client(bu).get(f'/api/v1/projects/{temp.pk}/').status_code == 200
 
-    def test_recommendations_non_owner_denied_preexisting(self):
+    def test_recommendations_non_owner_gets_404(self):
         au, _ = _person('a')
         _, pb = _person('b')
         temp = _board(pb, is_temp=True)
-        assert _client(au).get(f'/api/v1/projects/{temp.pk}/recommendations/').status_code == 403
+        assert _client(au).get(f'/api/v1/projects/{temp.pk}/recommendations/').status_code == 404
 
     def test_reaction_post_non_owner_denied(self):
         au, _ = _person('a')

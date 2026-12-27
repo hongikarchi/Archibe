@@ -841,6 +841,41 @@ def reload_restores_card_and_progress(w):
     w.expect([swipe_call("A", "BC"), ("GET", f"{STATE}?current={bld('B')}", None), swipe_call("B", "CD")])
 
 
+def reload_with_guide_card_on_screen(w):
+    shown = progress(1, action_card_shown=True)
+    w.started(pf=ACTION, pf2=None)
+    w.on("POST", SWIPES, swipe_reply("D", n=1))
+    w.key()
+    w.wait_card("ACTION")
+    w.wait_decoded("D")
+    w.on("GET", STATE, session(ACTION, "D", progress=shown), session("D", progress=shown))
+    w.page.reload()
+    w.wait_card("ACTION")
+    finish = w.page.get_by_role("button", name="Finish & View Report →")
+    assert finish.count() == 0, "the guide card is not passed yet"
+    w.key("left")
+    w.wait_card("Tower D")
+    finish.wait_for()
+    w.page.reload()                             # answered: no longer asked for
+    w.wait_card("Tower D")
+    finish.wait_for()
+    w.expect([swipe_call("A", ""), ("GET", f"{STATE}?guide=1", None),
+              ("GET", f"{STATE}?current={bld('D')}", None)])
+
+
+def reload_with_guide_card_queued(w):
+    w.started(pf=ACTION, pf2=None)
+    w.on("GET", STATE, session("A", ACTION, progress=progress(0, action_card_shown=True)))
+    w.page.reload()
+    w.wait_card("Tower A")
+    assert w.page.get_by_role("button", name="Finish & View Report →").count() == 0, "the guide card is not passed yet"
+    w.on("POST", SWIPES, swipe_reply("D", n=1))
+    w.key()
+    w.wait_card("ACTION")
+    w.wait_calls("POST", SWIPES, 1)
+    w.expect([("GET", f"{STATE}?current={bld('A')}&guide=1", None), swipe_call("A", "")])
+
+
 def exit_with_no_likes_deletes_the_board(w):
     w.started()
     w.on("GET", PROJECT, {"project_id": PID, "is_temp": True, "liked_ids": [], "final_report": None})
@@ -994,6 +1029,8 @@ SCENARIOS = [
     ("8a second swipe while saving, fast", second_swipe_while_saving_fast_path),
     ("8b second swipe while saving, slow", second_swipe_while_saving_slow_path),
     ("9 reload restores card and progress", reload_restores_card_and_progress),
+    ("9b reload with guide card on screen", reload_with_guide_card_on_screen),
+    ("9c reload with guide card queued", reload_with_guide_card_queued),
     ("10a exit with no likes", exit_with_no_likes_deletes_the_board),
     ("10g exit, board deleted elsewhere", exit_with_board_deleted_elsewhere),
     ("10b exit after a like", exit_after_a_like_keeps_the_board),

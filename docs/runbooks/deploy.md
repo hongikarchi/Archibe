@@ -76,7 +76,7 @@ Do not force-reset while this is open.
 
 | | Proposed: merge `main` back | Until now: force-reset |
 |---|---|---|
-| Command, right after the merge | `gh api -X POST repos/hongikarchi/archi-tinder/merges -f base=develop -f head=main` | see `git log` of this file |
+| Command, right after the merge | `gh api -X POST repos/hongikarchi/Archibe/merges -f base=develop -f head=main` | see `git log` of this file |
 | History of `pipeline/` | stays on `develop` | lost, unless kept on a branch or tag of its own |
 | Force on a shared branch | none; the exception in HARD RULE 4 can go | once per release |
 | Other clones | plain fast-forward | `tools/git-sync-develop.sh` |

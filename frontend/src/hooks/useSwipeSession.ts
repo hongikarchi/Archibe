@@ -309,8 +309,8 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
     // entire frontend buffer (backend's exposed_ids now includes [swiped,
     // savedPrefetch, savedPrefetch2, result.next_image]).
     // Use result.next_image to tail-fill the queue.
-    // IGNORE result.prefetch_image and result.prefetch_image_2 on the
-    // instant-swap path -- they describe the backend's view of rounds past
+    // IGNORE result.prefetch_image and result.prefetch_image_2 while a
+    // buffered card exists -- they describe the backend's view of rounds past
     // savedPrefetch, but the frontend only advances one step per swipe.
     // Using them would overwrite the frontend's authoritative queue and
     // cause drift (the root cause of "cards stop loading" and "same card
@@ -328,7 +328,7 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
   }
 
   async function rebuildQueue(project, result) {
-    // Non-instant path: rebuild queue from backend response entirely.
+    // Nothing was buffered: rebuild the queue from the backend response entirely.
     if (result.next_image) {
       // Wait for the image to download before showing the card so the
       // transition from LoadingCard lands with the image already visible.
@@ -342,9 +342,7 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
       // This re-runs the recommendation engine and returns the correct next card,
       // preventing the frozen/blank state caused by null next_image.
       try {
-        // A guide card queued third is still ahead: ask for it back (a second one
-        // would have been swapped in at once, never reaching this path).
-        const fresh = await api.getSessionState(project.sessionId, null, isActionCard(prefetchCard2))
+        const fresh = await api.getSessionState(project.sessionId)
         applySessionResponse(activeProjectId, fresh)
         return
       } catch {
@@ -384,7 +382,7 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
         const cardMatches = currentCardRef.current?.image_id === retryCardId
         const projectMatches = activeProjectIdRef.current === retryProjectId
         if (cardMatches && projectMatches) {
-          handleSwipeCard(action)
+          latestSwipe.current(action, retryCardId)
         } else {
           swipeRetryCount.current = 0
           setSwipeError(null)
@@ -400,7 +398,10 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
     }
   }
 
-  async function handleSwipeCard(action) {
+  async function handleSwipeCard(action, cardId) {
+    // The card the swipe began on is gone (a retry or a reply replaced it while
+    // it flew): never give its action to the card now on screen.
+    if (cardId !== currentCard?.image_id) return
     if (swipeLock.current) {
       // Opting in to the report while the previous swipe is still saving must not
       // be dropped: the results screen waits for that swipe itself.
@@ -517,7 +518,17 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
       if (result.is_analysis_completed) {
         await finishCompletedSession(action, project, result)
       } else {
-        if (canInstantSwap) {
+        if (!canInstantSwap && savedPrefetch) {
+          // The buffered card's photo was not ready: the same queue step as the
+          // instant path, once it is. The server counts the buffer as seen, so
+          // replacing it with the reply would lose those cards.
+          preloadImage(result.next_image)
+          await preloadImage(savedPrefetch, { lookAhead: false })
+          setCurrentCard(savedPrefetch)
+          setPrefetchCard(savedPrefetch2)
+          setPrefetchCard2(null)
+        }
+        if (savedPrefetch) {
           refillQueueTail(result, savedPrefetch2)
         } else {
           await rebuildQueue(project, result)
@@ -534,6 +545,11 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
     }
   }
 
+  // The card calls back after its fly-out with the function from when the swipe
+  // began. Run the newest closure, or it overwrites a queue a reply has since filled.
+  const latestSwipe = useRef(handleSwipeCard)
+  useEffect(() => { latestSwipe.current = handleSwipeCard })
+
   function clearCard() {
     setCurrentCard(null)
     setSessionProgress(null)
@@ -543,6 +559,8 @@ export function useSwipeSession({ userId, projects, setProjects, activeProjectId
   return {
     currentCard, cardResetToken, prefetchCard, sessionProgress, isSwipeLoading, isSessionCompleted,
     swipeError, setSwipeError, keepExploringChosen, activeProjectIdRef,
-    applySessionResponse, initSession, handleSwipeCard, clearCard,
+    applySessionResponse, initSession, clearCard,
+    // currentCard here is the one of that older moment: the card the user swiped.
+    handleSwipeCard: action => latestSwipe.current(action, currentCard?.image_id),
   }
 }

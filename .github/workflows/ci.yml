@@ -155,6 +155,6 @@ jobs:
           python -m playwright install --with-deps --only-shell chromium
 
       - name: Swipe screen test
-        # About 30 s. The limit ends a run that finished but did not exit.
+        # About 45 s here. The limit ends a run that finished but did not exit.
         timeout-minutes: 3
         run: python ../web-testing/swipe_screen_test.py

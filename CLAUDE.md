@@ -18,7 +18,7 @@ shared conventions load on demand from `backend/AGENTS.md`, `frontend/AGENTS.md`
   refactor is delegated: features / unclear bugs / cross-cutting refactors → the
   `orchestrate` skill (launches the `feature` Workflow); bounded mechanical
   changes → `back-maker` / `front-maker` sub-agents (`model: sonnet`). Direct
-  edits are allowed only for meta / infra (`tools/`, `hooks/`, `.github/`,
+  edits are allowed only for meta / infra (`tools/`, `deploy/`, `.github/`,
   `.claude/`), single-line policy fixes, sub-MINOR follow-ups and pure docs.
 - **ultracode = the Workflow tool.** Build + review runs as a deterministic script
   (`.claude/workflows/feature.js`: back/front-maker → code-review +

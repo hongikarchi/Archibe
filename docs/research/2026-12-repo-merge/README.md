@@ -1,5 +1,7 @@
 # Rehearsal: merging Make DB into archi-tinder
 
+> `pipeline/` in these pages is called `building-data/` since 2026-12-28.
+
 **Date** 2026-12-24 · **Branch** `feature/claude-merge-make-db` (local only, off `origin/develop` 8b30112)
 **Imported** `reference-crawling` `main` @ 8fd0f51 (292 commits, 781 files, 5 MB packed)
 

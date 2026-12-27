@@ -315,7 +315,7 @@
   "frontend/src/utils/resolveProjectBackendId.js": "프로젝트 백엔드 ID 해석 유틸",
   "frontend/vercel.json": "Vercel 배포 설정",
   "frontend/vite.config.js": "Vite 빌드 설정",
-  "hooks/pre-push": "마이그레이션 번호 충돌 검사 훅",
+  "tools/git-hooks/pre-push": "마이그레이션 번호 충돌 검사 훅",
   "project/dashboard.html": "프로젝트 상태 대시보드 페이지",
   "project/file-roles.json": "파일트리 role 설명 맵",
   "project/mermaid.min.js": "Mermaid 다이어그램 번들",

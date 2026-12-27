@@ -59,5 +59,5 @@ write the feature code yourself in place of the maker.
 - Never push ad-hoc; never `--force` / `--no-verify`; never commit on `main`/`develop`.
 - Trivial changes (< 50 LOC, no migration, no auth/network/model change, or pure
   docs) may skip steps 2–5 and 7: edit → `git-commit`.
-- Direct edits by the session are fine for `tools/`, `hooks/`, `.github/`, `.codex/`,
+- Direct edits by the session are fine for `tools/`, `deploy/`, `.github/`, `.codex/`,
   `.agents/`, docs.

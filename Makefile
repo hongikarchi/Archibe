@@ -91,7 +91,7 @@ migrate-local:
 
 # -- Prod DB migrate ------------------------------------------------------------
 migrate-prod:
-	@echo "Production is on AWS: infra/aws/archi.sh server migrate, see docs/runbooks/deploy.md"; exit 1
+	@echo "Production is on AWS: deploy/archi.sh server migrate, see docs/runbooks/deploy.md"; exit 1
 
 # -- Local pytest (CI-shape Postgres run; test DB via neondb_owner CREATEDB) ----
 # Local runtime user make_web_app has no CREATEDB (INFRA-DB-1), so pytest-django

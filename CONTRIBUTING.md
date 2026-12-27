@@ -64,7 +64,7 @@ Django migrations are numbered per app. Two devs creating `<app>/migrations/0042
 **Per-feature workflow:**
 1. `tools/git-sync-develop.sh` immediately before `python manage.py makemigrations <app>`.
 2. Don't sit on locally-generated migrations for days — merge within ~24h or rebase.
-3. The local `hooks/pre-push` (installed via `./tools/install-hooks.sh`) catches duplicate-number conflicts before push. GHA CI also runs `makemigrations --check` as backup.
+3. The local `tools/git-hooks/pre-push` (installed via `./tools/install-hooks.sh`) catches duplicate-number conflicts before push. GHA CI also runs `makemigrations --check` as backup.
 4. If conflict happens at merge time anyway: second-to-merge regenerates the migration on their branch.
 
 ## Branch model — main + develop + feature/*
@@ -165,7 +165,7 @@ installed).
 
 **Full procedure: [`docs/runbooks/deploy.md`](docs/runbooks/deploy.md)** — the single
 source for releases. In one line: a squash merge of `develop` into `main`, then the
-operator runs the migrations, the API and the site from `main` with `infra/aws/archi.sh`.
+operator runs the migrations, the API and the site from `main` with `deploy/archi.sh`.
 How `develop` follows `main` afterwards is an open decision (§5 there): no force-reset
 until it is made.
 

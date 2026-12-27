@@ -258,7 +258,7 @@ the heavy lane is opt-in via the workflow, with cost controlled by model tiering
 | Feature work runs through the `orchestrate` skill → `feature` workflow | The session never implements feature code directly from the main thread |
 | Workflows perform no git | `feature.js` stops at `commitReady`; the publish gate lives in the session |
 | Pin model on every workflow `agent()` | `agentType` does not carry the tier; default is inherit-session-model (most expensive) |
-| Direct edit allowed for | meta/infra (`tools/`, `hooks/`, `.github/`, `.claude/workflows/`), single-line fixes, sub-MINOR follow-ups, pure docs (`CLAUDE.md`, `.claude/*`, `docs/*`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`) — direct edit + `git-commit` skill |
+| Direct edit allowed for | meta/infra (`tools/`, `deploy/`, `.github/`, `.claude/workflows/`), single-line fixes, sub-MINOR follow-ups, pure docs (`CLAUDE.md`, `.claude/*`, `docs/*`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`) — direct edit + `git-commit` skill |
 | Makers are sandboxed | `back-maker`: `backend/` only · `front-maker`: `frontend/` only |
 | Git operations use skills first | `git-commit`, `git-publish`; `git-publisher` agent only for the deploy PR / external PR / complex rebase |
 | Shared rules live in `AGENTS.md` | HARD RULES, publish keywords, data rules, Constitution — one copy; `CLAUDE.md` imports it and holds only Claude-specific material |

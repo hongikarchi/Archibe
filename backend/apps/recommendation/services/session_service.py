@@ -319,7 +319,8 @@ def _create_v2_core(profile, recent_cutoff, project, raw_name, is_placeholder_na
         existing = dedupe_qs.order_by('-created_at').first()
     if (existing is not None and session_pool.is_v2(existing)
             and (existing.project.filters or {}).get('taste_tags') == tag_dicts
-            and list(existing.initial_batch or []) == list(raw_start)):
+            and list(existing.initial_batch or []) == list(raw_start)
+            and not existing.swipes.exists()):  # a used session would start on a judged card
         with stage('dedupe_return_existing', session_id=str(existing.session_id)):
             ib = list(existing.initial_batch or [])
             first_card = engine.get_building_card(ib[0]) if ib else None

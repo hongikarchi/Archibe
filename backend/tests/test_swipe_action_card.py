@@ -613,9 +613,12 @@ def _converged_with_current_card(auth_client, session_id):
     return resp.json()['next_image']['canonical_bld_id']
 
 
-def _get_state(auth_client, session_id, current):
+def _get_state(auth_client, session_id, current, guide=None):
+    params = {'current': current}
+    if guide:
+        params['guide'] = guide
     resp = auth_client.get(
-        f'/api/v1/analysis/sessions/{session_id}/state/', {'current': current})
+        f'/api/v1/analysis/sessions/{session_id}/state/', params)
     assert resp.status_code == 200, resp.json()
     return resp.json()
 
@@ -724,6 +727,70 @@ def test_converged_reload_with_hint_still_emits_unshown_action_card(auth_client,
         _stop_patches(patchers)
 
     assert data['next_image']['canonical_bld_id'] == _ACTION_CARD_ID
+
+
+@pytest.mark.django_db
+def test_converged_reload_keeps_guide_card_on_screen(auth_client, user_profile):
+    _, session_id = _create_session(auth_client, user_profile)
+    patchers = _apply_patches()
+    try:
+        _reach_analyzing(auth_client, session_id, start_idx=1)
+        with patch(f'{_ENGINE}.check_convergence', return_value=True):
+            _swipe(auth_client, session_id, 'B00005', 'like',
+                   idempotency_key='converge_guide')
+        before = _exposed(session_id)
+        first = _get_state(auth_client, session_id, '', guide='1')
+        second = _get_state(auth_client, session_id, '', guide='1')
+    finally:
+        _stop_patches(patchers)
+
+    assert first['next_image']['canonical_bld_id'] == _ACTION_CARD_ID
+    assert first['prefetch_image_2'] is None
+    assert second == first
+    assert _exposed(session_id) == before
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('on_screen', [True, False])
+def test_converged_reload_keeps_guide_card_and_served_card(
+        auth_client, user_profile, on_screen):
+    _, session_id = _create_session(auth_client, user_profile)
+    patchers = _apply_patches()
+    try:
+        # Exposed and unswiped: either on screen ahead of the guide, or behind it.
+        current = _converged_with_current_card(auth_client, session_id)
+        before = _exposed(session_id)
+        data = _get_state(
+            auth_client, session_id, '' if on_screen else current, guide='1')
+    finally:
+        _stop_patches(patchers)
+
+    served = [data['next_image']['canonical_bld_id'],
+              data['prefetch_image']['canonical_bld_id']]
+    assert served == ([_ACTION_CARD_ID, current] if on_screen
+                      else [current, _ACTION_CARD_ID])
+    assert data['prefetch_image_2'] is None
+    assert _exposed(session_id) == before
+
+
+@pytest.mark.django_db
+def test_converged_reload_serves_guide_card_when_pool_is_fully_exposed(
+        auth_client, user_profile):
+    from apps.recommendation.models import AnalysisSession
+
+    _, session_id = _create_session(auth_client, user_profile)
+    patchers = _apply_patches()
+    try:
+        _converged_with_current_card(auth_client, session_id)
+        AnalysisSession.objects.filter(session_id=session_id).update(
+            pool_ids=_exposed(session_id))
+        data = _get_state(auth_client, session_id, '', guide='1')
+    finally:
+        _stop_patches(patchers)
+
+    assert data['next_image']['canonical_bld_id'] == _ACTION_CARD_ID
+    assert data['is_analysis_completed'] is False
+    assert data['can_continue'] is False
 
 
 # ---------------------------------------------------------------------------

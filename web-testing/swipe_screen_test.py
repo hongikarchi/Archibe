@@ -403,31 +403,52 @@ def fast_path_fills_tail_from_next_image(w):
     assert "X" not in w.photos and "Y" not in w.photos, "prefetch_image(s) were used on the fast path"
 
 
-def slow_path_waits_and_rebuilds_queue(w):
+def slow_path_waits_and_keeps_queue(w):
     w.hold_names.add("B")
     w.started(ready=False)
     w.wait("photo B requested", lambda: "B" in w.held_photos)
     held = Hold()
-    w.on("POST", SWIPES, held, swipe_reply("Z", n=2))
-    w.hold_names.add("D")
+    w.on("POST", SWIPES, held, swipe_reply("E", n=2), swipe_reply("F", n=3))
     w.key()
     w.wait_calls("POST", SWIPES, 1)
     w.wait("loading overlay", w.loading)
     assert w.top_title() == "Tower A", "the swiped card stays the current card"
     assert not w.top_in_view(), "today the current card has flown off; only the card under it shows"
     assert w.see("0%"), "no optimistic progress on the slow path"
-    held.release(swipe_reply("D", pf="E", pf2="F", n=1))
-    w.wait("photo D requested", lambda: "D" in w.held_photos)
+    held.release(swipe_reply("D", pf="X", pf2="Y", n=1))
+    w.wait("photo D requested", lambda: "D" in w.photos)     # while B is still loading
     w.settle()
     assert w.top_title() == "Tower A" and w.loading(), "card changed before its photo arrived"
-    w.release_photo("D")
     w.release_photo("B")
-    w.wait_card("Tower D")
+    w.wait_card("Tower B")
+    w.wait_decoded("C")
+    w.wait_decoded("D")
+    w.key()
+    w.wait_card("Tower C")
     w.wait_decoded("E")
     w.key()
-    w.wait_card("Tower E")
+    w.wait_card("Tower D")
+    w.wait_calls("POST", SWIPES, 3)
+    w.expect([swipe_call("A", "BC"), swipe_call("B", "CD"), swipe_call("C", "DE")])
+    assert "X" not in w.photos and "Y" not in w.photos, "prefetch_image(s) replaced the queue"
+
+
+def slow_path_keeps_the_queued_guide_card(w):
+    w.hold_names.add("B")
+    w.started(pf="B", pf2=ACTION, ready=False)
+    w.on("POST", SWIPES, swipe_reply("D", n=1), swipe_reply("E", n=2))
+    w.key()
+    w.wait_calls("POST", SWIPES, 1)
+    w.wait("loading overlay", w.loading)
+    w.release_photo("B")
+    w.wait_card("Tower B")
+    w.wait_decoded("D")
+    w.key()
+    w.wait_card("ACTION")
+    w.key("left")
+    w.wait_card("Tower D")
     w.wait_calls("POST", SWIPES, 2)
-    w.expect([swipe_call("A", "BC"), swipe_call("D", "EF")])
+    w.expect([swipe_call("A", "B"), swipe_call("B", "D")])
 
 
 def one_card_buffer_keeps_the_new_card(w):
@@ -448,22 +469,30 @@ def gap_in_prefetch_is_closed(w):
     w.started(pf=None, pf2="C")
     w.wait_decoded("C")
     w.hold_names.add("D")
-    w.on("POST", SWIPES, swipe_reply("D", n=1), swipe_reply("E", pf2="F", n=2),
-         swipe_reply("G", n=3))
+    w.on("POST", SWIPES, swipe_reply("D", n=1), swipe_reply("E", n=2), swipe_reply(None, n=3),
+         swipe_reply("G", pf2="H", n=4), swipe_reply("I", n=5))
     w.key()
     w.wait_card("Tower C")                      # A -> C
     w.wait_calls("POST", SWIPES, 1)
     w.wait("photo D requested", lambda: "D" in w.held_photos)
     w.settle()
-    w.key()                                     # D not ready: slow path, queue from reply
+    w.key()                                     # D not ready: slow path
     w.wait_calls("POST", SWIPES, 2)             # saved while D was still loading
     w.release_photo("D")
-    w.wait_card("Tower E")
-    w.wait_decoded("F")
+    w.wait_card("Tower D")
+    w.wait_decoded("E")
     w.key()
-    w.wait_card("Tower F")
+    w.wait_card("Tower E")
     w.wait_calls("POST", SWIPES, 3)
-    w.expect([swipe_call("A", "C"), swipe_call("C", "D"), swipe_call("E", "F")])
+    w.settle()
+    w.key()                                     # nothing buffered: queue from the reply
+    w.wait_card("Tower G")
+    w.wait_decoded("H")
+    w.key()
+    w.wait_card("Tower H")
+    w.wait_calls("POST", SWIPES, 5)
+    w.expect([swipe_call("A", "C"), swipe_call("C", "D"), swipe_call("D", "E"),
+              swipe_call("E", ""), swipe_call("G", "H")])
 
 
 def null_next_image_slow_path_asks_state(w):
@@ -483,6 +512,22 @@ def null_next_image_fast_path_does_not_ask_state(w):
     w.wait_card("Tower B")
     w.wait_calls("POST", SWIPES, 1)
     w.settle()
+    w.key()
+    w.wait_card("Tower C")
+    w.wait_calls("POST", SWIPES, 2)
+    w.expect([swipe_call("A", "BC"), swipe_call("B", "C")])
+
+
+def null_next_image_slow_path_with_buffer_does_not_ask_state(w):
+    w.hold_names.add("B")
+    w.started(ready=False)
+    w.on("POST", SWIPES, swipe_reply(None, n=1), swipe_reply("E", n=2))
+    w.key()
+    w.wait_calls("POST", SWIPES, 1)
+    w.wait("loading overlay", w.loading)
+    w.release_photo("B")
+    w.wait_card("Tower B")
+    w.wait_decoded("C")
     w.key()
     w.wait_card("Tower C")
     w.wait_calls("POST", SWIPES, 2)
@@ -822,6 +867,42 @@ def second_swipe_while_saving_slow_path(w):
     w.expect([swipe_call("A", "")])
 
 
+def reply_lands_while_the_next_card_flies(w):
+    w.started()
+    held = Hold()
+    w.on("POST", SWIPES, held, swipe_reply("E", n=2), swipe_reply("F", n=3))
+    w.key()
+    w.wait_card("Tower B")
+    w.wait_calls("POST", SWIPES, 1)
+    w.wait_decoded("C")
+    w.key()                                     # B starts flying
+    held.release(swipe_reply("D", n=1))
+    w.wait_decoded("D")
+    assert w.count("POST", SWIPES) == 1, "the reply must land during the fly-out"
+    w.wait_card("Tower C")
+    w.wait_calls("POST", SWIPES, 2)
+    w.wait_decoded("E")
+    w.key()
+    w.wait_card("Tower D")
+    w.wait_calls("POST", SWIPES, 3)
+    w.expect([swipe_call("A", "BC"), swipe_call("B", "CD"), swipe_call("C", "DE")])
+
+
+def retry_moves_on_while_the_card_flies(w):
+    """A swipe begun on a card the auto-retry then saves does not count for the next one."""
+    w.started(pf=None, pf2=None)
+    w.on("POST", SWIPES, ABORT, ABORT, swipe_reply("D", n=1))
+    w.key()
+    w.wait("retry message", lambda: w.see(RETRYING))
+    w.wait_card("Tower A")
+    w.settle(1100)                              # the 1.5 s retry fires during the next fly-out
+    w.key("left")
+    w.wait_card("Tower D")
+    w.settle(900)
+    w.expect([swipe_call("A", "")] * 3)
+    w.wait_card("Tower D")
+
+
 def reload_restores_card_and_progress(w):
     w.started()
     w.on("POST", SWIPES, swipe_reply("D", n=1))
@@ -839,6 +920,41 @@ def reload_restores_card_and_progress(w):
     w.wait_card("Tower C")
     w.wait_calls("POST", SWIPES, 2)
     w.expect([swipe_call("A", "BC"), ("GET", f"{STATE}?current={bld('B')}", None), swipe_call("B", "CD")])
+
+
+def reload_with_guide_card_on_screen(w):
+    shown = progress(1, action_card_shown=True)
+    w.started(pf=ACTION, pf2=None)
+    w.on("POST", SWIPES, swipe_reply("D", n=1))
+    w.key()
+    w.wait_card("ACTION")
+    w.wait_decoded("D")
+    w.on("GET", STATE, session(ACTION, "D", progress=shown), session("D", progress=shown))
+    w.page.reload()
+    w.wait_card("ACTION")
+    finish = w.page.get_by_role("button", name="Finish & View Report →")
+    assert finish.count() == 0, "the guide card is not passed yet"
+    w.key("left")
+    w.wait_card("Tower D")
+    finish.wait_for()
+    w.page.reload()                             # answered: no longer asked for
+    w.wait_card("Tower D")
+    finish.wait_for()
+    w.expect([swipe_call("A", ""), ("GET", f"{STATE}?guide=1", None),
+              ("GET", f"{STATE}?current={bld('D')}", None)])
+
+
+def reload_with_guide_card_queued(w):
+    w.started(pf=ACTION, pf2=None)
+    w.on("GET", STATE, session("A", ACTION, progress=progress(0, action_card_shown=True)))
+    w.page.reload()
+    w.wait_card("Tower A")
+    assert w.page.get_by_role("button", name="Finish & View Report →").count() == 0, "the guide card is not passed yet"
+    w.on("POST", SWIPES, swipe_reply("D", n=1))
+    w.key()
+    w.wait_card("ACTION")
+    w.wait_calls("POST", SWIPES, 1)
+    w.expect([("GET", f"{STATE}?current={bld('A')}&guide=1", None), swipe_call("A", "")])
 
 
 def exit_with_no_likes_deletes_the_board(w):
@@ -970,11 +1086,13 @@ def resume_from_board_page(w):
 SCENARIOS = [
     ("1 taste start, first card, swipe body", taste_start_and_swipe_body),
     ("2 fast path: tail from next_image", fast_path_fills_tail_from_next_image),
-    ("3 slow path: wait, rebuild queue", slow_path_waits_and_rebuilds_queue),
+    ("3 slow path: wait, keep queue", slow_path_waits_and_keeps_queue),
     ("3b one card buffered: none skipped", one_card_buffer_keeps_the_new_card),
     ("3c gap in prefetch is closed", gap_in_prefetch_is_closed),
-    ("4a null next_image, slow path -> state", null_next_image_slow_path_asks_state),
+    ("3d slow path: queued guide card stays", slow_path_keeps_the_queued_guide_card),
+    ("4a null next_image, no buffer -> state", null_next_image_slow_path_asks_state),
     ("4b null next_image, fast path -> no state", null_next_image_fast_path_does_not_ask_state),
+    ("4c null next_image, slow with buffer", null_next_image_slow_path_with_buffer_does_not_ask_state),
     ("5a action card right -> results", action_card_right_opens_results),
     ("5b action card left -> keep exploring", action_card_left_keeps_exploring),
     ("5c action card left, empty queue", action_card_left_with_empty_queue_asks_state),
@@ -993,7 +1111,11 @@ SCENARIOS = [
     ("7c Finish button while saving", finish_button_while_swipe_is_saving),
     ("8a second swipe while saving, fast", second_swipe_while_saving_fast_path),
     ("8b second swipe while saving, slow", second_swipe_while_saving_slow_path),
+    ("8c reply lands while next card flies", reply_lands_while_the_next_card_flies),
+    ("8d retry moves on while card flies", retry_moves_on_while_the_card_flies),
     ("9 reload restores card and progress", reload_restores_card_and_progress),
+    ("9b reload with guide card on screen", reload_with_guide_card_on_screen),
+    ("9c reload with guide card queued", reload_with_guide_card_queued),
     ("10a exit with no likes", exit_with_no_likes_deletes_the_board),
     ("10g exit, board deleted elsewhere", exit_with_board_deleted_elsewhere),
     ("10b exit after a like", exit_after_a_like_keeps_the_board),

@@ -152,7 +152,7 @@ jobs:
         timeout-minutes: 5
         run: |
           python -m pip install playwright==1.61.0
-          python -m playwright install --with-deps --only-shell chromium
+          python -m playwright install --only-shell chromium
 
       - name: Swipe screen test
         # About 45 s here. The limit ends a run that finished but did not exit.

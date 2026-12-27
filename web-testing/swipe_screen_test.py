@@ -988,17 +988,28 @@ def reload_after_a_failed_save_slow_path(w):
     w.expect([swipe_call("A", "BC"), ("GET", f"{STATE}?current={bld('A')}", None)])
 
 
+def leave_for_new_project(w, held):
+    """The exit and the search screen both look the board up and share one request
+    while it runs. An instant answer could end it before the second look: hold it."""
+    w.click("Start new project")
+    w.wait("taste start screen", lambda: w.page.url == f"{APP}/search" and w.page.locator("textarea").is_visible())
+    w.wait_calls("GET", PROJECT, 1)
+    w.settle()
+    assert held.route, "the board was not looked up"
+
+
 def exit_with_no_likes_deletes_the_board(w):
     w.started()
-    w.on("GET", PROJECT, {"project_id": PID, "is_temp": True, "liked_ids": [], "final_report": None})
+    held = Hold()
+    w.on("GET", PROJECT, held)
     w.on("DELETE", PROJECT, {})
     w.click("Exit session")
     w.click("Cancel")
     w.settle()
     w.expect([])
     w.click("Exit session")
-    w.click("Start new project")
-    w.wait("taste start screen", lambda: w.page.url == f"{APP}/search" and w.page.locator("textarea").is_visible())
+    leave_for_new_project(w, held)
+    held.release({"project_id": PID, "is_temp": True, "liked_ids": [], "final_report": None})
     w.wait("project dropped", lambda: w.stored_project() is None)
     w.settle()
     w.expect([("GET", PROJECT, None), ("DELETE", PROJECT, None)])
@@ -1006,9 +1017,11 @@ def exit_with_no_likes_deletes_the_board(w):
 
 def exit_with_board_deleted_elsewhere(w):
     w.started()
-    w.on("GET", PROJECT, Status(404, {"detail": "Not found."}))
+    held = Hold()
+    w.on("GET", PROJECT, held)
     w.click("Exit session")
-    w.click("Start new project")
+    leave_for_new_project(w, held)
+    held.release({"detail": "Not found."}, 404)
     w.wait("project dropped", lambda: w.stored_project() is None)
     w.settle()
     w.expect([("GET", PROJECT, None)])

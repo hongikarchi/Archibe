@@ -957,6 +957,37 @@ def reload_with_guide_card_queued(w):
     w.expect([("GET", f"{STATE}?current={bld('A')}&guide=1", None), swipe_call("A", "")])
 
 
+def reload_while_saving_slow_path(w):
+    """The next photo is not there yet: a reload asks for the next card, not the swiped one."""
+    w.hold_names.add("B")
+    w.started(ready=False)
+    w.wait("photo B requested", lambda: "B" in w.held_photos)
+    w.on("POST", SWIPES, Hold())
+    w.key()
+    w.wait_calls("POST", SWIPES, 1)
+    w.wait("loading overlay", w.loading)
+    w.hold_names.discard("B")
+    w.on("GET", STATE, session("B", "C", "D", n=1))
+    w.page.reload()
+    w.wait_card("Tower B")
+    w.expect([swipe_call("A", "BC"), ("GET", f"{STATE}?current={bld('B')}", None)])
+
+
+def reload_after_a_failed_save_slow_path(w):
+    """The swiped card came back, so a reload asks for that one."""
+    w.hold_names.add("B")
+    w.started(ready=False)
+    w.wait("photo B requested", lambda: "B" in w.held_photos)
+    w.on("POST", SWIPES, Status(500, {"detail": "boom"}))
+    w.key()
+    w.wait("card back", lambda: w.top_title() == "Tower A" and w.top_in_view() and not w.loading())
+    w.wait_calls("POST", SWIPES, 1)
+    w.on("GET", STATE, session("A", "B", "C"))
+    w.page.reload()
+    w.wait_card("Tower A")
+    w.expect([swipe_call("A", "BC"), ("GET", f"{STATE}?current={bld('A')}", None)])
+
+
 def exit_with_no_likes_deletes_the_board(w):
     w.started()
     w.on("GET", PROJECT, {"project_id": PID, "is_temp": True, "liked_ids": [], "final_report": None})
@@ -1116,6 +1147,8 @@ SCENARIOS = [
     ("9 reload restores card and progress", reload_restores_card_and_progress),
     ("9b reload with guide card on screen", reload_with_guide_card_on_screen),
     ("9c reload with guide card queued", reload_with_guide_card_queued),
+    ("9d reload while saving, slow path", reload_while_saving_slow_path),
+    ("9e reload after a failed save, slow", reload_after_a_failed_save_slow_path),
     ("10a exit with no likes", exit_with_no_likes_deletes_the_board),
     ("10g exit, board deleted elsewhere", exit_with_board_deleted_elsewhere),
     ("10b exit after a like", exit_after_a_like_keeps_the_board),

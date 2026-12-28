@@ -52,7 +52,7 @@ GitHub Flow with a `develop` integration branch.
    via PR; `main` via a separate develop→main PR.
 4. **Never `--force`, `--force-with-lease`, `--no-verify`, `rebase -i`,
    `reset --hard` on shared branches.** The post-deploy force-reset of
-   `origin/develop` is suspended: it would drop the history of `pipeline/`.
+   `origin/develop` is suspended: it would drop the history of `building-data/`.
    What replaces it is an open decision, `docs/runbooks/deploy.md` §5.
 5. **PRs target `develop`.** `develop → main` is a deploy, needs a deploy keyword.
 6. **Once per clone:** `./tools/install-hooks.sh` (migration-numbering pre-push hook).
@@ -149,21 +149,22 @@ tactical code → foundational correctness over polish.
 | Design decision records (what/why, Korean, `Status:` line) | `docs/decisions/*.md` | admin + session via PR |
 | Operator runbooks | `docs/runbooks/*.md` | admin via PR |
 | Research outputs | `docs/research/` | the session |
-| Project dashboard (generated) | `project/dashboard.html` + `project/state.js` via `tools/gen-state.js` | never hand-edited |
 
 ## Structure
 
 ```
 frontend/     React 18 + Vite            → frontend/AGENTS.md
 backend/      Django 5.2 LTS + DRF + pgvector + LLM providers + social auth → backend/AGENTS.md
+building-data/ collects the buildings and loads their database (Make DB) → building-data/AGENTS.md
+deploy/       builds the AWS side and puts out releases → deploy/RUN.md
 web-testing/  Playwright E2E runner + dashboard → web-testing/AGENTS.md
-tools/        make targets + git/validation scripts
+tools/        make targets + git/validation scripts, git hooks
 docs/         runbooks, decision records, research, reference
 ```
 
 Production: AWS in Seoul, one server with the API and Redis, RDS PostgreSQL
 (`user_data` app DB + `archi_data` buildings DB), CloudFront + S3 (site, photos):
-`infra/aws/RUN.md`. Local development uses Neon branches.
+`deploy/RUN.md`. Local development uses Neon branches.
 Google login = auth-code flow (`VITE_GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`).
 
 ## Conventions summary

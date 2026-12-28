@@ -85,7 +85,7 @@ api)
     expect 0 'healthy: two' api-back
     expect 0 'photos' photos
     ./server-run.sh photos >/dev/null 2>&1 & sleep 1.5
-    second=$(docker exec archi-setup-server bash /opt/archi/infra/aws/server/server.sh log 2>&1)
+    second=$(docker exec archi-setup-server bash /opt/archi/deploy/server/server.sh log 2>&1)
     same 'a second command at the same time is refused' "$second" 'STOPPED: another command is still working: photos. Try again when it has ended'
     wait
     expect 0 '' log

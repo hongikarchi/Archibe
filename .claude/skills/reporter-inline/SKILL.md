@@ -1,11 +1,11 @@
 ---
 name: reporter-inline
-description: Record a just-shipped change — verify the PR closes its GitHub Issue, file deferred follow-ups as issues, regenerate project/state.js, conditionally annotate docs/algorithm.md. Runs in the main session BEFORE `git-publish` admin squash merge so the audit ships in the SAME PR as the work — eliminates separate reporter PRs. Supersedes the `reporter` agent for routine session-end housekeeping.
+description: Record a just-shipped change — verify the PR closes its GitHub Issue, file deferred follow-ups as issues, conditionally annotate docs/algorithm.md. Runs in the main session BEFORE `git-publish` admin squash merge so the audit ships in the SAME PR as the work — eliminates separate reporter PRs. Supersedes the `reporter` agent for routine session-end housekeeping.
 ---
 
 # reporter-inline — audit recorded in same PR as work
 
-Use this skill after `git-commit` creates the code commit on a feature branch, and BEFORE `git-publish` ships the PR. The audit is keyed on the stable **TASK ID** (e.g. `SNS-RESULTS-UI-1`) — the GitHub PR# is NOT needed at write-time: `gh pr merge` auto-stamps `(#N)` onto the squash commit, recoverable from `git log`, so cite the PR# only as an optional backfill. The audit lands as an additional commit on the same feature branch, squashed together with the code into a single PR.
+Use this skill after `git-commit` creates the code commit on a feature branch, and BEFORE `git-publish` ships the PR. The audit is keyed on the stable **TASK ID** (e.g. `SNS-RESULTS-UI-1`) — the GitHub PR# is NOT needed at write-time: `gh pr merge` auto-stamps `(#N)` onto the squash commit, recoverable from `git log`, so cite the PR# only as an optional backfill. When the audit changes a file, it lands as an additional commit on the same feature branch, squashed together with the code into a single PR.
 
 **Pipeline position**:
 ```
@@ -18,18 +18,17 @@ Result: 1 PR carrying both code + audit. No separate reporter PR cycle.
 
 ---
 
-## Hard scope — writes files only
+## Hard scope — issues and one doc
 
 Read git state for context. NEVER run state-mutating git/gh commands in this skill:
 - ❌ `git commit`, `git push`, `git rebase`, `git checkout -b`
-- ❌ `gh pr create`, `gh pr edit`, `gh pr merge`, `gh pr close`
+- ❌ `gh pr create`, `gh pr merge`, `gh pr close`
 
 You write only:
-- `Task.md`
-- `project/state.js`
-- Conditionally: `docs/algorithm.md` (per Step 3 narrow scope)
+- GitHub Issues, and the `Closes #N` lines of the PR body (Step 2)
+- Conditionally: `docs/algorithm.md` and the generated `docs/algorithm-hyperparameters.md` (per Step 3 narrow scope)
 
-After file writes, STOP. The main session's next step is `git-commit` skill for the audit commit, then `git-publish` Step 4 (admin squash).
+Then STOP. The main session's next step is the `git-commit` skill when a file changed, then `git-publish`.
 
 ---
 
@@ -41,8 +40,6 @@ Verify all are true:
 - No PR is needed yet — this skill runs BEFORE `git-publish`. The audit is keyed on the TASK ID; the GitHub PR# is optional (backfilled once known).
 - The change you're auditing is "audit-worthy" — anything more than a typo / trivial whitespace fix. For genuinely trivial changes (single-character typo, comment fix), **skip this skill** entirely.
 
-If the change closes a `## Now` entry in `Task.md`, capture the entry's ID + title for the Done section.
-
 ---
 
 ## Step 1 — Gather information
@@ -53,10 +50,7 @@ git diff HEAD~1 --name-only               # files changed
 TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST'  # writer time in KST
 git rev-parse --short HEAD                # current feature branch tip
 git rev-parse --abbrev-ref HEAD           # branch name
-git fetch origin develop && git rev-parse --short origin/develop  # develop HEAD (used for meta.head)
 ```
-
-Read `Task.md` once before editing.
 
 ---
 
@@ -107,103 +101,22 @@ If diff doesn't touch any of those, skip this entire step.
 
 ---
 
-## Step 4 — Refresh `project/state.js` (run the generator)
-
-`project/state.js` is **auto-generated** — do NOT hand-author it. After the Step 2
-`Task.md` edits are in place, run:
-
-```bash
-node tools/gen-state.js
-```
-
-The generator (`tools/gen-state.js`, DASHBOARD-AUTOGEN-1) derives every key from the
-canonical sources and writes `project/state.js`:
-
-- `meta` ← git (`origin/develop` short SHA + current branch) + KST clock; `meta.name` preserved.
-- `done` / `now` / `next` ← `Task.md` parse (top-8 Done; Next buckets X-HIGH/HIGH/MEDIUM/LOW).
-  Structural fields (id/title/date/prs) are mechanical; each entry's **`note` is carried by
-  id from the prior `state.js`**, and a NEW entry's note **seeds from its first body line**
-  in `Task.md` — so write each Done/Next entry's first bullet as a standalone summary.
-- `agents` ← `.claude/agents/*.md` frontmatter (role carried by name, else first sentence).
-- `prs` ← `gh pr list --base develop --state merged --limit 8` (falls back to prior on offline).
-- `fileTree` ← `git ls-files` ∪ `project/file-roles.json`.
-- `systemFlow` / `recommendationFlow` / `agentFlow` / `milestones` ← **carried verbatim** from
-  the prior `state.js`. To change a diagram, hand-edit it in `project/state.js`, then re-run the
-  generator (it preserves your edit). The generator never regenerates Mermaid.
-
-**Editing an existing note / agent role:** `note` (done/now/next) and agent `role` are
-**carried by id/name** from the prior `state.js`, so editing them in `Task.md` does NOT
-change them once the id already exists (the carry wins — this is why a Task.md note edit
-may "not take"). To rewrite an existing note/role, edit the string **directly in
-`project/state.js`** (it is the carried source for that field) and re-run — the generator
-preserves it; or delete the id's prior entry so the next run re-seeds from Task.md's first
-body line. Asymmetry to remember: `id` / `title` / `completedAt` / `prs` re-derive from
-`Task.md` every run, but `note` / `role` are **sticky after the first seed**.
-
-The generator self-checks (re-evals output, asserts the 11 keys + array shapes), exits
-non-zero on malformed output, and prints a one-line summary + a drift report to stderr
-(files lacking a `file-roles.json` role; role entries for deleted files).
-
-**Your only Step-4 obligation:** make the Step 2 `Task.md` edits, then run the generator.
-No manual JSON, no `*/`-comment pitfall, no timestamp/SHA bookkeeping. Commit the regenerated
-`project/state.js` together with the `Task.md` change in the same audit commit.
-
-> The previous hand-authoring procedure (4a–4i) is superseded by the generator. The fixed
-> state shape and the carry-forward rules are now enforced by `tools/gen-state.js`. Note:
-> `prs` lists `--state merged` only — the old in-flight-PR `mergedAt: null` sentinel is
-> dropped (the just-merged PR appears on the next generator run after the squash). To open
-> the dashboard, run `make dashboard`, which opens the committed `project/state.js`
-> view (no regeneration; reporter-inline refreshes `project/state.js` at PR time).
-
-## Step 5 — Report
-
-After file writes complete, report:
+## Step 4 — Report
 
 ```
-REPORTER-INLINE: WRITTEN
-Files: Task.md[, docs/algorithm.md] + project/state.js (regenerated via tools/gen-state.js)
-Task.md ## Done: <new entry header>
-gen-state.js: done:<N> prs:<M> files:<K>  (generator summary line)
-algorithm.md sync: <SKIPPED|3a-only|3a+3b+3c>
+REPORTER-INLINE: DONE
+Closes: #<N>[, #<N>]
+Deferred → issues: <#N, … | none>
+algorithm.md sync: <SKIPPED | the parts of Step 3 applied>
 ```
-
-Then STOP. Next step is `git-commit` skill (audit commit on the same feature branch), followed by `git-publish` Step 4 (admin squash).
-
----
-
-## Discriminating test (post-implementation verification)
-
-`reporter-inline` is correct when, after the Step 2 `Task.md` edits and `node tools/gen-state.js`:
-- (a) the new `## Done` / `## Next` entry appears in the regenerated `state.js` (id/title/date/prs from the header; `note` seeded from the entry's first body line since it is new this pass).
-- (b) the carried keys (`systemFlow` / `recommendationFlow` / `agentFlow` / `milestones`) are byte-identical to the prior `state.js` — the generator copies them verbatim, so any diff there is a BUG.
-- (c) `prs[]` reflects `gh pr list` (the just-merged PRs) and `meta.head` / `meta.updatedAt` advanced.
-
-The generator's self-check asserts the 11 keys + array shapes; a non-zero exit means malformed output — fix the cause (Task.md format / file-roles.json), do not hand-patch state.js.
 
 ---
 
 ## Rules
 
-- NEVER delete existing content in Task.md.
-- Use `Edit` (NOT `Write`) for Task.md so the rest stays untouched.
-- Writes are: `Task.md`, `project/state.js`, narrow `docs/algorithm.md`. All other `docs/*` files are admin-owned (PR-edited).
-- Time convention: every human-facing timestamp is `YYYY-MM-DD HH:mm KST`. PR records also carry raw ISO 8601 UTC (`mergedAt`).
-- 2026-05-24 vocabulary: `## Done` / `## Now` / `## Next` (NOT `Resolved` / `In Progress` / `Open`).
-- 2026-05-26 (this skill): runs INLINE before squash merge. Separate reporter PR is deprecated.
-
----
-
-## If this skill fails
-
-`node tools/gen-state.js` self-checks and exits non-zero on malformed output. On
-failure, read its stderr and fix the ROOT CAUSE — almost always a `Task.md`
-formatting deviation (a `### `/`#### ` header the parser cannot split, a missing
-`— RESOLVED <date>` anchor) or a `project/file-roles.json` JSON error — then re-run.
-Do NOT hand-patch the auto-derived sections of `project/state.js`; they are generated and
-your edit is overwritten on the next run. Hand-edits belong only in carried fields — the
-Mermaid / milestones blocks and the string values of carried `note` / `role` (see Step 4). The
-deprecated `reporter` agent fallback was removed 2026-05-31 — there is no agent to
-dispatch.
+- `Task.md` holds only the conventions: record nothing there.
+- All `docs/*` files except the two of Step 3 are admin-owned (PR-edited).
+- Every human-facing timestamp is `YYYY-MM-DD HH:mm KST`.
 
 ---
 

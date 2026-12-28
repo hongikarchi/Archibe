@@ -1,8 +1,8 @@
 # Run sheet: ArchiTinder on AWS
 
-One command per step, from Git Bash in `infra/aws/`. Every command may be given again: it goes on where the last one stopped.
+One command per step, from Git Bash in `deploy/`. Every command may be given again: it goes on where the last one stopped.
 A line that begins with `STOPPED` says what to do. The plan behind this is in
-[docs/research/2026-12-aws-move](../../docs/research/2026-12-aws-move/); what each file does is at the top of the file.
+[docs/research/2026-12-aws-move](../docs/research/2026-12-aws-move/); what each file does is at the top of the file.
 
 **Three separate decisions of the user.** Part 1 touches nothing that is live. Part 2 reads the live Neon and R2. Part 3 is the switch.
 Each needs its own yes.
@@ -95,13 +95,13 @@ People have to sign in again: the browser keeps sign-ins per address. Railway, N
 
 Make DB then loads into `archi_data_back`. **Switching a second time after this is not covered here**: the newest data is in the two
 `_back` databases, and copying the old ones would lose it. See
-[cutover-checklist.md](../../docs/research/2026-12-aws-move/cutover-checklist.md#switching-again-after-a-way-back).
+[cutover-checklist.md](../docs/research/2026-12-aws-move/cutover-checklist.md#switching-again-after-a-way-back).
 
 ## 5. Later
 
 | When | Command |
 |---|---|
-| A release: migrations, API, site | [docs/runbooks/deploy.md](../../docs/runbooks/deploy.md) |
+| A release: migrations, API, site | [docs/runbooks/deploy.md](../docs/runbooks/deploy.md) |
 | The API does not start after `deploy-api` | nothing: the previous one runs again by itself |
 | It is healthy but wrong | `./archi.sh deploy-api back` |
 | The last site again | `./archi.sh deploy-site back` |

@@ -4,17 +4,17 @@
 set -u
 cd "$(dirname "$0")" || exit 1
 copy=$(mktemp -d) root=$(git rev-parse --show-toplevel)
-git -C ../../.. archive HEAD infra backend/aws-move backend/trial-init.sql | tar x -C "$copy"   # only what is committed: no .env
-python stub-templates.py "$(cygpath -m "$copy")/infra/aws"
+git -C ../.. archive HEAD deploy backend/aws-move backend/trial-init.sql | tar x -C "$copy"   # only what is committed: no .env
+python stub-templates.py "$(cygpath -m "$copy")/deploy"
 PATH=$PWD/fake:$PATH
-# shellcheck source=infra/aws/test/fake-aws.sh
+# shellcheck source=deploy/test/fake-aws.sh
 . ./fake-aws.sh
 curl -s -X POST "$AWS_ENDPOINT_URL/moto-api/reset" >/dev/null
 cd "$copy" && git init -q . && git add -A 2>/dev/null && git -c user.name=t -c user.email=t@example.com commit -qm t
 # This branch stands in for GitHub's main, whatever main is at the moment
 git remote add origin "$root" && git config remote.origin.fetch "+$(git -C "$root" rev-parse --symbolic-full-name HEAD):refs/remotes/origin/main"
 commit=$(git -C "$root" rev-parse HEAD) old=$(git -C "$root" rev-list --max-parents=0 HEAD | tail -1)
-cd infra/aws || exit 1
+cd deploy || exit 1
 failed=0
 expect() {   # result, words that must be in the output, command
     local want=$1 words=$2 out rc=0

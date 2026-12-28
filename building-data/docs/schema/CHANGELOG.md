@@ -22,6 +22,18 @@ Not applied. Spec: `docs/VNEXT_REBUILD_PLAN.md`, `docs/vnext/PROJECTION_SPEC.md`
 - Pre-release: available only as MOCK in `vnext_preview.building_images` on the
   `dev-ksangjo` branch (`engine = 'mock_preview'`).
 
+## 2026-12-29 — data: main pictures of 1,662 buildings without an outside photograph (no schema change)
+
+Applied to live (AWS) with `tools/cover_swap.py swap` after the user's approval; its own check PASS, read back afterwards (#599).
+
+- **Changed values:** `canonical_v2_buildings.display_cover_url` 1,662 (754 publishable), `cover_image_url_default` 106,
+  `building_images.sort_order` 8,297 rows: the new main picture is 0.
+- **Left as they were:** 731 of the 2,393 candidates: 528 already had the picture, 93 show a real photograph, 106 of unknown
+  kind, 4 without a picture that opens.
+- **Loading `building_images` again puts the old order back:** run `swap` again after it.
+- **Going back:** `cover_swap.py revert` with the backup file (kept by the coordinator, outside git).
+- The Neon development branch was not changed.
+
 ## 2026-12-29 — `building_images` vnext-s6-labels-v1 — classification and typed covers
 
 Applied to live (AWS) after the user's approval: 8/8 checks, content md5 `39710853c46d849ce1d14d69ac2e6c1a` local == db (#541).

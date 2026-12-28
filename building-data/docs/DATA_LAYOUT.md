@@ -9,6 +9,15 @@
 >
 > **2026-10-19: 아카이브 폴더 전체(79 GB, 오전분 `data_superseded/` 포함)를 사용자 승인으로 삭제했다. 아래 §3 복원 방법은 더 이상 쓸 수 없다.**
 
+## 0. 자료의 자리 (2026-12-29부터)
+
+- 원본 자료는 사무실 컴퓨터의 Archibe 폴더 안 `building-data/data/`에 있다. 그 전에는 옛 저장소 `reference-crawling`의 `data/`에 있었다.
+- 2026-12-29에 594,276개, 84,518,098,728바이트다. 아래 1번부터의 크기는 2026-10-16에 잰 것이다.
+- git에 있는 파일은 `canonical/tag_vocabulary_labels.json`과 `canonical/remediation_typmat_changed_rem2026q2.jsonl` 둘뿐이다. 나머지는 git이 무시한다. 다른 작업 폴더(worktree)에 복사하거나 연결하지 않는다.
+- 사본은 비공개 S3 보관함에 있다.
+- `git clean`과 `git add -A`를 쓰기 전에 [`AGENTS.md`](../AGENTS.md)의 Rules를 본다.
+- 시험(`python -m pytest tests`)은 돌릴 때마다 `reports/search_quality_<날짜>/`에 보고서를 하나 쓴다. 파일 수를 비교할 때는 이 파일을 뺀다.
+
 ## 1. 현재 규모
 
 | 디렉터리 | 이동 전 | 옮김 (개수) | 이동 후 (실측) |

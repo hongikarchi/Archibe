@@ -11,7 +11,7 @@ Tests for:
 - Backward compatibility: all existing flag-off paths unchanged
 
 No real DB queries against architecture_vectors -- connection.cursor is mocked.
-DB tests use in-memory SQLite via conftest.py.
+DB tests use the test database (tests/database.py).
 """
 import pytest
 from unittest.mock import patch, MagicMock

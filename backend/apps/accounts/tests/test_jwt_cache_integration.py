@@ -2,7 +2,7 @@
 test_jwt_cache_integration.py -- BACK-AUTH-2: CachedJWTAuthentication DRF
 pipeline integration tests.
 
-These tests exercise the *full* DRF request pipeline with a real SQLite DB and
+These tests exercise the *full* DRF request pipeline with the test DB and
 real Django cache (LocMemCache) — in contrast to the unit tests in
 backend/tests/test_jwt_cache.py which mock the cache backend.
 

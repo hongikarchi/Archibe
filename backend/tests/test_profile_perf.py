@@ -6,9 +6,7 @@ Covers:
   Fix 2: _build_boards_field calls get_building_thumbnails, not get_buildings_by_ids.
   Fix 3: UserProfileDetailView response cache (60 s TTL + version-based invalidation).
 
-DB tests (Fixes 2+3) are run via @pytest.mark.django_db where a local Postgres
-test DB is available (CI). They are skipped with pytest.mark.skip on local
-machines where the Neon role lacks CREATEDB. The CI gate is authoritative.
+The tests of Fixes 2+3 use the test database (@pytest.mark.django_db).
 """
 from unittest.mock import MagicMock, patch
 from django.core.cache import cache

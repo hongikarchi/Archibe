@@ -3,7 +3,7 @@ test_sessions.py -- Swipe session lifecycle integration tests.
 
 All engine.py functions that perform raw SQL against architecture_vectors
 are mocked, since that table is owned by Make DB and not available in
-the SQLite test database.
+the test database.
 """
 import pytest
 import numpy as np

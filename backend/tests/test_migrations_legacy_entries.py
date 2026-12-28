@@ -2,7 +2,7 @@
 test_migrations_legacy_entries.py -- Verify 0019_normalize_legacy_entry_shapes.
 
 Strategy: import the RunPython callable directly from the migration module and
-invoke it against an in-memory SQLite DB (the standard pytest-django setup).
+invoke it against the test database (the standard pytest-django setup).
 This tests the data-transformation logic, idempotency, and the update_fields
 guard (rows that need no change must not be saved), without requiring a full
 MigrationExecutor rollback/re-run cycle.

@@ -1,7 +1,6 @@
 """Taste-start step 3-2: taste_v2 session create / resume.
 
-Postgres-backed (django_db): run with `make test-local`. The buildings DB is
-never touched -- matching.* and the engine lookups are mocked.
+The buildings DB is never touched -- matching.* and the engine lookups are mocked.
 """
 from unittest import mock
 

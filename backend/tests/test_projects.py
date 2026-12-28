@@ -2,7 +2,7 @@
 test_projects.py -- Project CRUD and building batch integration tests.
 
 Migrated from apps/recommendation/tests.py to use pytest fixtures
-from conftest.py (SQLite in-memory DB, JWT auth).
+from conftest.py (test database, JWT auth).
 """
 import pytest
 from unittest.mock import patch
@@ -408,7 +408,7 @@ class TestUserProjectsListView:
 
         Explicit cache.clear() first: get_or_build_projects_list uses a
         process-wide LocMemCache keyed by profile_id (pk reused across tests
-        on the per-test SQLite DB), so a stale page-1 payload cached by an
+        on the test database), so a stale page-1 payload cached by an
         earlier test in this module could otherwise mask a regression here.
         """
         from django.core.cache import cache

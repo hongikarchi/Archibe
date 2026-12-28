@@ -8,8 +8,7 @@
 #   2. unapplied-migration check (report-only: applying needs neondb_owner DDL —
 #      INFRA-DB-1 — so the fix is `make migrate-local`, never a bare migrate here)
 #   3. pytest <app> if app arg given, else pytest all
-#      (DB-backed tests may fail locally: runtime user lacks CREATEDB — INFRA-DB-2.
-#       `make test-local` reproduces CI; CI stays the canonical gate.)
+#      (which database: backend/AGENTS.md § Tests and checks; CI stays the canonical gate)
 #
 # Stops on first failure (set -e). Prints a final summary.
 #
@@ -49,12 +48,12 @@ echo ""
 echo "─── 3/3: pytest ─────"
 if [ -n "$APP" ]; then
     "$PYTHON" -m pytest "apps/${APP}/" -v 2>&1 | tail -25 || {
-        echo "✗ pytest failed for app=${APP} (DB-permission failures? → make test-local)"
+        echo "✗ pytest failed for app=${APP}"
         exit 3
     }
 else
     "$PYTHON" -m pytest -v 2>&1 | tail -25 || {
-        echo "✗ pytest failed (full suite; DB-permission failures? → make test-local)"
+        echo "✗ pytest failed (full suite)"
         exit 3
     }
 fi

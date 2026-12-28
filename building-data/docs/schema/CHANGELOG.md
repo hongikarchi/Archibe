@@ -22,9 +22,9 @@ Not applied. Spec: `docs/VNEXT_REBUILD_PLAN.md`, `docs/vnext/PROJECTION_SPEC.md`
 - Pre-release: available only as MOCK in `vnext_preview.building_images` on the
   `dev-ksangjo` branch (`engine = 'mock_preview'`).
 
-## [ready, not applied] `building_images` vnext-s6-labels-v1 — classification and typed covers
+## 2026-12-29 — `building_images` vnext-s6-labels-v1 — classification and typed covers
 
-Waits for the load to test, then the user's approval for live.
+Applied to live (AWS) after the user's approval: 8/8 checks, content md5 `39710853c46d849ce1d14d69ac2e6c1a` local == db (#541).
 
 - **Changed columns:** all classification columns, `is_cover_default`, `cover_slot`, `engine`, `engine_version`,
   `projection_version`. Field descriptions: `docs/HANDOFF_ARCHIBE_DB.md` §5.4.

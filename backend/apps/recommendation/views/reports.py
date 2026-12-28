@@ -312,20 +312,25 @@ class ProjectReportGenerateView(APIView):
         evict_user_profile_detail(profile.user.id)
         # Diagnostic: re-read the board's CURRENT liked set (one small query) so a
         # like that landed during the LLM call shows as liked_now != liked_used.
-        liked_used = liked_count(liked_id_strings)
-        now_ids = Project.objects.filter(pk=project.pk).values_list('liked_ids', flat=True).first()
-        liked_now = liked_count(now_ids)
-        logger.info(
-            'Persona report generated: project=%s regenerate=%s liked_used=%d liked_now=%d '
-            'current_sig=%s prev_sig=%s now_sig=%s',
-            pk, bool(request.data.get('regenerate')), liked_used, liked_now,
-            current_sig, prev_sig, liked_signature(now_ids),
-        )
-        if liked_now != liked_used:
-            logger.warning(
-                'Report built from %d likes but board now has %d (project=%s)',
-                liked_used, liked_now, pk,
+        # The report is saved: a failure here must not answer 500, or the client
+        # asks (and pays) for another one.
+        try:
+            liked_used = liked_count(liked_id_strings)
+            now_ids = Project.objects.filter(pk=project.pk).values_list('liked_ids', flat=True).first()
+            liked_now = liked_count(now_ids)
+            logger.info(
+                'Persona report generated: project=%s regenerate=%s liked_used=%d liked_now=%d '
+                'current_sig=%s prev_sig=%s now_sig=%s',
+                pk, bool(request.data.get('regenerate')), liked_used, liked_now,
+                current_sig, prev_sig, liked_signature(now_ids),
             )
+            if liked_now != liked_used:
+                logger.warning(
+                    'Report built from %d likes but board now has %d (project=%s)',
+                    liked_used, liked_now, pk,
+                )
+        except Exception:
+            logger.exception('Report saved, but its diagnostic re-read failed (project=%s)', pk)
         body = {'final_report': report, 'axis_scores': axis_scores}
         if like_count_mismatch:
             body['like_count_mismatch'] = True

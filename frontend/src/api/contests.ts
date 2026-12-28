@@ -33,6 +33,15 @@ export async function getContest(contestId) {
   return await callApi('GET', `/contests/${encodeURIComponent(contestId)}/`)
 }
 
+/**
+ * GET contests/<id>/interested/ → { results: [ContestInterestedPerson] }: up to
+ * 50, newest interest first; the server leaves out the viewer, blocked,
+ * opted-out and unassessed people.
+ */
+export async function getContestInterested(contestId) {
+  return await callApi('GET', `/contests/${encodeURIComponent(contestId)}/interested/`)
+}
+
 /** POST contests/<id>/interest/ → { interest_count, interested: true } */
 export async function addContestInterest(contestId) {
   try {

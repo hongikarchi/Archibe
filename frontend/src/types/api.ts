@@ -171,6 +171,13 @@ export interface AdminAuditRow {
   target_type?: string
   target_id?: number | string
 }
+export interface ContestInterestedPerson {
+  user_id: number
+  display_name: string
+  avatar_url: string | null
+  type_code: string
+  vector: number[]
+}
 export interface AdminContest {
   id: number
   title?: string

@@ -101,21 +101,21 @@ class TestKakaoAddress:
 
 @pytest.mark.django_db
 class TestThrottles:
-    @pytest.mark.parametrize('path, limit', [
-        ('social/google', 30),
-        ('social/kakao', 30),
-        ('social/naver', 30),
-        ('token/refresh', 120),
+    @pytest.mark.parametrize('path, limit, let_through', [
+        ('social/google', 30, 400),
+        ('social/kakao', 30, 400),
+        ('social/naver', 30, 404),  # switched off
+        ('token/refresh', 120, 400),
     ])
-    def test_rate_per_address(self, path, limit):
+    def test_rate_per_address(self, path, limit, let_through):
         def post(address):
-            # Empty body: 400 when let through.
+            # Empty body: refused with let_through until the limit.
             return APIClient().post(f'/api/v1/auth/{path}/', {}, format='json',
                                     HTTP_X_FORWARDED_FOR=address).status_code
 
-        assert {post('203.0.113.7') for _ in range(limit)} == {400}
+        assert {post('203.0.113.7') for _ in range(limit)} == {let_through}
         assert post('203.0.113.7') == 429
-        assert post('198.51.100.4') == 400
+        assert post('198.51.100.4') == let_through
 
     def test_each_has_a_count_of_its_own(self):
         views = (auth.GoogleLoginView, auth.KakaoLoginView, auth.NaverLoginView, auth.TokenRefreshView)

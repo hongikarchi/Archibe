@@ -1,5 +1,5 @@
 """AI features and uploads need a linked account; reading does not."""
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.contrib.auth.models import User
@@ -66,3 +66,13 @@ def test_linked_account_reaches_the_paid_calls(paid):
     client.post(f'/api/v1/projects/{pk}/report/generate-image/', {}, format='json')
     assert paid[0].call_count == paid[1].call_count == 1
     assert client.post('/api/v1/works/', {'title': 'A'}, format='json').status_code == 400
+
+
+@pytest.mark.django_db
+def test_naver_sign_in_is_off():
+    reply = MagicMock(status_code=200)
+    reply.json.return_value = {'response': {'id': 'some-id', 'nickname': 'zz'}}
+    with patch('apps.accounts.views.auth.requests.get', return_value=reply):
+        res = APIClient().post('/api/v1/auth/social/naver/', {'access_token': 'made-up'}, format='json')
+    assert res.status_code == 404
+    assert not UserProfile.objects.exists()

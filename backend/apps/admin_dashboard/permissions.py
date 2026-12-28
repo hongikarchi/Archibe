@@ -15,9 +15,11 @@ value (audited 2026-12-28; ``tests/test_email_writers.py`` fails on a new writer
     Google verified (``GuestPromoteView`` empties it when Google did not verify it);
   - the first social login creates the user (``_create_social_user``) with the address the
     provider verified, else ``''``. That provider is Google or KAKAO; Naver's is never stored.
-    A Kakao-verified address alone opens nothing: (5) still asks for a Google account, and
-    linking one either overwrites the address with Google's or needs Google to have verified
-    the same address;
+    A Kakao-verified address does not make a NEW account an admin: (5) still asks for a Google
+    account, and linking one either overwrites the address with Google's or needs Google to
+    have verified the same address. But a Kakao login with the verified address of an EXISTING
+    account signs into that account (``_get_or_create_user``, branch ii), an admin's included:
+    (5) says the account has a Google link, not that this session came from Google;
   - register / guest-login create users with ``email=''``;
   - ``DevLoginView`` and the ``seed_discovery`` command create users with fixed addresses.
 No profile/settings serializer writes ``email``. If a future endpoint can change

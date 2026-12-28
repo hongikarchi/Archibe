@@ -17,9 +17,9 @@ value (audited 2026-12-28; ``tests/test_email_writers.py`` fails on a new writer
     provider verified, else ``''``. That provider is Google or KAKAO; Naver's is never stored.
     A Kakao-verified address does not make a NEW account an admin: (5) still asks for a Google
     account, and linking one either overwrites the address with Google's or needs Google to
-    have verified the same address. But a Kakao login with the verified address of an EXISTING
-    account signs into that account (``_get_or_create_user``, branch ii), an admin's included:
-    (5) says the account has a Google link, not that this session came from Google;
+    have verified the same address. A Kakao login with the address of an EXISTING staff account
+    is answered 403 ``use_google``, with no link and no new account (``_get_or_create_user``);
+    a Kakao link the account already has keeps working;
   - register / guest-login create users with ``email=''``;
   - ``DevLoginView`` and the ``seed_discovery`` command create users with fixed addresses.
 No profile/settings serializer writes ``email``. If a future endpoint can change

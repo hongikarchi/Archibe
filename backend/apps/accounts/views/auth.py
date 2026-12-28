@@ -26,11 +26,12 @@ from ..models import UserProfile, SocialAccount
 from ..serializers import (
     UserSerializer, validate_handle_value,
 )
-from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError as DRFValidationError
 from ..throttling import (
     GuestLoginThrottle, GuestPromoteThrottle,
     RegisterThrottle, PasswordLoginThrottle, LinkEmailThrottle,
     SetPasswordThrottle, CheckHandleThrottle,
+    GoogleLoginThrottle, KakaoLoginThrottle, NaverLoginThrottle, TokenRefreshThrottle,
 )
 from apps.notifications.services import notify_security, record_device_and_maybe_notify
 
@@ -52,10 +53,13 @@ logger = logging.getLogger('apps.accounts')
 #   - new account creation: email stored ONLY when email_verified=True
 #     (unverified address stored → reverse-takeover: a later verified login
 #      for that address matches the attacker's account)
+#   - an address that belongs to a staff account: only Google links to it; any
+#     other provider gets 403 `use_google`, with no link and no new account
 #
 # Per-provider status:
 #   Google → `email_verified` boolean in /oauth2/v3/userinfo (reliable)
-#   Kakao  → `kakao_account.is_email_verified` (may be absent → default False)
+#   Kakao  → `kakao_account.is_email_verified` AND `is_email_valid` (false = the
+#            address expired, another Kakao account uses it); absent → False
 #   Naver  → no verified field in /nid/me → always False (conservative)
 # ---------------------------------------------------------------------------
 
@@ -178,6 +182,14 @@ def _create_social_user(provider, provider_id, email, display_name, avatar_url,
     return profile
 
 
+def _require_google_for_staff(provider, email, email_verified):
+    """Answer 403 `use_google` when a non-Google login brings a staff account's address."""
+    if provider == 'google' or not (email and email_verified):
+        return
+    if User.objects.filter(email__iexact=email, is_staff=True).exists():
+        raise PermissionDenied('use_google')
+
+
 def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
                         email_verified=False):
     """Find, link, or CREATE the UserProfile for a social login (never None).
@@ -192,6 +204,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
 
     Branch (i)  - existing SocialAccount: always safe.
     Branch (ii) - email match: runs ONLY when email AND email_verified=True.
+                  A staff account's address: Google only, else PermissionDenied.
     Branch (iii)- create new user + profile + SocialAccount (atomic; one retry
                   with a fresh handle suggestion on IntegrityError).
     """
@@ -207,6 +220,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
         return profile
 
     # (ii) email-match account linking - ONLY when provider confirms email ownership
+    _require_google_for_staff(provider, email, email_verified)
     profile = None
     if email and email_verified:
         existing_user = User.objects.filter(email=email).first()
@@ -236,6 +250,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
         ).first()
         if social:
             return social.user
+        _require_google_for_staff(provider, email, email_verified)
         return _create_social_user(
             provider, provider_id, email, display_name, avatar_url, email_verified,
         )
@@ -502,6 +517,7 @@ class GuestPromoteView(APIView):
 class GoogleLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [GoogleLoginThrottle]
 
     def post(self, request):
         code = request.data.get('code')
@@ -589,8 +605,11 @@ def _exchange_kakao_code(code, redirect_uri):
     return {
         'provider_id':    str(info['id']),
         'email':          account.get('email') or '',
-        # SECURITY: default False so unverified addresses never link/store.
-        'email_verified': bool(account.get('is_email_verified', False)),
+        # SECURITY: both must be true; an absent field counts as false.
+        'email_verified': (
+            account.get('is_email_verified') is True
+            and account.get('is_email_valid') is True
+        ),
         'display_name':   profile.get('nickname') or props.get('nickname') or '',
         'avatar_url':     profile.get('profile_image_url') or '',
     }
@@ -599,6 +618,7 @@ def _exchange_kakao_code(code, redirect_uri):
 class KakaoLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [KakaoLoginThrottle]
 
     def post(self, request):
         code = request.data.get('code')
@@ -692,6 +712,7 @@ class OnboardingView(APIView):
 class NaverLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [NaverLoginThrottle]
 
     def post(self, request):
         access_token = request.data.get('access_token')
@@ -1189,6 +1210,7 @@ class CheckHandleView(APIView):
 class TokenRefreshView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on token refresh
+    throttle_classes = [TokenRefreshThrottle]
 
     def post(self, request):
         refresh_token = request.data.get('refresh')

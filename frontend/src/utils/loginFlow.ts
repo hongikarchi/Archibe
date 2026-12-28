@@ -69,6 +69,16 @@ export function idLoginErrorKey(err: any) {
 }
 
 /**
+ * i18n key for a social login the server refused for a known reason, whatever
+ * the provider; null = the page shows its own failure sentence.
+ */
+export function socialLoginErrorKey(err: any) {
+  if (err?.status === 429) return 'login.error.tooManyTries'
+  if (err?.data?.detail === 'use_google') return 'login.useGoogle'
+  return null
+}
+
+/**
  * After an ID login: ask to link Google when no provider is linked yet.
  * A user still in onboarding is not interrupted.
  */

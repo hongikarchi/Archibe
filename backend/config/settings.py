@@ -5,10 +5,9 @@ from dotenv import load_dotenv
 from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-# Guard: skip .env load under pytest — DB config comes from conftest setdefaults
-# (plain pytest / local), inline env vars (make test-local), or the CI job env.
-# Loading the real .env would overwrite those placeholders and connect to the
-# real Neon DB, leaking the password in connection-DSN tracebacks (488 errors).
+# Guard: skip .env load under pytest — the DB config comes from the environment or
+# the setdefaults in backend/conftest.py, and tests/database.py picks the database.
+# Loading the real .env would put the real address and password into a test run.
 if 'pytest' not in sys.modules:
     load_dotenv(BASE_DIR / '.env')
 

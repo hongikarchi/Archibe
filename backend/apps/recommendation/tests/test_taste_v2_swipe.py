@@ -1,4 +1,4 @@
-"""Taste-start step 3-3: taste_v2 swipe path (Postgres-backed; run via `make test-local`).
+"""Taste-start step 3-3: taste_v2 swipe path.
 
 The buildings DB is never touched: matching.*, engine embeddings / card lookups and
 the pool top-up fallbacks are mocked. Embeddings live in the mutable `world['emb']`

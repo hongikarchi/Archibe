@@ -224,8 +224,7 @@ class TestCachePoisoningFix:
 
     No @pytest.mark.django_db here — these tests exercise engine.py's raw-SQL
     fetchers against mocked cursors + the real Django LocMemCache, never the
-    ORM/'default' DB, so they don't need a test database (INFRA-DB-2: local
-    pytest without `make test-local` cannot create one).
+    ORM/'default' DB, so they don't need a test database.
     """
 
     def setup_method(self):

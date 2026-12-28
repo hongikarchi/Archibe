@@ -36,8 +36,8 @@ CURRENT_SHAPE_AXIS_SCORES = {axis: None for axis in AXES}
 @pytest.fixture(autouse=True)
 def _clear_throttle_cache():
     """LocMemCache is process-wide (persists across tests in one pytest run),
-    while fixtures like `user_profile` reset per-test on a fresh in-memory
-    SQLite DB -- pks can repeat across tests. Clear the DRF throttle cache
+    while fixtures like `user_profile` are made anew for each
+    test -- pks can repeat across tests. Clear the DRF throttle cache
     before each test so UserRateThrottle counters (keyed by user pk) never
     bleed between tests and cause a flaky 429 mid-suite.
     """

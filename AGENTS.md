@@ -71,8 +71,8 @@ save the work on a new `feature/*` branch first. Never stage on a protected bran
 ## Working and publishing
 
 - Implement on a feature branch; review the diff and run the checks that match
-  the change (`tools/back-validate.sh`, `tools/front-validate.sh`, `make test-local`)
-  before committing. Never commit secrets (`.env*`, keys, tokens).
+  the change (`tools/back-validate.sh`, `tools/front-validate.sh`; backend tests:
+  `backend/AGENTS.md`) before committing. Never commit secrets (`.env*`, keys, tokens).
 - Commit messages: conventional-commit prefix (`feat|fix|refactor|chore|docs|test|security|perf(scope): …`),
   terse body, trailer kept exact. Korean subject text is fine.
 - **Publish gate.** After a commit the default is STOP. Push / PR open / merge need
@@ -178,7 +178,7 @@ Google login = auth-code flow (`VITE_GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`)
   operator step: `make migrate-local`, production per the deploy runbook). Detail:
   `backend/AGENTS.md`.
 - **Both OSes**: Windows and macOS are supported. Run commands through `make`
-  (`make dev`, `make backend`, `make frontend`, `make test-local`); never hand-type
+  (`make dev`, `make backend`, `make frontend`); never hand-type
   `python3` (a Store stub on Windows).
 - **Language**: internal reasoning, docs, commits and PR text in English; replies
   to the user and user-facing copy in Korean unless asked otherwise.

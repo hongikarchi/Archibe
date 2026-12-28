@@ -15,7 +15,7 @@ All DB-touching code is mocked or replaced with Django cache (LocMem).
 
 Run (flake8 only):
     flake8 backend/apps/recommendation/tests/test_like_vectors_hydration.py
-Run (unit tests, SQLite via conftest):
+Run (unit tests):
     pytest backend/apps/recommendation/tests/test_like_vectors_hydration.py
 """
 

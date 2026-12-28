@@ -245,7 +245,6 @@ the heavy lane is opt-in via the workflow, with cost controlled by model tiering
 |---|---|---|
 | `tools/git-new-feature.sh` auto-stashes only the "safe" review artifacts (`Task.md`, …); it still refuses a tree with dirty source files | LOW | Commit or `git stash push <paths>` the source changes first, then run it |
 | Local `develop` diverges after a deploy run from another clone (squash + origin force-reset) — `git pull` conflicts | LOW | `tools/git-sync-develop.sh` (ff, else reset to origin + `backup/develop-<sha>`); used by `git-new-feature.sh` + `git-publish` Step 5 |
-| Local `pytest` gives a false-pass signal — `backend/conftest.py`'s SQLite override is not load-bearing for direct-DB tests; plain `pytest` also fails on CREATEDB | MEDIUM | `make test-local` (CI-shape run as `neondb_owner`, INFRA-DB-2); CI stays the canonical gate |
 | Workflow `agent()` model defaults to inherit (Opus) — an unpinned worker silently runs Opus | MEDIUM | Pin `model` on every `agent()` call in `.claude/workflows/*.js` (§ 1.1) |
 | Workflow `args` arrives as a JSON **string** across the background-task boundary, not a parsed object | MEDIUM | The script parses it (`feature.js` top); any new workflow reading `args` as an object must `JSON.parse` if `typeof args === 'string'`. Verified by dry-run 2026-06-13 |
 | `Workflow({name:'X'})` snapshots the script by name and does not re-read mid-session edits | LOW | After editing a workflow in-session, relaunch via `Workflow({scriptPath:'<abs>/.claude/workflows/X.js'})`. Fresh sessions load the committed file |

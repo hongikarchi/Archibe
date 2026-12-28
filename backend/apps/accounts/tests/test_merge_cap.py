@@ -2,8 +2,6 @@
 
 Patches _MERGE_ROW_CAP to a small value (2) and verifies that only the
 capped number of Project rows migrate from guest to target.
-
-No CREATEDB required — uses the SQLite override from conftest.py.
 """
 import pytest
 from unittest.mock import patch

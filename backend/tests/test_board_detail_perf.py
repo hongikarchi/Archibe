@@ -1,7 +1,7 @@
 """
 test_board_detail_perf.py -- BACK-BOARD-PERF-1 cache helper unit tests.
 
-Pure-mock (no DB) tests per INFRA-DB-2. Django cache is LocMemCache in test
+Pure-mock (no DB) tests. Django cache is LocMemCache in test
 mode; conftest.py autouse fixture calls cache.clear() before each test so
 there is no inter-test pollution.
 """

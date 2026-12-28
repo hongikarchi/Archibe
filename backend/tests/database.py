@@ -2,8 +2,7 @@
 
 `configure_test_databases` (called by backend/conftest.py) picks it: SQLite in memory
 by default, or with `TEST_ON_POSTGRES=1` the PostgreSQL that `DB_*` names, and only if
-that is on this computer. pytest-django creates and drops a database there, and
-`make test-local` passes the address of an online one.
+that is on this computer, because pytest-django creates and drops a database there.
 """
 import json
 from contextlib import contextmanager

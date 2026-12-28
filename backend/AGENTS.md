@@ -55,8 +55,6 @@ Loaded on top of the root `AGENTS.md` when working under `backend/`.
   database `test_<DB_NAME>` it creates and drops; CI does this. It stops at once
   unless `DB_HOST` is `localhost` or `127.0.0.1`. The switch is in `tests/database.py`;
   an app's `tests/conftest.py` never touches `DATABASES`.
-- `make test-local` passes the online development address and no switch, so it now
-  runs on SQLite too; with the switch it is refused.
 - Locks (`select_for_update`), races and PostgreSQL-only SQL are tested only with the
   switch on. For a unique or CHECK rule use `refused_by` (`tests/database.py`).
 - A model change needs a migration file in the same PR (`makemigrations --check`

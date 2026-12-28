@@ -33,6 +33,7 @@ import Modal from './Modal.tsx'
 const DEFAULT_COPY = { title: 'auth.gateTitle', body: 'auth.gateBody', button: 'auth.gateVerifyBtn' }
 const REASON_COPY: Record<string, typeof DEFAULT_COPY> = {
   messaging: { title: 'auth.gateMessagingTitle', body: 'auth.gateMessagingBody', button: 'auth.gateVerifyBtn' },
+  guest_not_allowed: { title: 'auth.gateLinkedTitle', body: 'auth.gateLinkedBody', button: 'auth.gateOldIdBtn' },
   'old-id': { title: 'auth.gateOldIdTitle', body: 'auth.gateOldIdBody', button: 'auth.gateOldIdBtn' },
 }
 

@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 
 from rest_framework.exceptions import PermissionDenied
 
+from apps.accounts.permissions import IsVerifiedUser
 from apps.pagination import paginate_queryset
 
 from .services import _process_work, cover_key, work_status
@@ -33,9 +34,11 @@ logger = logging.getLogger('apps.works')
 # Upper bound on images per upload request (presign) / per work (finalize).
 MAX_WORK_IMAGES = 10
 
-# Server-side size cap enforced at finalize (a presigned PUT cannot express
-# a size condition the way a POST policy's content-length-range could).
+# Size cap per image. The declared size is signed into the upload URL (presign)
+# and the stored size is checked again at finalize.
 MAX_WORK_IMAGE_BYTES = 10 * 1024 * 1024
+
+ALLOWED_CONTENT_TYPES = {'image/webp', 'image/jpeg', 'image/png', 'image/gif'}
 
 # GET /api/v1/works/ pagination (BACK-WORKS-1). Default equals the cap so the
 # existing frontend (getMyWorks() sends no params, no load-more UI) keeps
@@ -44,10 +47,23 @@ _WORKS_PAGE_SIZE_DEFAULT = 50
 _WORKS_PAGE_SIZE_MAX = 50
 
 
+class WorkPresignThrottle(UserRateThrottle):
+    """20 upload requests per hour per user, each for at most MAX_WORK_IMAGES files."""
+    scope = 'work_presign'
+    rate = '20/hour'
+
+
+class WorkFinalizeThrottle(UserRateThrottle):
+    """20 new works per hour per user; each one starts background processing."""
+    scope = 'work_finalize'
+    rate = '20/hour'
+
+
 class PresignView(APIView):
     """POST /api/v1/works/presign/ — generate presigned PUT URLs."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedUser]
+    throttle_classes = [WorkPresignThrottle]
 
     def post(self, request):
         if not settings.WORKS_R2_ENABLED:
@@ -66,23 +82,27 @@ class PresignView(APIView):
             )
 
         for f in files:
-            file_size = f.get('file_size', 0)
+            if not isinstance(f, dict):
+                return Response({'detail': 'files must be a list of objects.'}, status=400)
+            file_size = f.get('file_size')
+            if type(file_size) is not int or file_size < 1:  # bool is an int subclass
+                return Response({'detail': 'file_size must be a positive integer.'}, status=400)
             if file_size > MAX_WORK_IMAGE_BYTES:
                 return Response({'detail': 'File too large'}, status=400)
-            content_type = f.get('content_type', '')
-            if not content_type.startswith('image/'):
+            content_type = f.get('content_type')
+            if not isinstance(content_type, str) or content_type not in ALLOWED_CONTENT_TYPES:
                 return Response({'detail': 'Only image files are accepted'}, status=400)
 
         profile = request.user.profile
         presign_results = []
 
         for index, f in enumerate(files):
-            content_type = f.get('content_type', 'image/webp')
+            content_type = f['content_type']
             slot = 'cover' if index == 0 else f'gallery_{index}'
             key = f'works/{profile.id}/{uuid4().hex[:8]}_{slot}.{extension_for(content_type)}'
 
             try:
-                result = generate_presigned_put(key, content_type)
+                result = generate_presigned_put(key, content_type, f['file_size'])
             except WorksR2DisabledError:
                 # Should not reach here (guard above), but belt-and-suspenders.
                 return Response(
@@ -98,12 +118,6 @@ class PresignView(APIView):
         return Response({'presign_results': presign_results})
 
 
-class WorkFinalizeThrottle(UserRateThrottle):
-    """20 new works per hour per user; each one starts background processing."""
-    scope = 'work_finalize'
-    rate = '20/hour'
-
-
 class FinalizeView(APIView):
     """GET /api/v1/works/  — list authenticated user's own works.
     POST /api/v1/works/ — create a Work row and start background processing.
@@ -111,6 +125,10 @@ class FinalizeView(APIView):
 
     permission_classes = [IsAuthenticated]
     throttle_classes = [WorkFinalizeThrottle]
+
+    def get_permissions(self):
+        extra = [IsVerifiedUser()] if self.request.method == 'POST' else []
+        return super().get_permissions() + extra
 
     def get_throttles(self):
         return super().get_throttles() if self.request.method == 'POST' else []
@@ -270,9 +288,7 @@ class FinalizeView(APIView):
         # 3. Storage existence + size check (only when R2 is enabled).
         # Build one S3 client and reuse it for all keys to avoid per-key
         # client construction overhead (FULL-WORKS-1 low finding).
-        # A presigned PUT cannot express a size cap the way the old POST
-        # policy's content-length-range condition could, so the 10 MB cap
-        # is enforced here, server-side, using the head_object ContentLength.
+        # The 10 MB cap is checked again here, using the head_object ContentLength.
         #
         # BACK-WORKS-2: the per-key head_object round trips are parallelized
         # (each is a blocking network call; N images = N serial RTTs

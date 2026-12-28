@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import { socialLogin } from '../api/auth.ts'
 import { KAKAO_STATE_KEY } from '../components/KakaoLoginButton.tsx'
 import RouteFallback from '../components/RouteFallback.tsx'
+import { socialLoginErrorKey } from '../utils/loginFlow.ts'
 
 export default function KakaoCallbackPage({ onLogin }) {
   const navigate = useNavigate()
@@ -21,7 +22,7 @@ export default function KakaoCallbackPage({ onLogin }) {
 
     const fail = (err?: any) => navigate('/login', {
       replace: true,
-      state: { error: err?.data?.detail === 'use_google' ? 'use_google' : 'kakao' },
+      state: { errorKey: socialLoginErrorKey(err) || 'login.kakaoFailed' },
     })
     const params = new URLSearchParams(window.location.search)
     const code = params.get('code')

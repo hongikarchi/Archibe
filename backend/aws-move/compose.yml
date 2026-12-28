@@ -61,9 +61,9 @@ services:
     volumes:
       - .:/aws-move:ro
       - ../trial-init.sql:/trial-init.sql:ro
-      - ../../pipeline/core:/pipeline/core:ro
-      - ../../pipeline/tools:/pipeline/tools:ro
-      - ../../pipeline/docs:/pipeline/docs:ro
+      - ../../building-data/core:/pipeline/core:ro
+      - ../../building-data/tools:/pipeline/tools:ro
+      - ../../building-data/docs:/pipeline/docs:ro
       - work:/work
 
   redis:

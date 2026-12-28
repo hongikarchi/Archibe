@@ -2,7 +2,6 @@
 
 import logging
 
-import numpy as np
 from django.core.cache import cache
 from django.conf import settings
 from django.db import connections, transaction
@@ -11,52 +10,11 @@ from . import engine
 
 logger = logging.getLogger('apps.recommendation')
 
-TASTE_TTL = 300  # seconds — 5-minute freshness window
 PROJECTS_LIST_TTL = 60  # seconds — UX-acceptable staleness window
 
 # Discovery centroid cache TTL (6h — in-session fixed per spec §2.1).
 # Resolved lazily from settings so tests can override RECOMMENDATION.
 DISCOVERY_CENTROID_TTL = 21600  # default 6h; actual value read from RC at call time
-
-
-def _taste_key(profile_id):
-    return f"taste:{profile_id}"
-
-
-def get_or_build_taste(profile):
-    """Cached wrapper around engine.compute_user_taste_vector.
-
-    Returns np.ndarray (float32) or None.
-
-    Cache stores float32 bytes; deserialized on hit. Cold path = original
-    compute + 5-min cache. Using float32 (vs engine's float64) is precision-
-    by-design: cosine similarity ranking is insensitive to the 32→64-bit
-    difference and halves the serialized payload size.
-
-    Invalidation: call evict_taste(profile.id) whenever liked_ids changes.
-    None is never cached (no cache poisoning on cold-start / empty-likes).
-    """
-    key = _taste_key(profile.id)
-    raw = cache.get(key)
-    if raw is not None:
-        # np.frombuffer returns read-only; callers that need mutation must copy.
-        return np.frombuffer(raw, dtype=np.float32)
-    vec = engine.compute_user_taste_vector(profile)
-    if vec is None:
-        return None
-    arr = np.asarray(vec, dtype=np.float32)
-    cache.set(key, arr.tobytes(), TASTE_TTL)
-    return arr
-
-
-def taste_evict_keys(profile_id):
-    """Cache keys removed by evict_taste (key-list form for batched deletes)."""
-    return [_taste_key(profile_id)]
-
-
-def evict_taste(profile_id):
-    """Immediately invalidate the cached taste vector for a UserProfile PK."""
-    cache.delete_many(taste_evict_keys(profile_id))
 
 
 # ── Projects list cache ───────────────────────────────────────────────────────
@@ -143,67 +101,20 @@ def get_user_profile_detail_cache_key(viewed_user_id, requester_id_for_cache, pa
     )
 
 
-# ── Discovery feed cache ──────────────────────────────────────────────────────
-
-DISCOVERY_FEED_TTL = 60  # seconds — same UX staleness window as PERF-1 projects list
-
-
-def _discovery_feed_key(profile_id, cursor, limit):
-    return f"discovery_feed:{profile_id}:cursor{cursor}:limit{limit}"
-
-
-def get_or_build_discovery_feed(profile, cursor, limit, builder):
-    """Cached wrapper around the discovery-feed response payload.
-
-    `builder` is a zero-arg callable that returns the response dict
-    {cards, next_cursor, has_more, taste_state}. Result is cached per
-    (profile_id, cursor, limit) for DISCOVERY_FEED_TTL seconds.
-    Invalidation: call evict_discovery_feed(profile_id) on swipe/
-    project mutations.
-    """
-    key = _discovery_feed_key(profile.id, cursor, limit)
-    cached = cache.get(key)
-    if cached is not None:
-        return cached
-    data = builder()
-    cache.set(key, data, DISCOVERY_FEED_TTL)
-    return data
-
-
-def discovery_feed_evict_keys(profile_id):
-    """Cache keys removed by evict_discovery_feed (key-list form for batched deletes)."""
-    # Canonical entry (cursor=0, limit=12) + common limit variants.
-    return [_discovery_feed_key(profile_id, 0, limit) for limit in (12, 10, 20, 30)]
-
-
-def evict_discovery_feed(profile_id):
-    """Invalidate the canonical cursor=0, limit=12 discovery-feed cache entry.
-
-    Other cursor offsets / limits self-expire via the TTL. The canonical entry
-    (cursor=0, limit=12) covers the Discovery-tab default fetch.
-    """
-    cache.delete_many(discovery_feed_evict_keys(profile_id))
-
-
 def evict_swipe_caches_after_commit(profile_id, project_uuid):
     """Per-swipe invalidation, batched and deferred until the DB transaction commits.
 
-    Invalidates exactly what the swipe path used to evict inline
-    (evict_taste + evict_discovery_feed + evict_projects_list +
-    evict_project_detail) but as ONE cache.delete_many for the plain deletes
-    (+ the project-detail version bump), run via transaction.on_commit so it
-    happens after COMMIT, outside the session/project row locks.
+    Same effect as evict_projects_list + evict_project_detail (one
+    cache.delete_many + the project-detail version bump), run via
+    transaction.on_commit so it happens after COMMIT, outside the
+    session/project row locks.
 
     Outside an atomic block on_commit runs the callback immediately. Cache
-    errors are logged and swallowed: all entries are short-TTL (60s-5min) and
+    errors are logged and swallowed: all entries expire on their own and
     self-heal; failing the request after the swipe already committed would
     only turn a durable success into a 500.
     """
-    keys = (
-        taste_evict_keys(profile_id)
-        + discovery_feed_evict_keys(profile_id)
-        + projects_list_evict_keys(profile_id)
-    )
+    keys = projects_list_evict_keys(profile_id)
     project_uuid = str(project_uuid)
 
     def _run():

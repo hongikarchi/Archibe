@@ -21,7 +21,8 @@ interface Deps {
 
 /**
  * Returns `discard(project, pendingLikes)`, resolving true only when the board
- * was deleted. Concurrent calls for one board share a single check + DELETE.
+ * is gone: deleted here, or already deleted elsewhere (404). Concurrent calls
+ * for one board share a single check + DELETE.
  * `pendingLikes` = likes still saving, not yet in `project.likedBuildings`.
  */
 export function createBoardDiscarder({ getBoard, deleteBoard }: Deps) {
@@ -35,7 +36,8 @@ export function createBoardDiscarder({ getBoard, deleteBoard }: Deps) {
         if (!isDiscardableBoard(await getBoard(backendId))) return false
         await deleteBoard(backendId)
         return true
-      } catch (err) {
+      } catch (err: any) {
+        if (err?.status === 404) return true
         console.error(`[discardBoard] project=${backendId}`, err)
         return false
       }

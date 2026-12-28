@@ -319,7 +319,8 @@ def _create_v2_core(profile, recent_cutoff, project, raw_name, is_placeholder_na
         existing = dedupe_qs.order_by('-created_at').first()
     if (existing is not None and session_pool.is_v2(existing)
             and (existing.project.filters or {}).get('taste_tags') == tag_dicts
-            and list(existing.initial_batch or []) == list(raw_start)):
+            and list(existing.initial_batch or []) == list(raw_start)
+            and not existing.swipes.exists()):  # a used session would start on a judged card
         with stage('dedupe_return_existing', session_id=str(existing.session_id)):
             ib = list(existing.initial_batch or [])
             first_card = engine.get_building_card(ib[0]) if ib else None
@@ -529,11 +530,13 @@ def get_session_state(request, session):
                 and current_hint in set(exposed_ids)
                 and not session.swipes.filter(canonical_bld_id=current_hint).exists()):
             hint_card = engine.get_building_card(current_hint)  # None if not publishable
+        # `guide=1`: the action card is on the client's screen or still queued.
+        guide_ahead = session.action_card_shown and request.query_params.get('guide') == '1'
 
         residual = len([pid for pid in pool_ids if pid not in set(exposed_ids)]) if pool_ids else 0
         can_continue = (residual >= 1)
 
-        if residual == 0 and not hint_card:
+        if residual == 0 and not hint_card and not guide_ahead:
             # Truly exhausted — terminal state.
             return Response({
                 'session_id':      str(session.session_id),
@@ -555,7 +558,19 @@ def get_session_state(request, session):
         prefetch_card = None
         prefetch_card_2 = None
 
-        if hint_card:
+        if guide_ahead:
+            # Re-serve the guide card; nothing is exposed or saved.
+            if hint_card:
+                next_card, prefetch_card = hint_card, _build_action_card()
+            else:
+                next_card = _build_action_card()
+                # A card already served behind the guide card must still be seen.
+                swiped = set(session.swipes.values_list('canonical_bld_id', flat=True))
+                prefetch_card = next(
+                    (card for bid in reversed(exposed_ids)
+                     if bid not in swiped and (card := engine.get_building_card(bid))),
+                    None)
+        elif hint_card:
             next_card = hint_card
             prefetch_card, prefetch_card_2 = _v2_lookahead_cards(
                 session, like_vectors, pool_ids, exposed_ids, pool_embeddings,

@@ -14,8 +14,7 @@
 
 import { useCallback, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import ReactCrop from 'react-image-crop'
-import 'react-image-crop/dist/ReactCrop.css'
+import ImageEditModal from './uploadWork/ImageEditModal.tsx'
 import { presignFiles, uploadToR2, finalizeWork } from '../api/works.ts'
 import { useTranslation } from '../i18n/index.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
@@ -24,6 +23,8 @@ import PageBackButton from '../components/PageBackButton.tsx'
 import PageTitle from '../components/PageTitle.tsx'
 import Modal from '../components/Modal.tsx'
 import s from './UploadWorkPage.module.css'
+import { convertToWebP } from '../utils/workImage.ts'
+import { useImageEditor } from './uploadWork/useImageEditor.ts'
 
 // Matches backend MAX_WORK_IMAGES — presign/finalize reject >10 images with a 400.
 const MAX_WORK_IMAGES = 10
@@ -59,153 +60,6 @@ const PROGRAM_VALUES = [
   'industrial',
 ]
 
-/* ── WebP converter ─────────────────────────────────────────────────────── */
-
-/**
- * Converts a file to WebP blob.
- * Modern browsers (Chrome 81+/Firefox 77+/Safari 13.1+) auto-apply EXIF
- * orientation when decoding <img> — naturalWidth/naturalHeight and
- * drawImage() already return correctly-oriented pixels, so no manual EXIF
- * transform is needed (or wanted — doing it manually here would double-rotate).
- * Returns the WebP blob.
- */
-async function convertToWebP(file, t) {
-  const img = new Image()
-  const srcUrl = URL.createObjectURL(file)
-  img.src = srcUrl
-  try {
-    await new Promise((resolve, reject) => {
-      img.onload = resolve
-      img.onerror = () => reject(new Error(t('uploadWork.error.imageLoadFailed')))
-    })
-
-    const MAX = 2400
-    let w = img.naturalWidth
-    let h = img.naturalHeight
-    if (w > MAX || h > MAX) {
-      const ratio = Math.min(MAX / w, MAX / h)
-      w = Math.round(w * ratio)
-      h = Math.round(h * ratio)
-    }
-
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d')
-    canvas.width = w
-    canvas.height = h
-    ctx.drawImage(img, 0, 0, w, h)
-
-    return canvasToBlob(canvas)
-  } finally {
-    URL.revokeObjectURL(srcUrl)
-  }
-}
-
-/* ── Edit apply ─────────────────────────────────────────────────────────── */
-
-/**
- * Draws `blob` onto a fresh canvas with `rotation` (0/90/180/270) baked in.
- * Dimensions are swapped for 90/270 so the output canvas always matches what
- * the rotated image visually looks like. Shared by the edit-modal preview
- * regenerator and applyEditToBlob so both use identical rotation math.
- */
-async function drawRotatedCanvas(blob, rotation) {
-  const srcUrl = URL.createObjectURL(blob)
-  const img = new Image()
-  img.src = srcUrl
-  try {
-    await new Promise((resolve, reject) => {
-      img.onload = resolve
-      img.onerror = reject
-    })
-
-    const srcW = img.naturalWidth
-    const srcH = img.naturalHeight
-    const rad = (rotation * Math.PI) / 180
-    const swapDims = rotation === 90 || rotation === 270
-    const outW = swapDims ? srcH : srcW
-    const outH = swapDims ? srcW : srcH
-
-    const canvas = document.createElement('canvas')
-    canvas.width = outW
-    canvas.height = outH
-    const ctx = canvas.getContext('2d')
-    ctx.translate(outW / 2, outH / 2)
-    ctx.rotate(rad)
-    ctx.drawImage(img, -srcW / 2, -srcH / 2)
-
-    return canvas
-  } finally {
-    URL.revokeObjectURL(srcUrl)
-  }
-}
-
-/**
- * Converts a canvas to a blob, preferring WebP and falling back to JPEG.
- * Rejects if both encodings fail (never resolves with a null blob).
- */
-function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
-  return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob) {
-        resolve(blob)
-        return
-      }
-      // Fallback to JPEG if WebP fails
-      canvas.toBlob((jpegBlob) => {
-        if (jpegBlob) {
-          resolve(jpegBlob)
-        } else {
-          reject(new Error('Canvas encoding failed'))
-        }
-      }, 'image/jpeg', 0.85)
-    }, 'image/webp', 0.85)
-  })
-}
-
-/**
- * Applies rotation + percent-crop to originalBlob.
- * `percentCrop` is a react-image-crop PercentCrop ({ unit: '%', x, y, width, height })
- * or undefined/empty for "no crop". Rotation is baked in first (from the
- * original, for quality), then the crop rect is extracted from the rotated
- * canvas — this matches what the user sees in the edit modal, where crop
- * always operates on an already-rotated preview.
- * Returns { blob, previewUrl } for the edited image.
- */
-async function applyEditToBlob(originalBlob, percentCrop, rotation) {
-  // Step 1: rotate the original at full quality
-  const rotatedCanvas = await drawRotatedCanvas(originalBlob, rotation)
-
-  // Step 2: no crop (or a degenerate crop) → use the rotated canvas as-is
-  if (!percentCrop || !percentCrop.width || !percentCrop.height) {
-    const blob = await canvasToBlob(rotatedCanvas)
-    return { blob, previewUrl: URL.createObjectURL(blob) }
-  }
-
-  const rw = rotatedCanvas.width
-  const rh = rotatedCanvas.height
-  const cropX = Math.max(0, Math.round((percentCrop.x / 100) * rw))
-  const cropY = Math.max(0, Math.round((percentCrop.y / 100) * rh))
-  let cropW = Math.round((percentCrop.width / 100) * rw)
-  let cropH = Math.round((percentCrop.height / 100) * rh)
-  // Clamp so the rect never overflows the canvas and is never zero-sized
-  // (percent rounding can otherwise produce a degenerate drawImage/toBlob call)
-  cropW = Math.max(1, Math.min(cropW, rw - cropX))
-  cropH = Math.max(1, Math.min(cropH, rh - cropY))
-
-  const outCanvas = document.createElement('canvas')
-  outCanvas.width = cropW
-  outCanvas.height = cropH
-  const outCtx = outCanvas.getContext('2d')
-  outCtx.drawImage(
-    rotatedCanvas,
-    cropX, cropY, cropW, cropH,
-    0, 0, cropW, cropH
-  )
-
-  const blob = await canvasToBlob(outCanvas)
-  return { blob, previewUrl: URL.createObjectURL(blob) }
-}
-
 /* ── Component ──────────────────────────────────────────────────────────── */
 
 export default function UploadWorkPage({ onLogout }) {
@@ -232,10 +86,8 @@ export default function UploadWorkPage({ onLogout }) {
   const [progress, setProgress] = useState(0)
   const [errorMsg, setErrorMsg] = useState('')
 
-  // Edit modal state
-  const [editTarget, setEditTarget] = useState(null) // { id, previewUrl }
-  const [crop, setCrop] = useState(undefined)
-  const [rotation, setRotation] = useState(0)
+  const { editTarget, crop, setCrop, openEdit, closeEdit, rotateBy, applyEdit } =
+    useImageEditor({ files, setFiles, setUploadState, setErrorMsg, t })
 
   /* ── File selection / drop ────────────────────────────────────────────── */
 
@@ -342,107 +194,6 @@ export default function UploadWorkPage({ onLogout }) {
       }
       return next
     })
-  }
-
-  /* ── Edit modal ──────────────────────────────────────────────────────── */
-  // Crop always operates on an already-rotated preview (see applyEditToBlob
-  // doc comment) — rotate regenerates editTarget.previewUrl from the
-  // untouched originalBlob (never from a previously-rotated blob, so repeated
-  // rotations don't degrade quality) and resets crop, since the old crop rect
-  // no longer lines up with the newly-rotated image.
-  const rotateSeqRef = useRef(0)
-  // Tracks the rotation actually reflected in editTarget.previewUrl right
-  // now — NOT necessarily the latest `rotation` state, since a rotate can be
-  // in flight or can fail. rotateBy's catch reverts to this (not to the
-  // rotation-before-this-call) so it can never revert to a value the preview
-  // never actually showed (e.g. a discarded stale request followed by a
-  // failing one).
-  const displayedRotationRef = useRef(0)
-
-  function openEdit(fileItem) {
-    // Invalidate any in-flight rotate regeneration from a previous modal session
-    rotateSeqRef.current++
-    const previewUrl = URL.createObjectURL(fileItem.originalBlob)
-    setEditTarget({ id: fileItem.id, previewUrl })
-    setCrop(undefined)
-    setRotation(0)
-    displayedRotationRef.current = 0
-  }
-
-  function closeEdit() {
-    // Invalidate any in-flight rotate regeneration so it can't land on a
-    // reopened modal for a different file
-    rotateSeqRef.current++
-    setEditTarget(prev => {
-      if (prev?.previewUrl) {
-        URL.revokeObjectURL(prev.previewUrl)
-      }
-      return null
-    })
-    setCrop(undefined)
-    setRotation(0)
-  }
-
-  async function rotateBy(delta) {
-    if (!editTarget) return
-    const fileItem = files.find(fi => fi.id === editTarget.id)
-    if (!fileItem) return
-
-    const nextRotation = (rotation + delta + 360) % 360
-    setRotation(nextRotation)
-    setCrop(undefined)
-
-    const mySeq = ++rotateSeqRef.current
-    try {
-      // rotation 0 needs no re-encode — just point back at the original
-      const nextPreviewUrl = nextRotation === 0
-        ? URL.createObjectURL(fileItem.originalBlob)
-        : URL.createObjectURL(await canvasToBlob(await drawRotatedCanvas(fileItem.originalBlob, nextRotation)))
-
-      // Discard stale results if the user rotated again (or closed/reopened
-      // the modal) before this resolved
-      if (rotateSeqRef.current !== mySeq) {
-        URL.revokeObjectURL(nextPreviewUrl)
-        return
-      }
-      setEditTarget(prev => {
-        if (!prev) {
-          URL.revokeObjectURL(nextPreviewUrl)
-          return prev
-        }
-        URL.revokeObjectURL(prev.previewUrl)
-        return { ...prev, previewUrl: nextPreviewUrl }
-      })
-      displayedRotationRef.current = nextRotation
-    } catch (err) {
-      if (rotateSeqRef.current !== mySeq) return
-      // Regeneration failed — revert to whatever rotation the preview is
-      // actually still showing (not necessarily the rotation right before
-      // this call, which may itself have been a discarded stale request)
-      setRotation(displayedRotationRef.current)
-      setErrorMsg(t('uploadWork.error.conversionFailed', { detail: err.message }))
-    }
-  }
-
-  async function applyEdit() {
-    if (!editTarget) return
-    const fileItem = files.find(fi => fi.id === editTarget.id)
-    if (!fileItem) { closeEdit(); return }
-
-    setUploadState('converting')
-    try {
-      const { blob, previewUrl } = await applyEditToBlob(fileItem.originalBlob, crop, rotation)
-      setFiles(prev => prev.map(fi => {
-        if (fi.id !== editTarget.id) return fi
-        URL.revokeObjectURL(fi.preview)
-        return { ...fi, currentBlob: blob, preview: previewUrl }
-      }))
-      setUploadState('idle')
-    } catch (err) {
-      setUploadState('idle')
-      setErrorMsg(t('uploadWork.error.conversionFailed', { detail: err.message }))
-    }
-    closeEdit()
   }
 
   /* ── Form field change ───────────────────────────────────────────────── */
@@ -862,77 +613,17 @@ export default function UploadWorkPage({ onLogout }) {
 
       {/* ── Edit modal ────────────────────────────────────────────────────── */}
       {editTarget && (
-        <div className={s.editModal} role="dialog" aria-modal="true" aria-label={t('uploadWork.edit.title')}>
-          <div className={s.editModalCard}>
-            <div className={s.editModalHeader}>
-              <span className={s.editModalTitle}>{t('uploadWork.edit.title')}</span>
-            </div>
-
-            <div className={s.editCropArea}>
-              <ReactCrop
-                crop={crop}
-                onChange={(_pixelCrop, percentCrop) => setCrop(percentCrop)}
-                aspect={undefined}
-              >
-                <img
-                  src={editTarget.previewUrl}
-                  alt={t('uploadWork.edit.title')}
-                  style={{
-                    maxWidth: '100%',
-                    maxHeight: '55vh',
-                    display: 'block',
-                  }}
-                />
-              </ReactCrop>
-            </div>
-
-            <div className={s.editToolbar}>
-              <button
-                type="button"
-                className={s.editToolBtn}
-                onClick={() => rotateBy(-90)}
-                aria-label={t('uploadWork.edit.rotateLeft')}
-                disabled={uploadState === 'converting'}
-              >
-                ↺ {t('uploadWork.edit.rotateLeft')}
-              </button>
-              <button
-                type="button"
-                className={s.editToolBtn}
-                onClick={() => rotateBy(90)}
-                aria-label={t('uploadWork.edit.rotateRight')}
-                disabled={uploadState === 'converting'}
-              >
-                ↻ {t('uploadWork.edit.rotateRight')}
-              </button>
-            </div>
-
-            {/* Error message — the form-level one is covered by this modal (z-index 100) */}
-            {errorMsg && (
-              <div className={s.errorMsg} role="alert">
-                {errorMsg}
-              </div>
-            )}
-
-            <div className={s.editActions}>
-              <button
-                type="button"
-                className={s.editCancelBtn}
-                onClick={closeEdit}
-              >
-                {t('uploadWork.edit.cancel')}
-              </button>
-              <button
-                type="button"
-                className={s.editApplyBtn}
-                onClick={applyEdit}
-                disabled={uploadState === 'converting'}
-              >
-                {t('uploadWork.edit.apply')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ImageEditModal
+          editTarget={editTarget}
+          crop={crop}
+          setCrop={setCrop}
+          rotateBy={rotateBy}
+          closeEdit={closeEdit}
+          applyEdit={applyEdit}
+          uploadState={uploadState}
+          errorMsg={errorMsg}
+          t={t}
+        />
       )}
     </div>
   )

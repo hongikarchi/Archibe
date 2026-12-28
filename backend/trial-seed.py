@@ -1,6 +1,6 @@
 """Fill archi_data for the local trial (compose.joined-local.yml), inside the `loader` container.
 
-Every row is made up. The tables and the writes come from Make DB's own code in pipeline/;
+Every row is made up. The tables and the writes come from Make DB's own code in building-data/;
 this file only invents the input and calls it. Same output on every run.
 """
 import json

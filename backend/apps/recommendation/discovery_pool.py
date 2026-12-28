@@ -19,11 +19,13 @@ from django.db import connections as _dj_connections
 logger = logging.getLogger('apps.recommendation')
 
 _CARD_WARM_CHUNK = 50
+_REFRESH_RETRY = 60          # after a rebuild starts, earliest next attempt
 
 _lock = threading.Lock()
 _pool = None          # list[dict] | None
 _built_at = 0.0       # time.monotonic() of last successful build
 _rebuilding = False   # guarded by _lock
+_next_refresh = 0.0   # time.monotonic() before which no rebuild starts; guarded by _lock
 
 
 def _rc():
@@ -118,18 +120,22 @@ def _rebuild_worker():
 
 
 def get_pool():
-    """Current pool (possibly stale) or None if never built. Triggers one background
-    rebuild when expired. Never raises."""
-    global _rebuilding
+    """Current pool (possibly stale) or None if never built or older than 2x ttl (it may
+    hold unpublished rows; callers then read the database). Triggers one background
+    rebuild when expired, at most one per _REFRESH_RETRY seconds. Never raises."""
+    global _rebuilding, _next_refresh
     try:
         ttl = float(_rc().get('discovery_pool_ttl', 1800))
         with _lock:
             pool = _pool
             if pool is None:
                 return None
-            start = (time.monotonic() - _built_at) > ttl and not _rebuilding
+            now = time.monotonic()
+            age = now - _built_at
+            start = age > ttl and now >= _next_refresh and not _rebuilding
             if start:
                 _rebuilding = True
+                _next_refresh = now + _REFRESH_RETRY
         if start:
             try:
                 threading.Thread(target=_rebuild_worker, name='discovery-pool-rebuild',
@@ -137,13 +143,13 @@ def get_pool():
             except Exception:  # noqa: BLE001
                 with _lock:
                     _rebuilding = False
-        return pool
+        return None if age > 2 * ttl else pool
     except Exception as exc:  # noqa: BLE001
         logger.warning('discovery_pool: get_pool failed (%s: %s)', type(exc).__name__, exc)
         return None
 
 
 def reset_for_tests():
-    global _pool, _built_at, _rebuilding
+    global _pool, _built_at, _rebuilding, _next_refresh
     with _lock:
-        _pool, _built_at, _rebuilding = None, 0.0, False
+        _pool, _built_at, _rebuilding, _next_refresh = None, 0.0, False, 0.0

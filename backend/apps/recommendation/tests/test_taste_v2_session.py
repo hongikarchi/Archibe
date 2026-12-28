@@ -128,6 +128,14 @@ class TestCreateV2:
         assert r2.json()['session_id'] == r1.json()['session_id']
         assert AnalysisSession.objects.count() == 1 and Project.objects.count() == 1
 
+    def test_used_session_not_returned_by_dedupe(self, auth_client, user_profile, env):
+        r1 = auth_client.post(URL, payload(), format='json')
+        old = AnalysisSession.objects.get(session_id=r1.json()['session_id'])
+        old.swipes.create(canonical_bld_id=old.initial_batch[0], action='dislike', idempotency_key='k')
+        r2 = auth_client.post(URL, payload(), format='json')
+        assert r2.status_code == 201
+        assert r2.json()['session_id'] != r1.json()['session_id']
+
     def test_different_start_ids_not_deduped(self, auth_client, user_profile, env):
         auth_client.post(URL, payload(), format='json')
         r2 = auth_client.post(URL, payload(start_ids=VALID[3:6]), format='json')

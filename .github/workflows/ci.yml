@@ -140,3 +140,21 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # The swipe screen in a real browser with made-up answers: no backend, no
+      # secrets. It ran only by hand before and broke on develop unseen (#564).
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install browser for the swipe screen test
+        timeout-minutes: 5
+        run: |
+          python -m pip install playwright==1.61.0
+          python -m playwright install --with-deps --only-shell chromium
+
+      - name: Swipe screen test
+        # About 45 s here. The limit ends a run that finished but did not exit.
+        timeout-minutes: 3
+        run: python ../web-testing/swipe_screen_test.py

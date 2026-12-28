@@ -1,6 +1,6 @@
-# Make Web (archi-tinder)
+# Archibe
 
-React + Django web app for the archi-tinder project. Reads from a PostgreSQL DB
+React + Django web app for Archibe. Reads from a PostgreSQL DB
 built by a sibling repo (Make DB).
 
 For the full picture see:

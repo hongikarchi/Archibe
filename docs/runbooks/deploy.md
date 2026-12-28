@@ -1,7 +1,7 @@
 # Runbook — release develop → main (production)
 
 **Audience**: the operator, and any agent asked to assist. This file is the only place that describes a release; other
-documents link here. How the AWS side is built, and every other `archi.sh` command: [`infra/aws/RUN.md`](../../infra/aws/RUN.md).
+documents link here. How the AWS side is built, and every other `archi.sh` command: [`deploy/RUN.md`](../../deploy/RUN.md).
 
 Production runs on AWS in Seoul. **A merge to `main` changes nothing live**: a release is the merge plus the commands of section 3.
 
@@ -31,7 +31,7 @@ Then `develop` has to follow `main`: **section 5, which holds an open decision**
 
 ## 3. Release
 
-In `infra/aws/`, from Git Bash or [a Mac](../../infra/aws/RUN.md#7-from-a-mac). Everything is built from `origin/main`; each command prints the commit it uses and may be repeated.
+In `deploy/`, from Git Bash or [a Mac](../../deploy/RUN.md#7-from-a-mac). Everything is built from `origin/main`; each command prints the commit it uses and may be repeated.
 Times marked ~ are estimates.
 
 | # | Command | Good when | min | Live site |
@@ -71,13 +71,13 @@ The review of the seven that wait for the first release on AWS: [2026-12-first-a
 ## 5. develop after the merge — OPEN, the user decides
 
 `main` demands linear history, so a release is a squash: `main` gets the files and not the commits behind them. Until 2026-12
-`develop` was then force-reset to `main`. **Doing that now would drop the 292 commits of `pipeline/` (#526) from `develop`.**
+`develop` was then force-reset to `main`. **Doing that now would drop the 292 commits of `building-data/` (#526) from `develop`.**
 Do not force-reset while this is open.
 
 | | Proposed: merge `main` back | Until now: force-reset |
 |---|---|---|
-| Command, right after the merge | `gh api -X POST repos/hongikarchi/archi-tinder/merges -f base=develop -f head=main` | see `git log` of this file |
-| History of `pipeline/` | stays on `develop` | lost, unless kept on a branch or tag of its own |
+| Command, right after the merge | `gh api -X POST repos/hongikarchi/Archibe/merges -f base=develop -f head=main` | see `git log` of this file |
+| History of `building-data/` | stays on `develop` | lost, unless kept on a branch or tag of its own |
 | Force on a shared branch | none; the exception in HARD RULE 4 can go | once per release |
 | Other clones | plain fast-forward | `tools/git-sync-develop.sh` |
 
@@ -97,7 +97,7 @@ Afterwards `main` gets a revert through a pull request; otherwise the next relea
 ## 7. Settings and single commands
 
 - Settings live in the secret `archi/railway-env`, which the user edits in the AWS console. They take effect with
-  `./archi.sh deploy-api`; what the site needs of them, with `deploy-site`. `infra/aws/server/settings.py` lists the names and sets
+  `./archi.sh deploy-api`; what the site needs of them, with `deploy-site`. `deploy/server/settings.py` lists the names and sets
   those that belong to AWS itself.
 - A management command: AWS console > EC2 > `archi` > Connect > Session Manager, then
   `sudo docker exec api python manage.py grant_admin EMAIL`. Admin access also needs a linked Google account and the address in `ADMIN_EMAILS`.

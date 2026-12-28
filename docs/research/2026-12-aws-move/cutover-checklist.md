@@ -32,7 +32,7 @@ A separate small step, due before the first deploy of 2027 whatever happens with
 
   The reason: the admin also runs the migrations, and pointed there by mistake [all of them ran](../2026-12-repo-merge/joined-rehearsal.md#mixed-up-env-files). Closed, they are refused at sign-in.
 - [ ] Redis on the server: `maxmemory 128mb` **and** `maxmemory-policy allkeys-lru` ([why](all-on-aws.md#what-the-rest-of-the-server-needs)).
-- [ ] Take the `archi_data` structure from the production dump, not from `pipeline/`'s files: they differ in [three small points](../2026-12-repo-merge/joined-rehearsal.md#schema-differences).
+- [ ] Take the `archi_data` structure from the production dump, not from `building-data/`'s files: they differ in [three small points](../2026-12-repo-merge/joined-rehearsal.md#schema-differences).
 - [ ] Secrets go in the server's own secret store, not in the image or repo.
 - [ ] Full rehearsal on AWS with a copy (step 5 of the plan): §9, steps 2 and 4, with the same scripts in the same order, but without `--open`. Then `db_copy.py $E --to TARGET:<database> --empty` for both, with `archi_data` opened first. Its times set the maintenance window: the local ones say nothing about the network or RDS.
 
@@ -49,11 +49,11 @@ A separate small step, due before the first deploy of 2027 whatever happens with
 
 Only names seen in code are listed. Compare with the live Railway list before the switch.
 
-**Make DB has its own file, `pipeline/.env` on OFFICE-PC**, changed in step 7 of the plan, not here:
+**Make DB has its own file, `building-data/.env` on OFFICE-PC**, changed in step 7 of the plan, not here:
 `DB_HOST` `DB_PORT` `DB_USER` `DB_PASSWORD` get new values; `DB_NAME` stays `archi_data` and `DB_SSLMODE`
 stays `require`. Remove `DATABASE_URL` and `DB_URL` if present: they win over the others and would still point
 at Neon. The names equal the web's but [mean something else](all-on-aws.md#3-one-postgresql-for-the-web-app-and-make-db);
-never copy one file over the other. Renaming them to `PIPELINE_DB_*` first removes the danger. `pipeline/.env.make-web`, where it exists, holds the read-only login under
+never copy one file over the other. Renaming them to `PIPELINE_DB_*` first removes the danger. `building-data/.env.make-web`, where it exists, holds the read-only login under
 `BUILDINGS_DB_*` and needs the new address too.
 
 ## 3. Database connections
@@ -117,9 +117,9 @@ These must change **before** anyone uses them against RDS:
 | `Makefile` (`migrate-prod`, `migrate-local`, `test-local`), `docs/runbooks/deploy.md` | Owner role name and host guard |
 | `admin_dashboard/providers.py` | Status panel lists Railway and Neon |
 | `docs/runbooks/deploy.md`, `tools/perf/` | Railway address and commands. The runbook's `admin/dashboard/overview/` probe is already stale: no such URL exists |
-| `pipeline/.env` and Make DB's developers | Loaders must write to RDS after the switch, never to Neon |
-| `pipeline/tools/vnext_preview_seed.py` (`PROD_ENDPOINT`) | Refuses to run against production, which it knows by its Neon name. It would not recognise RDS |
-| `pipeline/.env.example`, `pipeline/AGENTS.md`, `pipeline/docs/` | Describe Neon and its owner role as the target |
+| `building-data/.env` and Make DB's developers | Loaders must write to RDS after the switch, never to Neon |
+| `building-data/tools/vnext_preview_seed.py` (`PROD_ENDPOINT`) | Refuses to run against production, which it knows by its Neon name. It would not recognise RDS |
+| `building-data/.env.example`, `building-data/AGENTS.md`, `building-data/docs/` | Describe Neon and its owner role as the target |
 
 Developers use Neon branches as local databases. RDS has no equivalent, so keep a
 small Neon project for development or use local PostgreSQL.
@@ -132,7 +132,7 @@ server with the owner login. Freeze migrations from the final copy until the swi
 
 ## 9. The switch
 
-1. Announce a window. Stop merges to `main` and Make DB loads (everything in `pipeline/tools/` that writes to the database). **Loads stay stopped until step 7 of the plan**: one that reaches Neon after step 2 would be missing on RDS.
+1. Announce a window. Stop merges to `main` and Make DB loads (everything in `building-data/tools/` that writes to the database). **Loads stay stopped until step 7 of the plan**: one that reaches Neon after step 2 would be missing on RDS.
 2. Ahead of time, while people use the site: copy `archi_data`, compare every row, then **close it to the admin**.
 3. Stop the Railway server so nothing writes to Neon. **The site is down from here.**
 4. Copy `user_data` (36 MB in development). Compare every row, index and sequence. Sign in as each login. Mark both databases as live, for which `archi_data` is opened to the admin and closed again.
@@ -192,10 +192,10 @@ python3 db_copy.py $E --to SOURCE:user_data_back --open
 
 - **Why empty a Redis that has `allkeys-lru`?** They do different jobs. The policy decides what a *full* Redis drops, so that it never refuses a write. It does not drop what is *out of date*: with the policy on and nothing dropped, the old server went on showing a building as it was before the switch until its Redis was emptied ([tried](move-rehearsal.md#6-ways-back)). Emptying costs only what the [table of Redis contents](all-on-aws.md#what-the-rest-of-the-server-needs) lists, and no one is signed out. Empty all of it while no server uses it, not single keys.
 - If the uploaded photos have moved too (step 8 of the plan), they and their addresses go back in the same standstill: [all-on-aws.md, section 2](all-on-aws.md#2-images-r2-to-s3).
-- After this way back the live buildings on Neon are in `archi_data_back`. Make DB must load there (`DB_NAME` in `pipeline/.env`), not into the old `archi_data`, or the site will not show it. Rehearsed with changes made in SQL, not with Make DB's own loaders.
+- After this way back the live buildings on Neon are in `archi_data_back`. Make DB must load there (`DB_NAME` in `building-data/.env`), not into the old `archi_data`, or the site will not show it. Rehearsed with changes made in SQL, not with Make DB's own loaders.
 - What cannot be brought back: [move-rehearsal.md, section 6](move-rehearsal.md#6-ways-back).
 - If Make DB has not loaded into RDS yet, `archi_data` on Neon is still current and copying it back could be left out. This shorter way was not rehearsed, and `db_roles.py` would report the empty `archi_data_back`.
-- Keep Railway stopped but intact, and Neon's databases untouched, until the new site is accepted: the way back needs both. After that they are closed (`infra/aws/RUN.md` §3). Take an RDS snapshot before opening.
+- Keep Railway stopped but intact, and Neon's databases untouched, until the new site is accepted: the way back needs both. After that they are closed (`deploy/RUN.md` §3). Take an RDS snapshot before opening.
 
 ### Switching again after a way back
 

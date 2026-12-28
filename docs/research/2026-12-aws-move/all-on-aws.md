@@ -98,7 +98,7 @@ locally, or one shared staging site.
 or simply the object count and size shown on each bucket's page in the Cloudflare
 dashboard. Also needed: whether `R2_AVATAR_BUCKET` is set on Railway. If it is not,
 profile photos are on the Railway server's own disk and need separate handling.
-Make DB's `.env` (`pipeline/.env` after the merge) also names an R2 bucket. That key was not used, so the bucket's
+Make DB's `.env` (`building-data/.env` after the merge) also names an R2 bucket. That key was not used, so the bucket's
 contents are unknown.
 
 **Building photos should not need moving; production is unverified.** They are links
@@ -163,14 +163,14 @@ unmodified in the local trial). Schemas would allow joins between app and buildi
 
 | | Web server, buildings | Web server, app data | Make DB |
 |---|---|---|---|
-| Code | `backend/` | `backend/` | `pipeline/tools/*_loader.py` and others |
+| Code | `backend/` | `backend/` | `building-data/tools/*_loader.py` and others |
 | Setting names | `BUILDINGS_DB_*` | `DB_*` | `DB_*`, but `DATABASE_URL` or `DB_URL` wins if set |
-| Settings live in | server's secret store; `backend/.env` on a PC | same | `pipeline/.env` on OFFICE-PC |
+| Settings live in | server's secret store; `backend/.env` on a PC | same | `building-data/.env` on OFFICE-PC |
 | Host | the RDS address | the same RDS address | local end of the SSM tunnel |
 | Database | `archi_data` | `user_data` | `archi_data` |
 | Login | `make_web` | `make_web_app` | `make_db_loader` |
 
-`DB_*` therefore means two different things in one repo, and `pipeline/.env` is the
+`DB_*` therefore means two different things in one repo, and `building-data/.env` is the
 **production writer**. Keep two files and never export either into a shell: Make DB's
 loader keeps a variable the shell already has and ignores its own file. The roles above
 stop only part of this ([tried](../2026-12-repo-merge/joined-rehearsal.md#mixed-up-env-files)):
@@ -194,9 +194,9 @@ runs all the time instead of sleeping when idle.
 
 | Job | Where | Why |
 |---|---|---|
-| Crawling, `pipeline/crawl/` (days at a time, 3 s between requests) | **OFFICE-PC** | Nearly all waiting, so a cloud server adds cost and no speed. Sites may also block cloud addresses more readily. Fallback: one small EC2 |
+| Crawling, `building-data/crawl/` (days at a time, 3 s between requests) | **OFFICE-PC** | Nearly all waiting, so a cloud server adds cost and no speed. Sites may also block cloud addresses more readily. Fallback: one small EC2 |
 | Embeddings (MiniLM, 384 numbers, CPU) | OFFICE-PC for small updates; a one-off EC2 or AWS Batch job for a full rebuild | Rare. Batch itself has [no extra charge](https://aws.amazon.com/batch/pricing/) |
-| Loading into the database, `pipeline/tools/canonical_v2_neon_loader.py` and `canonical_v2_architects_neon_loader.py` | OFFICE-PC through an SSM tunnel, or a one-off container | RDS is private. The container way ran in the local trial |
+| Loading into the database, `building-data/tools/canonical_v2_neon_loader.py` and `canonical_v2_architects_neon_loader.py` | OFFICE-PC through an SSM tunnel, or a one-off container | RDS is private. The container way ran in the local trial |
 | Daily contest reminder | See checklist §6 | |
 
 Spot servers suit embedding batches that can restart, not long crawls without saved
@@ -209,7 +209,7 @@ packages for embeddings must stay out of the API image.
 so measure before copying. The Make DB copy on this PC is 25.8 GB in 67,036 files,
 **92% of them under 128 KB**.
 
-- **The data does not move into `pipeline/data/`.** Git ignores it there on some branches
+- **The data does not move into `building-data/data/`.** Git ignores it there on some branches
   only, and `git clean` could delete it. It stays where it is until this S3 copy exists and
   is checked: [the rule and the later way](../2026-12-repo-merge/README.md#raw-data-stays-outside-the-checkout).
 - Pack small files into `tar.zst` archives of about 1 GB per source and date, with a
@@ -218,8 +218,8 @@ so measure before copying. The Make DB copy on this PC is 25.8 GB in 67,036 file
 - Storage class: **Standard** while the data is in use. At this size it is a minor
   cost and has no minimum period. Move finished crawls to Glacier Instant Retrieval
   (90-day minimum). Deep Archive (180-day minimum, hours to read back) only for a last copy.
-- Upload: `infra/aws/raw_upload.py`, which packs, compares and sends, and can be re-run after a
-  break. The bucket is the stack `archi-raw` (`infra/aws/raw.yaml`): private, versioned, and it also
+- Upload: `deploy/raw_upload.py`, which packs, compares and sends, and can be re-run after a
+  break. The bucket is the stack `archi-raw` (`deploy/raw.yaml`): private, versioned, and it also
   holds the program under `tools/`. Keep the OFFICE-PC copy until everything is sent and checked.
 
 | OFFICE-PC upload speed | 84.5 GB takes at least |
@@ -261,23 +261,23 @@ Each step is finished and watched before the next begins. Never two in one windo
 | # | Step | User must do | Way back |
 |---|---|---|---|
 | 0 | **Railway settings, before the first deploy of 2027.** See below | Railway sign-in, approval | Restore the previous settings; redeploy the last good version |
-| 1 | Repo merge of Make DB into `pipeline/`, no hosting change. See below | Approval; two GitHub settings opened for the merge, then closed | `git revert -m 1` of **Make DB's own** merge commit (point 2 below). The old repo and the raw data are untouched |
+| 1 | Repo merge of Make DB into `building-data/`, no hosting change. See below | Approval; two GitHub settings opened for the merge, then closed | `git revert -m 1` of **Make DB's own** merge commit (point 2 below). The old repo and the raw data are untouched |
 | 2 | Buy a domain. Add site and `api.` names **to Vercel and Railway**. Update Google, Kakao, CORS. Redirect the old site | Domain payment, DNS, both consoles, Railway and Vercel settings | Remove the redirect; old addresses still work |
 | 3 | AWS account, MFA, budget alert, Seoul network, roles | Account, card, MFA | Close the account; nothing depends on it |
 | 4 | Raw data to S3, checksums compared. Before that, no raw data is moved | Run on OFFICE-PC | Original stays on OFFICE-PC |
 | 5 | Rehearse database and API on AWS with a copy, with the scripts and order of the [local rehearsal](move-rehearsal.md); ARM image build; time it. Measure the building search on the size in [section 9](#9-building-search-server-size) | Production read access for the dump | Delete the rehearsal copy |
 | 6 | **Switch database and API together** ([checklist §9](cutover-checklist.md)) | Secrets, window approval, DNS | [Checklist §10](cutover-checklist.md#10-rollback): nothing to do on Neon until new data is written on RDS; after that it is copied back, with a second standstill |
-| 7 | Make DB loaders write to RDS | New loader login in `pipeline/.env` on OFFICE-PC | Stop loading; the web server is not affected. Going back to Neon altogether is step 6's way back, which brings the loaded data along |
+| 7 | Make DB loaders write to RDS | New loader login in `building-data/.env` on OFFICE-PC | Stop loading; the web server is not affected. Going back to Neon altogether is step 6's way back, which brings the loaded data along |
 | 8 | Uploaded images to S3 | R2 read key | Section 2 |
 | 9 | Site to S3 + CloudFront, same address | DNS | Point DNS back to Vercel |
-| 10 | Once the new site is accepted (`infra/aws/RUN.md` §3): close Neon production, Railway, R2 | Approval for each | None. Take final copies first, and count R2 addresses in production (section 2) |
+| 10 | Once the new site is accepted (`deploy/RUN.md` §3): close Neon production, Railway, R2 | Approval for each | None. Take final copies first, and count R2 addresses in production (section 2) |
 
 Database and API move together because a server in one country with a database in the
 other adds delay to every query. Step 4 is independent and can run any time after 3.
 
 **Step 1 detail.** Rehearsed locally on 2026-12-25 with the full history
 ([result and commands](../2026-12-repo-merge/joined-rehearsal.md)). It changes no runtime: nothing outside
-`pipeline/` imports from it, and the API image does not contain it. The order above stands.
+`building-data/` imports from it, and the API image does not contain it. The order above stands.
 
 1. Settle the open decisions of the [merge document](../2026-12-repo-merge/README.md#9-open-decisions),
    among them the copied article excerpts. Its scan found no secrets, but this repo is public.
@@ -291,7 +291,7 @@ other adds delay to every query. Step 4 is independent and can run any time afte
    reset of `develop` after the deploy removes the history there as well. Once `main` holds
    the merge commit, later squash deploys and resets are harmless.
 5. Before pushing, check whether Railway and Vercel redeploy on commits that touch only
-   `pipeline/`; this was not checked.
+   `building-data/`; this was not checked.
 
 **Step 0 detail.** Railway [stops reading `railway.toml` on 2027-01-01](https://docs.railway.com/infrastructure-as-code).
 It holds exactly two settings: `buildCommand` and `startCommand`. Without them the
@@ -315,7 +315,7 @@ because we are leaving Railway; switch to the documented route if step 3 fails.
 
 | When | yywon1 (pushes to `develop` daily) | ksangjo (Make DB) |
 |---|---|---|
-| Before step 1, 3 days | Merge day; push or merge open branches first; new folder layout | Same, plus: where new work goes (`pipeline/`, with its own `.env`). Raw data, and the jobs that need it, stay in the old folder for now; the old repo becomes read-only after a full run has worked from `pipeline/` |
+| Before step 1, 3 days | Merge day; push or merge open branches first; new folder layout | Same, plus: where new work goes (`building-data/`, with its own `.env`). Raw data, and the jobs that need it, stay in the old folder for now; the old repo becomes read-only after a full run has worked from `building-data/` |
 | Before step 2, 1 day | New addresses; local ports unchanged; sign in again | New addresses |
 | Before step 6, 1 week | Window; no merges to `main` and no migrations from the final copy until accepted | **No loads from the `archi_data` copy until step 7 is done** |
 | After step 6 | New production steps; local database unchanged | New loader login, given privately; never write to old Neon production |

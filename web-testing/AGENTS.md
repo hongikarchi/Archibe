@@ -72,7 +72,7 @@ Enable richer test diagnostics by setting debug mode before reload:
 ```js
 localStorage.setItem('__debugMode', 'true')
 ```
-This activates `DebugOverlay.jsx`, a fixed panel showing JWT expiry, last
+This activates `DebugOverlay.tsx`, a fixed panel showing JWT expiry, last
 API call (method/URL/status/latency), current session ID, swipe progress,
 user ID. The overlay is read-only (`pointerEvents: 'none'`) and survives
 page reloads. `app-test` should screenshot after enabling it to confirm
@@ -168,7 +168,7 @@ FULL.
 
 | Mode | When to run | Behavior |
 |---|---|---|
-| **FULL** (default) | Recommendation / swipe path touched — `backend/apps/recommendation/**`, RECOMMENDATION dict in `backend/config/settings.py`, session lifecycle, `SwipePage.jsx` / `TasteStartPage.jsx`, swipe / session logic in `App.jsx`. Always required before a develop → main deploy. | 3 personas × 25 swipes × 3-run TTFC p50, spec-aligned latency budgets (Brutalist / Sustainable Korean TTFC < 4s; Bare Query < 5s; per-swipe outer < 1500 ms / backend < 1000 ms), edge-case coverage (refresh-resume, action card, network failure), zero-tolerance console/network error gates. No retries on flake. |
+| **FULL** (default) | Recommendation / swipe path touched — `backend/apps/recommendation/**`, RECOMMENDATION dict in `backend/config/settings.py`, session lifecycle, `SwipePage.tsx` / `TasteStartPage.tsx`, swipe / session logic in `App.tsx` / `useSwipeSession.ts` / `useSessionReport.ts`. Always required before a develop → main deploy. | 3 personas × 25 swipes × 3-run TTFC p50, spec-aligned latency budgets (Brutalist / Sustainable Korean TTFC < 4s; Bare Query < 5s; per-swipe outer < 1500 ms / backend < 1000 ms), edge-case coverage (refresh-resume, action card, network failure), zero-tolerance console/network error gates. No retries on flake. |
 | **FEATURE-SCOPED** | Changes that do not touch the recommendation / swipe path — e.g. profile, theme/font, boards, social, accounts, settings UI. | Preflight (dev-login, migrations, console baseline) + caller-supplied feature checklist + light regression smoke (1 AI search, ~5 swipes, no latency gate). The dispatch MUST include a feature-verification checklist or the agent fails the run. |
 
 Both modes end with an `origin/develop` drift check. The legacy
@@ -179,3 +179,27 @@ gate, static review runs via the `code-review` agent (inside the `feature`
 workflow) and pre-push verification via this `app-test` agent. (Claude Code
 skills are invocable as `/<skill-name>`, e.g. `/orchestrate`; `app-test` is an
 agent, not a skill.)
+
+## Swipe screen test (`swipe_screen_test.py`)
+
+Pins how the swipe session (`frontend/src/hooks/useSwipeSession.ts` and
+`useSessionReport.ts`) behaves today: what is on
+screen and the exact ordered list of API calls with their bodies. It builds the
+frontend into a temp folder, serves it on port 5199 (`SWIPE_TEST_PORT` to
+change) and answers every API and photo request itself, so it needs no backend,
+database, account or `.env` value. Unknown hosts and unmocked API paths fail it.
+CI runs it on every pull request, in the frontend job; a slow machine is a reason to
+wait on a condition in the scenario, not to drop it.
+
+```bash
+# once: npm ci in frontend/
+uv run --no-project --with playwright==1.61.0 python web-testing/swipe_screen_test.py
+# only some scenarios (name prefixes)
+uv run --no-project --with playwright==1.61.0 python web-testing/swipe_screen_test.py 6 8a
+```
+
+Use the `playwright` version whose Chromium is already installed
+(`python -m playwright install chromium` if none is). `SWIPE_TEST_TRACE=1`
+prints tracebacks. Several scenarios pin behaviour that looks like a bug (their
+comments say "today"); when one is fixed on purpose, update its scenario in the
+same change.

@@ -73,6 +73,11 @@ This file is the operating manual. For schema/vocab/tool detail see
   user decisions.
 - **Never delete `data/id_registry*.json`** — stable building/architect IDs;
   losing them breaks every downstream join.
+- **Never run `git clean` with `-x` or `-X` in the checkout that holds the raw data**
+  (`data/`, see `docs/DATA_LAYOUT.md`): git ignores those files, so it deletes them all.
+  Older branches do not ignore this data, so on a computer that holds it the line
+  `/building-data/data/*` has to be in `.git/info/exclude`, and `git clean` and
+  `git add -A` are not used on such branches.
 - **Upload is user-gated.** Never run a Neon write
   (`tools/canonical_v2_neon_loader.py --upsert --confirm-db-write` or the
   architects equivalent) without explicit user approval. Always dry-run and

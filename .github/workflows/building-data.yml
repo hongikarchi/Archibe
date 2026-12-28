@@ -55,4 +55,4 @@ jobs:
         timeout-minutes: 15
         env:
           COVER_SWAP_TEST_DSN: host=localhost port=5432 dbname=ci_db user=ci_user password=ci_pass
-        run: python -m pytest tests -n 4 --dist loadfile --tb=short -ra --durations=20
+        run: python -m pytest tests -n 4 --dist loadfile --tb=short -ra

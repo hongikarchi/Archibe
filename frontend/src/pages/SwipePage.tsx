@@ -41,32 +41,22 @@ function ActionCard({ leanStore }) {
 /* ── ConfidenceBar (swipe progress toward Aha! moment) ──────────────────── */
 const TARGET_SWIPES = 15 // Product promise: 10-15 swipes → Aha!
 
-function ConfidenceBar({ phase, progress }: { value?: any; phase: any; progress: any }) {
+function ConfidenceBar({ phase, progress }: { phase: any; progress: any }) {
   const { t } = useTranslation()
-  // `value` (confidence [0,1]) is intentionally omitted from destructuring —
-  // the bar is now driven purely by swipe count, not confidence.
-  // The prop remains valid on the call site; callers need no changes.
-  // progress: full progress object for swipe count display.
-
-  const swipeCount =
-    progress?.swipe_count ??
-    ((progress?.like_count ?? 0) + (progress?.dislike_count ?? 0))
-
-  let pct
+  // Driven purely by swipe count, not confidence. Capped at 95 until converged.
+  const swipeCount = progress?.swipe_count ?? 0
+  let pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
   let stageLabel
 
   if (phase === 'converged' || phase === 'completed') {
     pct = 100
     stageLabel = t('swipe.stage.found')
   } else if (phase === 'analyzing') {
-    pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
     stageLabel = t('swipe.stage.tuning')
   } else if (phase === 'exploring') {
-    pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
     stageLabel = t('swipe.stage.exploring')
   } else {
-    // Unknown / loading phase — fall back to swipe-count progress.
-    pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
+    // Unknown / loading phase
     stageLabel = t('swipe.stage.calibrating')
   }
 
@@ -269,7 +259,6 @@ export default function SwipePage({
 
   const phase            = progress?.phase
   const filter_relaxed   = progress?.filter_relaxed || false
-  const confidence       = progress?.confidence ?? null
   // isAt100: show the top "Finish & View Report" button once the user has
   // PASSED the action card (keepExploringChosen) or the pool is exhausted
   // (isCompleted). Order on a fresh session: converge → action card →
@@ -281,7 +270,7 @@ export default function SwipePage({
   // NO exit to the results page at all. Once swipeCount overshoots the target
   // by 5, surface the button regardless of convergence state (still a button,
   // not auto-navigation — the user must choose to leave).
-  const swipeCount = progress?.swipe_count ?? ((progress?.like_count ?? 0) + (progress?.dislike_count ?? 0))
+  const swipeCount = progress?.swipe_count ?? 0
   const targetSwipes = Math.max(1, progress?.target_swipes ?? 10)
   const isAt100 = keepExploringChosen || isCompleted || swipeCount >= targetSwipes + 5
 
@@ -388,7 +377,7 @@ export default function SwipePage({
         <div style={{ textAlign: 'center', width: '100%' }}>
           <PageLogoHeader padding="0 0 6px" marginBottom={8} />
           <div style={{ maxWidth: CARD_WIDTH, margin: '0 auto' }}>
-            <ConfidenceBar value={confidence} phase={phase} progress={progress} />
+            <ConfidenceBar phase={phase} progress={progress} />
           </div>
         </div>
 
@@ -473,7 +462,7 @@ export default function SwipePage({
         <div style={{ textAlign: 'center', width: '100%' }}>
           <PageLogoHeader padding="0 0 6px" marginBottom={8} />
           <div style={{ maxWidth: CARD_WIDTH, margin: '0 auto' }}>
-            <ConfidenceBar value={confidence} phase={phase} progress={progress} />
+            <ConfidenceBar phase={phase} progress={progress} />
             {filter_relaxed && (
               <p style={{ color: 'var(--color-text-dim)', fontSize: 'var(--fs-caption)', marginTop: 6, textAlign: 'center' }}>
                 Filters were relaxed to find more buildings

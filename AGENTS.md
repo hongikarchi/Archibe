@@ -142,7 +142,7 @@ tactical code → foundational correctness over polish.
 
 | Category | Location | Writer |
 |---|---|---|
-| Backlog, in-progress, done | GitHub Issues (+ a Project board once the admin adds the `project` token scope); history before 2026-10-07 in `docs/archive/task-done-2026-04-to-10.md` | the session via `gh`; PR `Closes #N` |
+| Backlog, in-progress, done | GitHub Issues (view-only board: https://github.com/users/hongikarchi/projects/1, rule in `Task.md`); history before 2026-10-07 in `docs/archive/task-done-2026-04-to-10.md` | the session via `gh`; PR `Closes #N` |
 | Algorithm reference (design intent) | `docs/algorithm.md` | admin / algorithm collaborator via PR; sessions append dated notes |
 | Hyperparameter table (generated) | `docs/algorithm-hyperparameters.md` via `tools/gen-hyperparams.py` | never hand-edited |
 | Execution plans (branches, delegation, PR sequence) | `.claude/plans/*.md` (Claude), archived on ship per its README | the session |

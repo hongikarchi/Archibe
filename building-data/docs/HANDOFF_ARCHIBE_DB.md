@@ -211,6 +211,7 @@
 | `is_cover_default` | 기본 대표 사진. **사진(`photograph`)에만** 붙음 | 35,933동. 나머지는 `display_cover_url`을 쓴다 |
 | `engine`, `engine_version` | 분류한 모델 | codex 재분류 76,102행, 나머지는 로컬 모델 |
 
+- `tools/cover_swap.py`로 대표 그림을 바꾼 뒤에 이 표를 묶음으로 다시 넣으면 `sort_order`가 옛것으로 돌아간다. 같은 목록 파일로 그 프로그램의 `swap`을 다시 돌린다 (#599).
 - 분류가 비어 있는 행이 14,507개 남는다 (범위 밖 12,200, 종류를 정하지 못함 2,059, 실패 248). `medium IS NULL`이면 "분류 없음"으로 다룬다.
 - 분류는 모델이 붙인 값이다. 거르는 조건보다 순서를 정하는 데 먼저 쓴다.
 - 작업 기록: `.claude/ops/jobs/20261227_vnext_s6_labels.md`.

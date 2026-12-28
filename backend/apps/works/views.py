@@ -12,6 +12,7 @@ from uuid import uuid4
 from django.conf import settings
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from rest_framework.exceptions import PermissionDenied
@@ -91,12 +92,22 @@ class PresignView(APIView):
         return Response({'presign_results': presign_results})
 
 
+class WorkFinalizeThrottle(UserRateThrottle):
+    """20 new works per hour per user; each one starts background processing."""
+    scope = 'work_finalize'
+    rate = '20/hour'
+
+
 class FinalizeView(APIView):
     """GET /api/v1/works/  — list authenticated user's own works.
     POST /api/v1/works/ — create a Work row and start background processing.
     """
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [WorkFinalizeThrottle]
+
+    def get_throttles(self):
+        return super().get_throttles() if self.request.method == 'POST' else []
 
     def get(self, request):
         """Return a user's uploaded works, newest first.

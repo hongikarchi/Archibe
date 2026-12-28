@@ -61,6 +61,18 @@ export function _fetchWithTimeout(url: string, options?: RequestInit, timeoutMs:
     .finally(() => clearTimeout(timer))
 }
 
+// -- HTTP error ------------------------------------------------------------
+
+async function _httpError(res: Response) {
+  const err = await res.json().catch(() => ({}))
+  const retryAfter = Number(res.headers?.get?.('Retry-After'))
+  return Object.assign(new Error(err.detail || err.message || 'API error'), {
+    status: res.status,
+    data: err,
+    ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
+  })
+}
+
 // -- Token refresh (internal) ----------------------------------------------
 
 // Single-flight refresh: concurrent 401s share one refresh call.
@@ -68,6 +80,8 @@ export function _fetchWithTimeout(url: string, options?: RequestInit, timeoutMs:
 let _refreshPromise: Promise<boolean> | null = null
 let _sessionExpiredDispatched = false
 
+// false = the session is over. A 429 throws instead: the refresh token is still
+// good, so the person stays signed in and the call fails like any throttled one.
 async function _doRefresh(): Promise<boolean> {
   // Reset the once-guard at the start of each new refresh cycle
   _sessionExpiredDispatched = false
@@ -79,6 +93,7 @@ async function _doRefresh(): Promise<boolean> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
     })
+    if (res.status === 429) throw await _httpError(res)
     if (!res.ok) return false
     const data = await res.json()
     localStorage.setItem('archithon_access', data.access)
@@ -86,7 +101,8 @@ async function _doRefresh(): Promise<boolean> {
       localStorage.setItem('archithon_refresh', data.refresh)
     }
     return true
-  } catch {
+  } catch (err: any) {
+    if (err?.status === 429) throw err
     return false
   }
 }
@@ -162,15 +178,7 @@ export async function callApi(method: string, path: string, body?: unknown, retr
     throw Object.assign(new Error('Session expired'), { status: 401 })
   }
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    const retryAfter = Number(res.headers?.get?.('Retry-After'))
-    throw Object.assign(new Error(err.detail || err.message || 'API error'), {
-      status: res.status,
-      data: err,
-      ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
-    })
-  }
+  if (!res.ok) throw await _httpError(res)
   if (res.status === 204) return null
   return res.json()
 }

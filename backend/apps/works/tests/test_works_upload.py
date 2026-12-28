@@ -873,3 +873,27 @@ class TestWorkDetail:
         """Non-existent upload_id -> 404."""
         resp = auth_client.get('/api/v1/works/usr_doesnotexist99/')
         assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Finalize throttle (#384)
+# ---------------------------------------------------------------------------
+
+class TestFinalizeThrottle:
+    """POST /api/v1/works/ — 20 per hour per user; GET is not counted."""
+
+    def test_post_limited_per_user_get_free(self, auth_client, user_and_profile):
+        from django.contrib.auth.models import User
+        for _ in range(20):
+            assert auth_client.post('/api/v1/works/', {}, format='json').status_code == 400
+        assert auth_client.post('/api/v1/works/', {}, format='json').status_code == 429
+        assert auth_client.get('/api/v1/works/').status_code == 200
+
+        other = APIClient()
+        other.force_authenticate(User.objects.create_user(username='other'))
+        assert other.post('/api/v1/works/', {}, format='json').status_code == 400
+
+    def test_get_does_not_use_up_the_posts(self, auth_client):
+        for _ in range(21):
+            assert auth_client.get('/api/v1/works/').status_code == 200
+        assert auth_client.post('/api/v1/works/', {}, format='json').status_code == 400

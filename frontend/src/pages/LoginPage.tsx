@@ -22,12 +22,19 @@ import { hasGoogleLogin, idLoginErrorKey, shouldPromptGoogleLink } from '../util
 import { useTranslation } from '../i18n/index.ts'
 import { paperFaceStyle, inkGhostStyle, inkPrimaryStyle, paperInputStyle, baseLabelStyle } from '../components/cardLanguage.ts'
 
+// Why KakaoCallbackPage sent the person back here.
+const CALLBACK_ERROR_KEYS: Record<string, string> = {
+  kakao: 'login.kakaoFailed',
+  use_google: 'login.useGoogle',
+}
+
 export default function LoginPage({ onLogin }) {
   const { t } = useTranslation()
   const location = useLocation()
+  const callbackErrorKey = CALLBACK_ERROR_KEYS[location.state?.error]
 
   const [loading, setLoading] = useState(null)
-  const [error, setError]     = useState<{ key?: string; params?: Record<string, unknown>; text?: string } | null>(location.state?.error === 'kakao' ? { key: 'login.kakaoFailed' } : null)
+  const [error, setError]     = useState<{ key?: string; params?: Record<string, unknown>; text?: string } | null>(callbackErrorKey ? { key: callbackErrorKey } : null)
 
   const [showIdForm, setShowIdForm] = useState(false)
   const [handle, setHandle]     = useState('')

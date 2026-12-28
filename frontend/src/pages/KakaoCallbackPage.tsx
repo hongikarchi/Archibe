@@ -19,7 +19,10 @@ export default function KakaoCallbackPage({ onLogin }) {
     if (ranRef.current) return
     ranRef.current = true
 
-    const fail = () => navigate('/login', { replace: true, state: { error: 'kakao' } })
+    const fail = (err?: any) => navigate('/login', {
+      replace: true,
+      state: { error: err?.data?.detail === 'use_google' ? 'use_google' : 'kakao' },
+    })
     const params = new URLSearchParams(window.location.search)
     const code = params.get('code')
     const state = params.get('state')

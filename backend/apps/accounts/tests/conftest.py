@@ -77,3 +77,9 @@ def api_client():
     """Unauthenticated APIClient."""
     from rest_framework.test import APIClient
     return APIClient()
+
+
+@pytest.fixture(autouse=True)
+def _clear_throttle_counts():
+    from django.core.cache import cache
+    cache.clear()

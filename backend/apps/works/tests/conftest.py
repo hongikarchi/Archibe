@@ -50,3 +50,9 @@ def django_db_modify_db_settings():
         'ATOMIC_REQUESTS': False,
         'TEST': {'MIRROR': 'default'},
     }
+
+
+@pytest.fixture(autouse=True)
+def _clear_throttle_counts():
+    from django.core.cache import cache
+    cache.clear()

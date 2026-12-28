@@ -236,7 +236,7 @@ Artifacts live under `data/canonical/country_conflict_refresh/`.
   `build_completeness_c9.py`, `build_completeness_c11_taxonomy.py`,
   `canonical_v2_crawler_gap_audit.py`
 - **Taxonomy + recall (C10/C11):** `taxonomy_tag_inventory.py`,
-  `build_typology_crosswalk.py`, `build_completeness_c11_taxonomy.py`,
+  `build_completeness_c11_taxonomy.py`,
   `canonical_v2_matcher_recall_audit.py`, `canonical_v2_recover_dropped_twins.py`
 - **Enrichment:** `d1_enrich_codex.py`, `d2_cover_vision.py`,
   `e1_phash_dedup.py`, `e2_vision_5type.py`, `image_dedup_5type.py`

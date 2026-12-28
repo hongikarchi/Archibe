@@ -1,7 +1,7 @@
 # Archibe
 
 React + Django web app for Archibe. Reads from a PostgreSQL DB
-built by a sibling repo (Make DB).
+built by `building-data/` in this repository.
 
 For the full picture see:
 - `AGENTS.md` — the shared rulebook for humans, Claude Code and Codex (branch rules, publish gate, data rules, Product Constitution). `backend/AGENTS.md`, `frontend/AGENTS.md`, `web-testing/AGENTS.md` add path-scoped conventions.

@@ -12,12 +12,29 @@ so this module generates presigned PUT URLs instead of POST policies.
 Public API:
   generate_presigned_put(key, content_type) -> {url, key}
   verify_key_exists(key) -> (exists: bool, size: int|None)
+  extension_for(content_type) -> 'webp' | 'jpg' | 'png'
+  content_type_for(key) -> 'image/webp' | 'image/jpeg' | 'image/png'
 """
 import logging
 
 from django.conf import settings
 
 logger = logging.getLogger('apps.works')
+
+_EXTENSIONS = {'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png'}
+
+
+def extension_for(content_type: str) -> str:
+    """Key ending for a declared content type. Other types are named 'webp'; client text never reaches the key."""
+    return _EXTENSIONS.get(content_type, 'webp')
+
+
+def content_type_for(key: str) -> str:
+    """Content type by the ending of a key or URL, 'image/webp' when unknown."""
+    for content_type, extension in _EXTENSIONS.items():
+        if key.endswith(f'.{extension}'):
+            return content_type
+    return 'image/webp'
 
 
 class WorksR2DisabledError(Exception):
@@ -30,7 +47,7 @@ def generate_presigned_put(key: str, content_type: str) -> dict:
     Parameters
     ----------
     key : str
-        R2 object key, e.g. 'works/<profile_id>/<hex>_cover.webp'.
+        R2 object key, e.g. 'works/<profile_id>/<hex>_cover.jpg'.
     content_type : str
         Declared content type (e.g. 'image/webp'). This is baked into the
         SigV4 signature (Params={'ContentType': ...}) — the client MUST send

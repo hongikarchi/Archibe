@@ -19,8 +19,14 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.pagination import paginate_queryset
 
-from .services import _process_work
-from .storage import WorksR2DisabledError, _make_s3_client, generate_presigned_put, verify_key_exists
+from .services import _process_work, cover_key, work_status
+from .storage import (
+    WorksR2DisabledError,
+    _make_s3_client,
+    extension_for,
+    generate_presigned_put,
+    verify_key_exists,
+)
 
 logger = logging.getLogger('apps.works')
 
@@ -73,7 +79,7 @@ class PresignView(APIView):
         for index, f in enumerate(files):
             content_type = f.get('content_type', 'image/webp')
             slot = 'cover' if index == 0 else f'gallery_{index}'
-            key = f'works/{profile.id}/{uuid4().hex[:8]}_{slot}.webp'
+            key = f'works/{profile.id}/{uuid4().hex[:8]}_{slot}.{extension_for(content_type)}'
 
             try:
                 result = generate_presigned_put(key, content_type)
@@ -127,12 +133,12 @@ class FinalizeView(APIView):
 
         Response 200:
           {works: [{upload_id, title, program, built_status, cover_url,
-                    is_publishable, gate_reason, created_at}...], total, page, page_size}
+                    is_publishable, gate_reason, status, created_at}...], total, page, page_size}
 
         'total' is the total row count before pagination (not len(works)).
         r2_keys is intentionally omitted from each item — the frontend
         Created tab only consumes the fields above; cover_url is derived
-        server-side from r2_keys[0].
+        server-side from cover_r2_key, else r2_keys[0].
         """
         from .models import Work
         from apps.accounts.models import UserProfile
@@ -164,9 +170,8 @@ class FinalizeView(APIView):
 
         results = []
         for w in page_works:
-            cover_url = None
-            if w.r2_keys and public_base:
-                cover_url = f'{public_base}/{w.r2_keys[0]}'
+            key = cover_key(w)
+            cover_url = f'{public_base}/{key}' if key and public_base else None
             results.append({
                 'upload_id': w.upload_id,
                 'title': w.title,
@@ -175,6 +180,7 @@ class FinalizeView(APIView):
                 'cover_url': cover_url,
                 'is_publishable': w.is_publishable,
                 'gate_reason': w.gate_reason,
+                'status': work_status(w),
                 'created_at': w.created_at.isoformat(),
             })
 
@@ -197,6 +203,7 @@ class FinalizeView(APIView):
         location_country = data.get('location_country', '')
         project_year_raw = data.get('project_year')
         r2_keys = data.get('r2_keys', [])
+        cover_r2_key = data.get('cover_r2_key', '')
         is_copyright_confirmed = data.get('is_copyright_confirmed', False)
 
         # 1a. Copyright confirmation required.
@@ -257,6 +264,8 @@ class FinalizeView(APIView):
                     {'detail': 'Key does not belong to the authenticated user.'},
                     status=403,
                 )
+        if cover_r2_key != '' and cover_r2_key not in r2_keys:
+            return Response({'detail': 'cover_r2_key must be one of r2_keys.'}, status=400)
 
         # 3. Storage existence + size check (only when R2 is enabled).
         # Build one S3 client and reuse it for all keys to avoid per-key
@@ -322,6 +331,7 @@ class FinalizeView(APIView):
             location_country=location_country,
             project_year=project_year,
             r2_keys=r2_keys,
+            cover_r2_key=cover_r2_key,
             is_copyright_confirmed=True,
             is_publishable=False,
         )
@@ -354,34 +364,22 @@ class WorkDetailView(APIView):
         from .models import Work
 
         try:
-            work = Work.objects.get(upload_id=upload_id)
+            work = Work.objects.select_related('owner').get(upload_id=upload_id)
         except Work.DoesNotExist:
             return Response({'detail': 'Not found.'}, status=404)
 
-        if work.owner.user != request.user:
+        if work.owner.user_id != request.user.id:
             raise PermissionDenied
 
         public_base = getattr(settings, 'WORKS_PUBLIC_BASE_URL', '').rstrip('/')
 
-        # cover_url: prefer explicit cover_r2_key; fall back to r2_keys[0].
-        cover_url = None
-        if public_base:
-            cover_key = work.cover_r2_key or (work.r2_keys[0] if work.r2_keys else None)
-            if cover_key:
-                cover_url = f'{public_base}/{cover_key}'
+        key = cover_key(work)
+        cover_url = f'{public_base}/{key}' if key and public_base else None
 
         # gallery_urls: all r2_keys with the public base prefix.
         gallery_urls = []
         if public_base and work.r2_keys:
             gallery_urls = [f'{public_base}/{key}' for key in work.r2_keys]
-
-        # Status derivation: published > rejected (gate_reason set) > processing.
-        if work.is_publishable:
-            status_str = 'published'
-        elif work.gate_reason:
-            status_str = 'rejected'
-        else:
-            status_str = 'processing'
 
         return Response({
             'upload_id': work.upload_id,
@@ -393,6 +391,6 @@ class WorkDetailView(APIView):
             'project_year': work.project_year,
             'cover_url': cover_url,
             'gallery_urls': gallery_urls,
-            'status': status_str,
+            'status': work_status(work),
             'created_at': work.created_at.isoformat(),
         })

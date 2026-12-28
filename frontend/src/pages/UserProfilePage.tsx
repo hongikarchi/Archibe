@@ -4,7 +4,7 @@ import styles from './UserProfilePage.module.css'
 import { useTranslation } from '../i18n/index.ts'
 import { getUserProfile, getArchitectProfile } from '../api/client.ts'
 import { updateProject, deleteProject } from '../api/projects.ts'
-import { getMyWorks, getUserWorks } from '../api/works.ts'
+import { getMyWorks, getUserWorks, workStatus } from '../api/works.ts'
 import { purgeChatCache } from '../utils/appHelpers.ts'
 import { getUserSavedStudios } from '../api/architects.ts'
 import { getLikedBoards } from '../api/social.ts'
@@ -1069,7 +1069,7 @@ export default function UserProfilePage({ onLogout }) {
                       </span>
                     )}
                     onClick={isMe ? () => setSelectedWorkId(work.upload_id) : undefined}
-                    topRight={isMe && !work.is_publishable && (
+                    topRight={isMe && workStatus(work) !== 'published' && (
                       <span style={{
                         display: 'inline-block',
                         padding: '2px 8px',
@@ -1079,7 +1079,7 @@ export default function UserProfilePage({ onLogout }) {
                         fontSize: 'var(--fs-caption)',
                         fontWeight: 'var(--fw-semibold)',
                       }}>
-                        {work.gate_reason ? t('workDetail.status.rejected') : t('workDetail.status.processing')}
+                        {workStatus(work) === 'rejected' ? t('workDetail.status.rejected') : t('workDetail.status.processing')}
                       </span>
                     )}
                   />

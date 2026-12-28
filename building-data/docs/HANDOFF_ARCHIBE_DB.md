@@ -4,7 +4,7 @@
 |---|---|
 | 기준일 | 2026-10-16 (라이브 Neon read-only 확인) |
 | 대상 | ksangjo (archi-tinder 백엔드·추천 알고리즘), owner (make_db·vNext) |
-| 데이터 릴리스 | `completeness_c27_cover2026q3` (c26_rem2026q2 + 커버 재선정 145건, 2026-07-06) + **`building_images` vnext-s6-lite-v1 (2026-10-26, §5.4)** |
+| 데이터 릴리스 | `completeness_c27_cover2026q3` (c26_rem2026q2 + 커버 재선정 145건, 2026-07-06) + **`building_images` vnext-s6-labels-v1 (2026-12-29, §5.4)** |
 | 스키마 스냅샷 | `docs/schema/archi_data.schema.json` (생성: `tools/neon_schema_snapshot.py`) · 변경 이력 `docs/schema/CHANGELOG.md` |
 
 목표는 하나다: **dev와 prod DB가 조용히 어긋나지 않게 한다.** 아래 §8 규칙이 이 문서의 핵심이다.
@@ -181,7 +181,7 @@
 
 ### 5.4 `building_images` (PK `(canonical_bld_id, image_asset_id)`, 2026-10-26 prod 반영)
 
-건물별 갤러리 이미지 1행 = 1장. DDL `docs/vnext/BUILDING_IMAGES_DDL_v1_1.sql`, `projection_version = 'vnext-s6-lite-v1'`.
+건물별 갤러리 이미지 1행 = 1장. DDL `docs/vnext/BUILDING_IMAGES_DDL_v1_1.sql`, `projection_version = 'vnext-s6-labels-v1'`.
 **699,038행 / 39,248동** (publishable 36,673동 중 36,636동에 이미지 있음, 37동 없음). 건물당 중앙값 16장, 최대 182장.
 
 | 컬럼 | 의미 | 현재 값 |
@@ -190,15 +190,14 @@
 | `image_asset_id` | 안정 이미지 ID (소스 자산 키) | |
 | `url` | 서빙 URL (소스 CDN 직링크). `all_images[].url`·`display_cover_url`과 **같은 문자열**이라 join 가능 | |
 | `sort_order` | 건물별 0부터 연속. **0 = 현재 `display_cover_url`과 같은 이미지**(있을 때), 이후 소스 페이지 순서 | |
-| `semantic_type[]`, `medium`, `spatial_context`, `framing_scale`, `camera_angle`, `drawing_kind`, `project_state`, `project_legibility` | 이미지 분류 | **전부 비어 있음** (`'{}'` / NULL). S3 분류 후 채움 |
-| `is_cover_default`, `cover_slot[]` | 커버 지정 | **전부 false / `'{}'`**. 커버는 계속 `display_cover_url` 사용 |
-| `engine`, `engine_version` | 분류 엔진 | NULL |
+| `semantic_type[]`, `medium`, `spatial_context`, `framing_scale`, `camera_angle`, `drawing_kind`, `project_state`, `project_legibility` | 이미지 분류 | 684,531행 채워짐 (아래 표) |
+| `is_cover_default`, `cover_slot[]` | 커버 지정 | 채워짐 (아래 표). 앱은 아직 읽지 않고 `display_cover_url`을 쓴다 |
+| `engine`, `engine_version` | 분류 엔진 | 분류된 행만 (아래 표) |
 
 - **출처는 Divisare + Architizer만.** 같은 픽셀(정규화 SHA 동일) 이미지는 1행으로 합쳤다. Archello·Metalocus 이미지는 아직 없다 → 그 소스만 가진 건물은 행이 0개일 수 있다. 이런 건물은 기존 `all_images`로 fallback.
 - 기존 `all_images` 대비: 동일 670,121 / 신규 28,917 / 빠짐 179,274 (대부분 Archello 153,563 + Metalocus 4,366, Divisare 브라우저 비호환 원본 pdf/tiff 등 포함).
-- 분류값이 채워지는 시점(S3)에 같은 테이블에 값이 들어간다. 컬럼 모양은 바뀌지 않는다.
 
-**다음 릴리스 `vnext-s6-labels-v1` (파일 준비됨, 2026-12-27. test·prod에는 아직 없음).** 행 수, ID, URL, `sort_order`는 그대로이고 비어 있던 컬럼만 채운다.
+**지금 릴리스 `vnext-s6-labels-v1` (2026-12-29 prod 반영).** 행 수, ID, URL, `sort_order`는 그대로이고 비어 있던 컬럼만 채운다.
 지금 어느 릴리스인지는 `SELECT DISTINCT projection_version FROM building_images`로 확인한다.
 
 | 컬럼 | 채워지는 값 | 예 |
@@ -282,7 +281,7 @@ WHERE canonical_bld_id = %(bld)s ORDER BY sort_order;
 | C8 | `display_cover_url` NULL 203행 | 서빙 쿼리에 `display_cover_url IS NOT NULL` |
 | C9 | 서빙 커버는 `display_cover_url` (`cover_image_url_default`와 대부분 다름) | 커버엔 항상 display_cover_url |
 | C10 | `canonical_v2_architects.email` 항상 NULL | UI에 노출하지 말 것 |
-| C11 | `building_images` 분류·커버 컬럼이 비어 있음 (`vnext-s6-lite-v1`인 동안. 다음 릴리스에서 채움, §5.4) | 필터에 쓰지 말 것. 갤러리 순서는 `ORDER BY sort_order`, 커버는 `display_cover_url` |
+| C11 | `building_images` 분류는 모델이 붙인 값이고 14,507행은 비어 있음 (§5.4) | 거르는 조건보다 순서에 먼저 쓸 것. 갤러리 순서는 `ORDER BY sort_order`, 커버는 `display_cover_url` |
 | C12 | `building_images`는 Divisare·Architizer 이미지만 | 행이 없는 건물은 `all_images` fallback (`LEFT JOIN`) |
 | C13 | FK가 ON DELETE CASCADE — 부모 행 삭제 시 이미지 행도 삭제됨 | owner: 건물 로더 재-upsert(삭제 포함) 후 `tools/vnext_building_images_apply.py` 재실행 |
 
@@ -298,7 +297,7 @@ WHERE canonical_bld_id = %(bld)s ORDER BY sort_order;
 ## 9. vNext 변경 예고 (P7 배포 시점, 일정 미정)
 
 - **`canonical_v2_buildings` 컬럼 모양은 그대로.** 값만 vNext 파이프라인으로 재생성 (`docs/vnext/PROJECTION_SPEC.md`).
-- **`building_images`는 2026-10-26 public에 반영됨 (분류 비어 있음, §5.4).** P7에서는 분류·커버 값이 채워지고 vNext ID 기준으로 재투영된다.
+- **`building_images`는 2026-10-26 public에 반영됐고, 분류·커버 값은 2026-12-29에 채워짐 (§5.4).** P7에서는 vNext ID 기준으로 재투영된다.
 - **ID 규칙:** legacy와 1:1이 명확하면 기존 `canonical_bld_id` 유지, 아니면 신규 ID (`docs/vnext/CONTRACT_IDENTITY.md` §6). → **스와이프 ID가 orphan될 수 있음. 현재 remap 계획 없음** — swipe 조인은 LEFT JOIN + 누락 허용으로 작성.
 - **R4 4축(scale/structural/roof/facade)은 신규·비1:1 행에서 NULL** (era는 project_year로 재계산).
 - **`covers_by_type`은 항상 5개 키** (exterior/interior/drawing/aerial/detail), 없는 슬롯은 `null`. default 커버가 없으면 `is_publishable=false`.

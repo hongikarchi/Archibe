@@ -41,16 +41,14 @@ def _gh_side_effect(url, **kwargs):
 class TestVersion:
 
     def test_github_success_shape_and_cache(self, admin_client, monkeypatch):
-        monkeypatch.setenv('RAILWAY_GIT_COMMIT_SHA', 'deadbeef')
-        monkeypatch.setenv('RAILWAY_DEPLOYMENT_ID', 'dep-1')
-        monkeypatch.delenv('RAILWAY_ENVIRONMENT_NAME', raising=False)
+        monkeypatch.setenv('GIT_COMMIT', 'deadbeef0123')
         with patch('apps.admin_dashboard.github.requests.get', side_effect=_gh_side_effect) as get:
             body = admin_client.get(BASE + 'version/').json()
             calls_first = get.call_count
             body2 = admin_client.get(BASE + 'version/').json()
             assert get.call_count == calls_first  # second GET served from the 15-min cache
         assert body == body2
-        assert body['backend'] == {'sha': 'deadbeef', 'deployment_id': 'dep-1', 'environment': None}
+        assert body['backend'] == {'sha': 'deadbeef0123'}
         gh = body['github']
         assert gh['main_sha'] == 'a' * 40
         assert gh['develop_sha'] == 'c' * 40
@@ -59,6 +57,11 @@ class TestVersion:
         assert gh['ci']['main']['html_url'].endswith('/main')
         assert gh['error'] is None
         assert calls_first == 3  # 1 compare + 2 runs
+
+    def test_no_commit_outside_the_container(self, admin_client, monkeypatch):
+        monkeypatch.delenv('GIT_COMMIT', raising=False)
+        with patch('apps.admin_dashboard.github.requests.get', side_effect=_gh_side_effect):
+            assert admin_client.get(BASE + 'version/').json()['backend'] == {'sha': None}
 
     def test_github_failure_is_200_with_nulls(self, admin_client):
         with patch('apps.admin_dashboard.github.requests.get', side_effect=requests.ConnectionError('boom')):

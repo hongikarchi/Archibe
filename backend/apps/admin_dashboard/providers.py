@@ -3,8 +3,8 @@
 Per provider: status (public status pages), optional account identity (read-only token),
 optional usage/cost (read-only token). Only read-only credentials are ever used
 (OPENAI_ADMIN_KEY restricted to Usage read, CLOUDFLARE_API_TOKEN = Account Analytics Read,
-existing HF_TOKEN). Railway / Vercel / Neon tokens all carry write power -> not used; those
-providers are status + memo + dashboard link only.
+existing HF_TOKEN). Vercel / Neon tokens carry write power -> not used, and AWS is asked without a
+key; those providers are status + memo + dashboard link only.
 
 Credential hygiene (hard rule): credentials are only ever placed in request headers. They
 must never appear in returned data, exception-derived strings, or log lines. Failures are
@@ -99,60 +99,48 @@ def _atlassian_status(host):
     return fetch
 
 
-_RAILWAY_STATUS_URL = 'https://api.railwaystatus.com/status'
-_RAILWAY_SOURCE = 'https://status.railway.com'
-_RAILWAY_RANK = {'none': 1, 'minor': 2, 'major': 3}
+_AWS_EVENTS_URL = 'https://health.aws.amazon.com/public/currentevents'
+_AWS_SOURCE = 'https://health.aws.amazon.com/health/status'
+_AWS_REGION = 'ap-northeast-2'
+# The feed has no published description. These meanings are those of the AWS status page's own
+# script (read 2026-12-28): 0 resolved, 1 impacted (informational), 2 degraded, 3 disrupted.
+_AWS_STATUS = {'0': 'none', '1': 'minor', '2': 'minor', '3': 'major'}
 
 
-def _railway_map(raw):
-    s = str(raw or '').upper()
-    if s == 'OPERATIONAL':
-        return 'none'
-    if s.startswith(('DEGRADED', 'PARTIAL')) or s == 'UNDER_MAINTENANCE':
-        return 'minor'
-    if s.startswith(('MAJOR', 'OUTAGE')):
-        return 'major'
-    return 'unknown'
+def _aws_event_region(event):
+    """Region in the event's ARN: '' for a global event, None when there is no readable ARN."""
+    parts = str(event.get('arn') or '').split(':')
+    if len(parts) < 6 or parts[0] != 'arn':
+        return None
+    return '' if parts[3] == 'global' else parts[3]
 
 
-def _railway_leaves(node, out):
-    """Collect leaf component status strings from a (possibly nested) component tree."""
-    if isinstance(node, list):
-        for item in node:
-            _railway_leaves(item, out)
-        return
-    if not isinstance(node, dict):
-        return
-    children = node.get('children')
-    if children is None and node.get('type') == 'group':
-        children = node.get('components')
-    if isinstance(children, list) and children:
-        _railway_leaves(children, out)
-    elif 'status' in node and not isinstance(node.get('status'), (dict, list)):
-        out.append(node['status'])
-    elif isinstance(node.get('components'), list):
-        _railway_leaves(node['components'], out)
+def derive_aws_status(events):
+    """Worst open event of Seoul, or of CloudFront (a global service, reported without a region or
+    under us-east-1). An event that cannot be read never turns into "no events"."""
+    if not isinstance(events, list) or not all(isinstance(e, dict) for e in events):
+        raise ValueError('unexpected events shape')
+    ours = []
+    unplaced = 0
+    for event in events:
+        region = _aws_event_region(event)
+        named = [event.get(k) for k in ('arn', 'service', 'service_name', 'summary', 'impacted_services')]
+        if region == _AWS_REGION or (region in (None, '', 'us-east-1') and 'cloudfront' in str(named).lower()):
+            ours.append(_AWS_STATUS.get(str(event.get('status')), 'unknown'))
+        elif region is None:
+            unplaced += 1
+    still_open = [i for i in ours if i != 'none']
+    if still_open:
+        worst = next((i for i in ('major', 'minor') if i in still_open), 'unknown')
+        return _status(worst, f'{len(still_open)} open event(s) for Seoul or CloudFront', _AWS_SOURCE)
+    if unplaced:
+        return _unknown(_AWS_SOURCE, f'{unplaced} open event(s) without a readable region')
+    return _status('none', 'No open events for Seoul or CloudFront', _AWS_SOURCE)
 
 
-def derive_railway_status(payload):
-    """Worst leaf-component indicator -> status dict. Defensive about payload shape."""
-    leaves = []
-    root = payload.get('components', payload) if isinstance(payload, dict) else payload
-    _railway_leaves(root, leaves)
-    known = [m for m in (_railway_map(s) for s in leaves) if m != 'unknown']
-    if not known:
-        return _unknown(_RAILWAY_SOURCE, 'no component data')
-    worst = max(known, key=lambda m: _RAILWAY_RANK[m])
-    if worst == 'none':
-        desc = 'All systems operational'
-    else:
-        bad = sum(1 for m in known if m != 'none')
-        desc = f'{bad} component(s) not operational'
-    return _status(worst, desc, _RAILWAY_SOURCE)
-
-
-def _railway_status():
-    return derive_railway_status(_get_json(_RAILWAY_STATUS_URL))
+def _aws_status():
+    # The body is UTF-16 with a byte order mark; requests decodes it by the charset or the mark.
+    return derive_aws_status(_get_json(_AWS_EVENTS_URL))
 
 
 def _neon_status():
@@ -374,7 +362,7 @@ def _provider(slug, name, dashboard_url, status, status_source, identity=None, u
 
 
 PROVIDERS = [
-    _provider('railway', 'Railway', 'https://railway.com/dashboard', _railway_status, _RAILWAY_SOURCE),
+    _provider('aws', 'AWS', 'https://ap-northeast-2.console.aws.amazon.com/', _aws_status, _AWS_SOURCE),
     _provider('vercel', 'Vercel', 'https://vercel.com/dashboard',
               _atlassian_status('https://www.vercel-status.com'), 'https://www.vercel-status.com'),
     _provider('neon', 'Neon', 'https://console.neon.tech', _neon_status, 'https://neonstatus.com'),

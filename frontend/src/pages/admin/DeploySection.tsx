@@ -1,7 +1,8 @@
 /**
  * DeploySection — backend / frontend / GitHub SHAs + drift warnings.
- * FRONTEND_SHA comes from the Vite build-time constant (VERCEL_GIT_COMMIT_SHA,
- * 'local' outside Vercel). Warnings only fire when BOTH sides are known SHAs.
+ * FRONTEND_SHA is the Vite build-time constant: deploy/archi.sh hands the commit to the
+ * site's build (as VERCEL_GIT_COMMIT_SHA), a build without it says 'local'. The backend SHA is
+ * its image's tag (12 characters). Warnings only fire when BOTH sides are known SHAs.
  */
 import { useTranslation } from '../../i18n/index.ts'
 import SectionCard from './SectionCard.tsx'
@@ -69,9 +70,6 @@ export default function DeploySection({ section }: { section: AdminSection<Admin
                 ? t('admin.deploy.commits', { n: github.develop_ahead_by })
                 : t('admin.unknown')}
             </Row>
-            {data.backend?.environment && (
-              <Row label={t('admin.deploy.environment')}>{data.backend.environment}</Row>
-            )}
           </dl>
           {github.error && (
             <p className={styles.muted}>{t('admin.deploy.githubError', { error: github.error })}</p>

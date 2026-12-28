@@ -151,7 +151,7 @@ export type AxisScoresMap = Record<string, unknown>
 // ---- L4 group 2: pages/admin + pages/dbCheck ---------------------------------
 export interface AdminCiRun { conclusion?: string | null; status?: string; html_url?: string }
 export interface AdminVersionResponse {
-  backend?: { sha?: string | null; environment?: string }
+  backend?: { sha?: string | null }
   github?: {
     main_sha?: string | null
     develop_sha?: string | null

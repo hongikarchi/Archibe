@@ -16,7 +16,7 @@ from apps.admin_dashboard.testing import make_operator_client
 
 LIST_URL = '/api/v1/admin/dashboard/services/'
 NOTE_URL = '/api/v1/admin/dashboard/services/{}/note/'
-SLUGS = ['railway', 'vercel', 'neon', 'cloudflare', 'openai', 'gemini', 'huggingface', 'github']
+SLUGS = ['aws', 'vercel', 'neon', 'cloudflare', 'openai', 'gemini', 'huggingface', 'github']
 
 FAKE_OPENAI = 'sk-admin-FAKEOPENAIKEY1234'
 FAKE_CF_TOKEN = 'cf-FAKETOKEN-abcdef987654'
@@ -49,7 +49,7 @@ def _resp(json_data, status=200, bad_json=False):
 
 
 OK_STATUS = {'status': {'indicator': 'none', 'description': 'All Systems Operational'}}
-RAILWAY_OK = {'components': [{'name': 'API', 'status': 'OPERATIONAL'}]}
+AWS_FEED = 'health.aws.amazon.com/public/currentevents'
 
 
 class FakeNet:
@@ -71,9 +71,7 @@ class FakeNet:
                 if callable(value) and not isinstance(value, MagicMock):
                     return value(url, kwargs)
                 return value
-        if 'api.railwaystatus.com' in url:
-            return _resp(RAILWAY_OK)
-        if 'status.cloud.google.com' in url:
+        if AWS_FEED in url or 'status.cloud.google.com' in url:
             return _resp([])
         if '/api/v2/status.json' in url:
             return _resp(OK_STATUS)
@@ -169,7 +167,7 @@ class TestServicesList:
             assert s['dashboard_url'].startswith('https://')
         svc = _by_slug(body)
         assert svc['cloudflare']['name'] == 'Cloudflare R2'
-        assert svc['railway']['status']['indicator'] == 'none'
+        assert svc['aws']['status']['indicator'] == 'none'
         assert svc['vercel']['status'] == {
             'indicator': 'none', 'description': 'All Systems Operational',
             'source': 'https://www.vercel-status.com',
@@ -179,7 +177,7 @@ class TestServicesList:
         assert svc['neon']['status']['source'] == 'https://neonstatus.com'
         assert svc['gemini']['status']['indicator'] == 'none'
         # link-only providers: usage null; usage-capable but no creds: configured false
-        for slug in ('railway', 'vercel', 'neon', 'gemini', 'huggingface', 'github'):
+        for slug in ('aws', 'vercel', 'neon', 'gemini', 'huggingface', 'github'):
             assert svc[slug]['usage'] is None
         for slug in ('openai', 'cloudflare'):
             assert svc[slug]['usage'] == {'configured': False, 'items': [], 'cost': None, 'error': None}
@@ -238,10 +236,10 @@ class TestServicesList:
         assert svc['github']['status']['indicator'] == 'unknown'
         assert svc['github']['status']['source'] == 'https://www.githubstatus.com'
         assert svc['vercel']['status']['indicator'] == 'none'
-        assert svc['railway']['status']['indicator'] == 'none'
+        assert svc['aws']['status']['indicator'] == 'none'
 
     @pytest.mark.parametrize('slug,needle', [
-        ('railway', 'api.railwaystatus.com'),
+        ('aws', AWS_FEED),
         ('gemini', 'status.cloud.google.com'),
         ('huggingface', 'status.huggingface.co'),
         ('cloudflare', 'www.cloudflarestatus.com'),
@@ -357,39 +355,84 @@ class TestServicesList:
 
 # -- derivations ----------------------------------------------------------------
 
-class TestRailwayDerivation:
+class TestAwsDerivation:
 
-    def test_all_operational(self):
-        out = providers.derive_railway_status({'components': [
-            {'name': 'a', 'status': 'OPERATIONAL'}, {'name': 'b', 'status': 'OPERATIONAL'}]})
+    def _event(self, region, status='3', service='ec2', **extra):
+        return {'arn': f'arn:aws:health:{region}::event/X/Y/Z', 'status': status, 'service': service, **extra}
+
+    def test_no_events_none(self):
+        out = providers.derive_aws_status([])
+        assert out['indicator'] == 'none'
+        assert out['source'] == 'https://health.aws.amazon.com/health/status'
+
+    def test_elsewhere_only_is_none(self):
+        out = providers.derive_aws_status([
+            self._event('me-central-1'), self._event('us-east-1'), self._event('global', service='iam'),
+            self._event('eu-west-1', impacted_services={'cloudfront': {}})])
         assert out['indicator'] == 'none'
 
-    def test_worst_leaf_in_nested_groups(self):
-        out = providers.derive_railway_status({'components': [
-            {'name': 'A', 'status': 'OPERATIONAL'},
-            {'name': 'Group', 'type': 'group', 'status': 'OPERATIONAL', 'children': [
-                {'name': 'c1', 'status': 'OPERATIONAL'},
-                {'name': 'c2', 'status': 'DEGRADED_PERFORMANCE'},
-                {'name': 'inner', 'type': 'group', 'children': [{'name': 'c3', 'status': 'MAJOR_OUTAGE'}]},
-            ]},
-        ]})
-        assert out['indicator'] == 'major'
-        assert out['source'] == 'https://status.railway.com'
+    def test_seoul_counts_only_its_own(self):
+        out = providers.derive_aws_status([self._event('ap-northeast-2', '2'), self._event('me-central-1')])
+        assert out['indicator'] == 'minor'
+        assert out['description'].startswith('1 open event(s)')
 
     @pytest.mark.parametrize('raw,expected', [
-        ('OPERATIONAL', 'none'), ('DEGRADED_PERFORMANCE', 'minor'), ('PARTIAL_OUTAGE', 'minor'),
-        ('UNDER_MAINTENANCE', 'minor'), ('MAJOR_OUTAGE', 'major'), ('OUTAGE', 'major'),
+        ('0', 'none'), ('1', 'minor'), ('2', 'minor'), ('3', 'major'), (3, 'major'),
+        ('9', 'unknown'), (None, 'unknown'), ({}, 'unknown'),
     ])
     def test_status_mapping(self, raw, expected):
-        assert providers.derive_railway_status([{'status': raw}])['indicator'] == expected
+        assert providers.derive_aws_status([self._event('ap-northeast-2', raw)])['indicator'] == expected
 
-    def test_unknown_leaves_ignored_when_known_exist(self):
-        out = providers.derive_railway_status([{'status': 'WEIRD'}, {'status': 'DEGRADED'}])
-        assert out['indicator'] == 'minor'
+    def test_worst_known_status_wins(self):
+        out = providers.derive_aws_status([self._event('ap-northeast-2', s) for s in ('1', '9', '3', '0')])
+        assert out['indicator'] == 'major'
+        assert out['description'].startswith('3 open event(s)')
 
-    @pytest.mark.parametrize('payload', [{}, [], None, 'str', {'components': []}, [{'status': 'WEIRD'}]])
-    def test_defensive_shapes_unknown(self, payload):
-        assert providers.derive_railway_status(payload)['indicator'] == 'unknown'
+    @pytest.mark.parametrize('event', [
+        {'arn': 'arn:aws:health:global::event/CLOUDFRONT/Y/Z', 'status': '3'},
+        {'arn': 'arn:aws:health:::event/X/Y/Z', 'status': '3', 'service_name': 'Amazon CloudFront'},
+        {'arn': 'arn:aws:health:us-east-1::event/X/Y/Z', 'status': '3', 'impacted_services': {'cloudfront': {}}},
+        {'status': '3', 'summary': 'CloudFront errors'},
+    ])
+    def test_cloudfront_counts(self, event):
+        assert providers.derive_aws_status([event])['indicator'] == 'major'
+
+    @pytest.mark.parametrize('event', [{}, {'arn': None}, {'arn': 'weird', 'status': '3'}])
+    def test_event_without_readable_region_is_unknown(self, event):
+        assert providers.derive_aws_status([event])['indicator'] == 'unknown'
+
+    @pytest.mark.parametrize('payload', [{}, None, 'str', ['str'], [None]])
+    def test_bad_shape_raises(self, payload):
+        with pytest.raises(ValueError):
+            providers.derive_aws_status(payload)
+
+
+class TestAwsFeedBody:
+    """The feed's real bytes, through a real requests.Response."""
+
+    def _serve(self, net, content, content_type='application/json;charset=utf-16'):
+        resp = requests.Response()
+        resp.status_code = 200
+        resp._content = content
+        resp.headers['Content-Type'] = content_type
+        resp.encoding = requests.utils.get_encoding_from_headers(resp.headers)
+        net.set(AWS_FEED, resp)
+
+    def _indicator(self):
+        aws = next(p for p in providers.PROVIDERS if p['slug'] == 'aws')
+        return providers._fetch_one(aws)['status']['indicator']
+
+    @pytest.mark.parametrize('content_type', ['application/json;charset=utf-16', 'application/octet-stream'])
+    def test_utf16_with_byte_order_mark(self, net, content_type):
+        events = [{'arn': 'arn:aws:health:ap-northeast-2::event/X/Y/Z', 'status': '3', 'region_name': '서울'}]
+        body = json.dumps(events, ensure_ascii=False).encode('utf-16-be')
+        self._serve(net, b'\xfe\xff' + body, content_type)
+        assert self._indicator() == 'major'
+
+    @pytest.mark.parametrize('content', [b'', b'\xfe\xff\x00[\x00{', b'<html>sorry</html>'])
+    def test_broken_body_is_unknown(self, net, content):
+        self._serve(net, content)
+        assert self._indicator() == 'unknown'
 
 
 class TestGeminiDerivation:

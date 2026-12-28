@@ -62,11 +62,8 @@ class VersionView(AdminDashboardView):
             cache.set(_GITHUB_CACHE_KEY, github, _GITHUB_ERROR_TTL if github.get('error') else _GITHUB_TTL)
 
         return Response({
-            'backend': {
-                'sha': os.environ.get('RAILWAY_GIT_COMMIT_SHA') or None,
-                'deployment_id': os.environ.get('RAILWAY_DEPLOYMENT_ID') or None,
-                'environment': os.environ.get('RAILWAY_ENVIRONMENT_NAME') or None,
-            },
+            # The image's tag, given to the container by deploy/server/server.sh
+            'backend': {'sha': os.environ.get('GIT_COMMIT') or None},
             'github': github,
         })
 

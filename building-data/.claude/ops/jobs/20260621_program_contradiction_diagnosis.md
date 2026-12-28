@@ -90,3 +90,8 @@ typology micro-fix: Opus verify 38 + skeptical recheck 18 ~$4). Smoke ladder N=2
 classify; verify smoke 1→full 19 (+resume). FINAL c26 re-verified after the typology pass:
 program 223/223 + typology 13/13 parity, validator PASS (0 failures), benchmark 10 PASS/0 FAIL.
 STATUS: **COMPLETE**.
+
+## Added 2026-12-29 (moved from `CLAUDE.md`)
+
+After this pass `typology_primary_source = 'program'` stands on 3,449 rows (typology taken from the program tag)
+and `typ_fix_prog_contra_2026q2` on 13.

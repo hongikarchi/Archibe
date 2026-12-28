@@ -1,54 +1,5 @@
-"""
-conftest.py -- pytest fixtures for recommendation app tests (board1).
-
-Re-uses the shared env setup pattern from backend/tests/conftest.py so this
-suite can run in isolation via:
-    pytest backend/apps/recommendation/tests/
-
-Root backend/tests/conftest.py is picked up automatically for the full suite.
-"""
-import os
-
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
-os.environ.setdefault('DJANGO_SECRET_KEY', 'test-secret-key-for-pytest-only-not-production-use')
-os.environ.setdefault('DB_HOST', 'localhost')
-os.environ.setdefault('DB_PORT', '5432')
-os.environ.setdefault('DB_NAME', 'testdb')
-os.environ.setdefault('DB_USER', 'testuser')
-os.environ.setdefault('DB_PASSWORD', 'testpass')
-os.environ.setdefault('DJANGO_DEBUG', 'True')
-os.environ.setdefault('DEV_LOGIN_SECRET', 'test_secret_123')
-os.environ.setdefault('GEMINI_API_KEY', 'test-gemini-key')
-
-import pytest  # noqa: E402
-
-
-@pytest.fixture(scope='session')
-def django_db_modify_db_settings():
-    """Override database to SQLite in-memory.
-
-    Only mutates settings.DATABASES -- does NOT call
-    connections.configure_settings() or discard cached DatabaseWrapper
-    objects via delattr.  Those operations corrupt per-connection SQLite
-    :memory: databases for any other test module that completed its DB
-    setup before the discard (e.g. test_sessions.py, test_swipe.py).
-
-    buildings alias is mirrored to default so no live PG connection is
-    needed for tests that mock the buildings DB (patch on
-    _dj_connections / engine.*).
-    """
-    from django.conf import settings
-    settings.DATABASES['default'] = {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': ':memory:',
-        'ATOMIC_REQUESTS': False,
-    }
-    settings.DATABASES['buildings'] = {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': ':memory:',
-        'ATOMIC_REQUESTS': False,
-        'TEST': {'MIRROR': 'default'},
-    }
+"""Fixtures for the recommendation tests. Environment and database: backend/conftest.py."""
+import pytest
 
 
 @pytest.fixture

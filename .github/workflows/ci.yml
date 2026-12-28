@@ -14,6 +14,9 @@ jobs:
     # time, before pytest-django can call into conftest.py's setdefault, so
     # they must be set in the CI environment rather than only in conftest.
     env:
+      # Run the database tests on the postgres service below, as production does.
+      # Without it they run on SQLite (backend/tests/database.py).
+      TEST_ON_POSTGRES: '1'
       DJANGO_SETTINGS_MODULE: config.settings
       DJANGO_SECRET_KEY: ci-secret-key-not-for-production
       DB_HOST: localhost
@@ -36,14 +39,8 @@ jobs:
       DEV_LOGIN_SECRET: ci-test-secret
       GEMINI_API_KEY: ci-test-gemini-key
     services:
-      # Postgres with pgvector pre-installed. Some tests (notably under
-      # backend/tests/test_sessions.py and test_topic*) bypass the SQLite
-      # in-memory override declared in conftest.py and connect directly to
-      # the configured DB; PR #10 cycle 1 empirically proved the SQLite
-      # fixture isn't load-bearing for those test paths (237 passed / 346
-      # errors all "Connection refused on 5432" until PG service was added).
-      # Local dev runs against a live PG so those tests "passed" without the
-      # override ever firing — false signal.
+      # Postgres with pgvector pre-installed: every database test runs here
+      # (TEST_ON_POSTGRES above).
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -95,15 +92,12 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
 
       - name: migrate (set up test schema)
-        # Tests using @pytest.mark.django_db get fresh test DBs from pytest-django,
-        # but tests bypassing that fixture connect directly to ci_db with whatever
-        # schema is current. Run migrations to populate that schema.
+        # `manage.py migrate` as the deploy runs it, on ci_db. The tests do not use
+        # ci_db: pytest-django makes its own test_ci_db and migrates that.
         run: python manage.py migrate
 
       - name: pytest
-        # Tests connect to localhost:5432 (the postgres service container).
-        # Pytest-django manages its own test DB lifecycle for tests using the
-        # `db` fixture; tests that bypass it use ci_db directly.
+        # On test_ci_db in the postgres service container (TEST_ON_POSTGRES above).
         timeout-minutes: 15
         run: python -m pytest -q --tb=short
 

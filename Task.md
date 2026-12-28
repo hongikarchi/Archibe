@@ -11,7 +11,7 @@ completed-work history up to 2026-10-07 is frozen in
 |---|---|
 | Open backlog, priorities, what is in progress | `gh issue list` — labels `priority:x-high|high|medium|low`, `area:*`, `stage:pre-launch`, `now` (in progress), `deferred`, `session-start-todo` |
 | What shipped | merged PRs into `develop` (`gh pr list --state merged`); a PR body `Closes #N` closes its issue on merge |
-| Board view (kanban / table) | GitHub Projects — to be created by the admin (`gh auth refresh -s project` is required first; the CLI token lacks the `project` scope) |
+| Board view (kanban / table) | https://github.com/users/hongikarchi/projects/1 — for viewing only: issues and their labels are the reference, and in progress is marked by the `now` label alone, not by the board's Status |
 | History before the migration | `docs/archive/task-done-2026-04-to-10.md` (`## Done` 2026-04 → 2026-10-06, `## Roadmap (Historical)`) |
 
 ## Workflow Rules

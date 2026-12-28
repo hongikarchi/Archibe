@@ -72,6 +72,7 @@ jobs:
           python -m pip install --upgrade pip
           # Of the dev tools only pytest-xdist, at the version requirements-dev.txt pins.
           pip install -r requirements.txt pytest-xdist -c requirements-dev.txt
+          pip freeze --all
 
       - name: Enable pgvector extension on test DB
         # The pgvector/pgvector image ships the extension binary but Postgres

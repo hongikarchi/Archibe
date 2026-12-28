@@ -2,16 +2,17 @@
 import ipaddress
 import logging
 
+from rest_framework.throttling import BaseThrottle
+
 from .models import AdminAuditLog
 
 logger = logging.getLogger('apps.admin_dashboard')
 
 
 def _client_ip(request):
-    xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
-    raw = xff.split(',')[0].strip() if xff else request.META.get('REMOTE_ADDR', '')
+    # The address the throttles count by (NUM_PROXIES): a caller writes the first entries itself.
     try:
-        return str(ipaddress.ip_address(raw))
+        return str(ipaddress.ip_address(BaseThrottle().get_ident(request)))
     except ValueError:
         return None
 

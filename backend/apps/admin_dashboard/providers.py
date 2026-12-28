@@ -210,6 +210,7 @@ def _cloudflare_identity():
 
 
 # -- usage fetchers ----------------------------------------------------------
+# An item carries a key, not words: the page has them (admin.services.items / units in locales.ts).
 
 _OPENAI_COSTS_URL = 'https://api.openai.com/v1/organization/costs'
 _OPENAI_MAX_PAGES = 3
@@ -248,7 +249,7 @@ def _openai_usage():
     value = round(total, 2)
     return {
         'configured': True,
-        'items': [{'label': '이번 달 비용', 'value': value, 'unit': 'USD'}],
+        'items': [{'key': 'month_cost', 'value': value, 'unit': 'USD'}],
         'cost': {'amount': value, 'currency': currency, 'estimated': False},
         'error': None,
     }
@@ -339,10 +340,10 @@ def _cloudflare_usage():
     for name, (payload, objects) in buckets.items():
         gb = payload / 1e9
         total_gb += gb
-        items.append({'label': f'{name} 저장량', 'value': round(gb, 2), 'unit': 'GB'})
-        items.append({'label': f'{name} 객체 수', 'value': objects, 'unit': '개'})
-    items.append({'label': 'Class A 요청', 'value': class_a, 'unit': '회'})
-    items.append({'label': 'Class B 요청', 'value': class_b, 'unit': '회'})
+        items.append({'key': 'storage', 'bucket': name, 'value': round(gb, 2), 'unit': 'GB'})
+        items.append({'key': 'objects', 'bucket': name, 'value': objects})
+    items.append({'key': 'class_a', 'value': class_a})
+    items.append({'key': 'class_b', 'value': class_b})
     return {
         'configured': True,
         'items': items,

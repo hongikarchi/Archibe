@@ -58,6 +58,15 @@ class TestVersion:
         assert gh['error'] is None
         assert calls_first == 3  # 1 compare + 2 runs
 
+    def test_new_release_does_not_reuse_the_old_answer(self, admin_client, monkeypatch):
+        with patch('apps.admin_dashboard.github.requests.get', side_effect=_gh_side_effect) as get:
+            monkeypatch.setenv('GIT_COMMIT', 'a' * 40)
+            admin_client.get(BASE + 'version/')
+            before = get.call_count
+            monkeypatch.setenv('GIT_COMMIT', 'c' * 40)
+            admin_client.get(BASE + 'version/')
+            assert get.call_count == 2 * before
+
     def test_no_commit_outside_the_container(self, admin_client, monkeypatch):
         monkeypatch.delenv('GIT_COMMIT', raising=False)
         with patch('apps.admin_dashboard.github.requests.get', side_effect=_gh_side_effect):
@@ -216,6 +225,21 @@ class TestAuditLog:
         assert row['actor_email'] == 'admin@example.com'
         page3 = admin_client.get(BASE + 'audit-log/?page=3&page_size=2').json()
         assert [r['action'] for r in page3['results']] == ['a0']
+
+    @pytest.mark.parametrize('forwarded,expected', [
+        ('198.51.100.7, 203.0.113.9', '203.0.113.9'),  # the first entry is what the caller wrote
+        ('203.0.113.9', '203.0.113.9'),
+        ('2001:db8::1', '2001:db8::1'),
+        ('203.0.113.9, not-an-address', None),
+        (None, '192.0.2.1'),
+    ])
+    def test_ip_is_the_one_the_throttles_use(self, admin_client, forwarded, expected):
+        from rest_framework.settings import api_settings
+        assert api_settings.NUM_PROXIES == 1
+        extra = {'HTTP_X_FORWARDED_FOR': forwarded} if forwarded else {}
+        with patch('apps.admin_dashboard.views.fetch_github_state', return_value={'error': None}):
+            admin_client.get(BASE + 'version/', REMOTE_ADDR='192.0.2.1', **extra)
+        assert AdminAuditLog.objects.get().ip == expected
 
     def test_page_size_capped_and_bad_params(self, admin_client):
         for i in range(3):

@@ -504,49 +504,16 @@ class GoogleLoginView(APIView):
     authentication_classes = []  # Don't validate existing tokens on login endpoints
 
     def post(self, request):
-        access_token = request.data.get('access_token')
         code = request.data.get('code')
-
-        if code and not access_token:
-            try:
-                info = _exchange_google_code(code)
-            except ValueError as exc:
-                logger.warning('Google code exchange failed: %s', exc)
-                return Response(
-                    {'detail': 'Google token exchange failed'},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-        elif access_token:
-            try:
-                resp = requests.get(
-                    'https://www.googleapis.com/oauth2/v3/userinfo',
-                    headers={'Authorization': f'Bearer {access_token}'},
-                    timeout=10,
-                )
-            except requests.RequestException as exc:
-                logger.error('Google userinfo network error: %s', exc)
-                return Response(
-                    {'detail': 'Google network error'},
-                    status=status.HTTP_502_BAD_GATEWAY,
-                )
-            if resp.status_code != 200:
-                logger.warning('Google userinfo failed: status=%d', resp.status_code)
-                return Response(
-                    {'detail': 'Failed to validate Google token'},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-            raw = resp.json()
-            info = {
-                'provider_id':    raw['sub'],
-                'email':          raw.get('email', ''),
-                'display_name':   raw.get('name', ''),
-                'avatar_url':     raw.get('picture', ''),
-                'email_verified': bool(raw.get('email_verified', False)),
-            }
-        else:
+        if not code:
+            return Response({'detail': 'code required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            info = _exchange_google_code(code)
+        except ValueError as exc:
+            logger.warning('Google code exchange failed: %s', exc)
             return Response(
-                {'detail': 'access_token or code required'},
-                status=status.HTTP_400_BAD_REQUEST,
+                {'detail': 'Google token exchange failed'},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         # SECURITY: email_verified gates email linking / storage.

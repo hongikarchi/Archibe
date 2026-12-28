@@ -3,14 +3,18 @@
 No real network: ``requests.get`` / ``requests.post`` inside providers.py are routed to a
 fake. Fake credentials are set via settings and asserted absent from bodies and logs.
 """
+import hashlib
 import json
+import re
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from django.core.cache import cache
 
-from apps.admin_dashboard import providers
+from apps.admin_dashboard import providers, views
 from apps.admin_dashboard.models import AdminAuditLog, ProviderNote
 from apps.admin_dashboard.testing import make_operator_client
 
@@ -310,6 +314,28 @@ class TestServicesList:
         admin_client.get(LIST_URL)
         assert len(net.calls) == n2  # refresh re-set the cache
 
+    def test_second_refresh_within_the_interval_is_served_from_cache(self, admin_client, net):
+        first = admin_client.get(LIST_URL + '?refresh=1')
+        n = len(net.calls)
+        again = admin_client.get(LIST_URL + '?refresh=1')
+        assert again.status_code == 200 and again.json() == first.json()
+        assert len(net.calls) == n
+        cache.delete(views._SERVICES_REFRESH_KEY)  # the interval is over
+        admin_client.get(LIST_URL + '?refresh=1')
+        assert len(net.calls) == 2 * n
+
+    def test_refresh_interval_outlasts_a_fetch(self):
+        # One key is both the interval and the lock, so it must not run out during a fetch.
+        assert views._SERVICES_REFRESH_INTERVAL == 30 > providers.OVERALL_TIMEOUT
+
+    def test_refresh_while_another_runs(self, admin_client, net):
+        cache.add(views._SERVICES_REFRESH_KEY, 1, 30)  # another admin's refresh has begun
+        assert admin_client.get(LIST_URL + '?refresh=1').status_code == 200
+        n = len(net.calls)
+        assert n > 0  # nothing cached yet: fetched as a plain GET would
+        assert admin_client.get(LIST_URL + '?refresh=1').status_code == 200
+        assert len(net.calls) == n
+
     def test_no_credentials_in_body_or_logs(self, admin_client, net, creds, caplog):
         net.set('whoami-v2', _resp({'name': 'archi'}))
         net.set('api.cloudflare.com/client/v4/accounts', _resp({'result': [{'id': FAKE_CF_ACCOUNT, 'name': 'Org'}]}))
@@ -541,13 +567,14 @@ class TestCloudflareUsage:
         net.set('api.openai.com', requests.Timeout())
         usage = _by_slug(admin_client.get(LIST_URL).json())['cloudflare']['usage']
         assert usage['configured'] is True and usage['error'] is None
-        items = {i['label']: i for i in usage['items']}
-        assert items['images 저장량'] == {'label': 'images 저장량', 'value': 3.5, 'unit': 'GB'}
-        assert items['images 객체 수']['value'] == 120
-        assert items['works 저장량']['value'] == 0.5
-        assert items['works 객체 수']['value'] == 7
-        assert items['Class A 요청']['value'] == 2_500_000
-        assert items['Class B 요청']['value'] == 12_900_000  # Get + unknown; Delete excluded
+        assert usage['items'] == [
+            {'key': 'storage', 'bucket': 'images', 'value': 3.5, 'unit': 'GB'},
+            {'key': 'objects', 'bucket': 'images', 'value': 120},
+            {'key': 'storage', 'bucket': 'works', 'value': 0.5, 'unit': 'GB'},
+            {'key': 'objects', 'bucket': 'works', 'value': 7},
+            {'key': 'class_a', 'value': 2_500_000},
+            {'key': 'class_b', 'value': 12_900_000},  # Get + unknown; Delete excluded
+        ]
         # storage 4 GB (free) ; A: 1.5M over -> 6.75 ; B: 2.9M over -> 1.044 => 7.79
         assert usage['cost'] == {'amount': 7.79, 'currency': 'USD', 'estimated': True}
 
@@ -584,6 +611,20 @@ class TestCloudflareUsage:
         assert usage['configured'] is True and usage['error'] == 'ValueError' and usage['cost'] is None
 
 
+class TestUsageWords:
+    """The server sends keys; the page must have words for each, in both languages."""
+
+    def test_every_key_has_words(self):
+        root = Path(__file__).resolve().parents[4]
+        words = (root / 'frontend/src/i18n/locales.ts').read_text(encoding='utf-8')
+        source = Path(providers.__file__).read_text(encoding='utf-8')
+        keys = set(re.findall(r"\{'key': '(\w+)'", source))
+        assert keys == {'month_cost', 'storage', 'objects', 'class_a', 'class_b'}
+        blocks = re.findall(r'\n        items: \{\n(.*?)\n        \},', words, re.S)
+        blocks = [set(re.findall(r'^ +(\w+): ', b, re.M)) for b in blocks if 'month_cost' in b]
+        assert blocks == [keys, keys]  # ko, en
+
+
 # -- OpenAI -----------------------------------------------------------------------------
 
 def _openai_page(values, has_more=False, next_page=None, currency='usd'):
@@ -609,7 +650,7 @@ class TestOpenAIUsage:
         net.set('api.openai.com', lambda url, kw: _resp(pages[(kw.get('params') or {}).get('page')]))
         usage = _by_slug(admin_client.get(LIST_URL).json())['openai']['usage']
         assert usage['cost'] == {'amount': 7.75, 'currency': 'USD', 'estimated': False}
-        assert usage['items'] == [{'label': '이번 달 비용', 'value': 7.75, 'unit': 'USD'}]
+        assert usage['items'] == [{'key': 'month_cost', 'value': 7.75, 'unit': 'USD'}]
         assert usage['configured'] is True and usage['error'] is None
         calls = [c for c in net.calls if 'api.openai.com' in c[1]]
         assert len(calls) == 3
@@ -662,6 +703,10 @@ class TestOpenAIUsage:
 
 # -- PATCH note ------------------------------------------------------------------------------
 
+def _logged(text):
+    return {'length': len(text), 'sha256': hashlib.sha256(text.encode()).hexdigest()[:12]}
+
+
 @pytest.mark.django_db
 class TestProviderNote:
 
@@ -708,8 +753,9 @@ class TestProviderNote:
         rows = list(AdminAuditLog.objects.filter(action='provider_note.update').order_by('id'))
         assert len(rows) == 2
         assert rows[0].target_type == 'provider' and rows[0].target_id == 'vercel'
-        assert rows[0].payload == {'old': '', 'new': 'team@acme.com'}
-        assert rows[1].payload == {'old': 'team@acme.com', 'new': 'new@acme.com'}
+        assert rows[0].payload == {'old': _logged(''), 'new': _logged('team@acme.com')}
+        assert rows[1].payload == {'old': _logged('team@acme.com'), 'new': _logged('new@acme.com')}
+        assert 'acme' not in json.dumps([r.payload for r in rows])
         assert rows[0].actor.email == 'admin@example.com'
 
         note = ProviderNote.objects.get(provider='vercel')
@@ -720,7 +766,7 @@ class TestProviderNote:
         resp = admin_client.patch(NOTE_URL.format('github'), {'login_note': '   '}, format='json')
         assert resp.status_code == 200 and resp.json()['login_note'] == ''
         last = AdminAuditLog.objects.filter(action='provider_note.update').order_by('-id').first()
-        assert last.payload == {'old': 'abc', 'new': ''}
+        assert last.payload == {'old': _logged('abc'), 'new': _logged('')}
 
     def test_note_survives_refresh(self, admin_client, net):
         admin_client.patch(NOTE_URL.format('neon'), {'login_note': 'n'}, format='json')

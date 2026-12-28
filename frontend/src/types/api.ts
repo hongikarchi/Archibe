@@ -192,7 +192,8 @@ export interface AdminContest {
   interest_count?: number
   [k: string]: unknown
 }
-export interface AdminServiceUsageItem { label: string; value?: unknown; unit?: string }
+/** `label` instead of `key`: an answer of a server from before #370. */
+export interface AdminServiceUsageItem { key?: string; bucket?: string; label?: string; value?: unknown; unit?: string }
 export interface AdminService {
   slug: string
   dashboard_url?: string

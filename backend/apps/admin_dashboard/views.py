@@ -4,6 +4,7 @@ Every view: APIView + IsAdminOperator (permission runs BEFORE the throttle, deni
 never touch the DB) + AdminThrottle. Each endpoint is independent -- a failing external
 dependency degrades its own fields, never the response status.
 """
+import hashlib
 import logging
 import os
 from datetime import timedelta
@@ -32,9 +33,11 @@ _GITHUB_ERROR_TTL = 60  # failures are retried soon; don't pin nulls for 15 min
 _STATS_CACHE_KEY = 'admin_dash:stats'
 _STATS_TTL = 60
 
-_SERVICES_CACHE_KEY = 'admin:services:v1'
+_SERVICES_CACHE_KEY = 'admin:services:v2'
 _SERVICES_TTL = 10 * 60
 _SERVICES_ERROR_TTL = 60  # degraded fetch is retried soon; don't pin failures for 10 min
+_SERVICES_REFRESH_KEY = 'admin:services:refresh'
+_SERVICES_REFRESH_INTERVAL = 30  # longer than a fetch (OVERALL_TIMEOUT), so one key also keeps refreshes single
 _NOTE_MAX_LEN = 200
 
 _DEFAULT_PAGE_SIZE = 50
@@ -56,14 +59,17 @@ class VersionView(AdminDashboardView):
     def get(self, request):
         log_admin_action(request, 'dashboard_open')
 
-        github = cache.get(_GITHUB_CACHE_KEY)
+        # The image's tag, given to the container by deploy/server/server.sh
+        commit = os.environ.get('GIT_COMMIT') or None
+        # Per commit: a new release must not be compared with the main_sha read before it.
+        cache_key = f'{_GITHUB_CACHE_KEY}:{commit}'
+        github = cache.get(cache_key)
         if github is None:
             github = fetch_github_state()
-            cache.set(_GITHUB_CACHE_KEY, github, _GITHUB_ERROR_TTL if github.get('error') else _GITHUB_TTL)
+            cache.set(cache_key, github, _GITHUB_ERROR_TTL if github.get('error') else _GITHUB_TTL)
 
         return Response({
-            # The image's tag, given to the container by deploy/server/server.sh
-            'backend': {'sha': os.environ.get('GIT_COMMIT') or None},
+            'backend': {'sha': commit},
             'github': github,
         })
 
@@ -196,12 +202,15 @@ class AuditLogView(AdminDashboardView):
 class ServicesView(AdminDashboardView):
     """GET services/ -- external provider status / account / usage (ADMIN-DASH-2a).
 
-    The external part is cached 10 min; ``?refresh=1`` bypasses and re-sets it. Admin
+    The external part is cached 10 min; ``?refresh=1`` bypasses and re-sets it, at most once
+    per ``_SERVICES_REFRESH_INTERVAL`` for all admins together (else the cached one). Admin
     notes are merged AFTER the cache read so an edit shows on the very next GET.
     """
 
     def get(self, request):
-        payload = None if request.query_params.get('refresh') == '1' else cache.get(_SERVICES_CACHE_KEY)
+        refresh = (request.query_params.get('refresh') == '1'
+                   and cache.add(_SERVICES_REFRESH_KEY, 1, _SERVICES_REFRESH_INTERVAL))
+        payload = None if refresh else cache.get(_SERVICES_CACHE_KEY)
         if payload is None:
             services, degraded = fetch_all_services()
             payload = {'services': services, 'fetched_at': timezone.now().isoformat()}
@@ -213,6 +222,11 @@ class ServicesView(AdminDashboardView):
             for svc in payload['services']
         ]
         return Response({'services': services, 'fetched_at': payload['fetched_at']})
+
+
+def _fingerprint(text):
+    """What the audit log keeps of a memo: enough to see a change, not the text itself."""
+    return {'length': len(text), 'sha256': hashlib.sha256(text.encode()).hexdigest()[:12]}
 
 
 class ProviderNoteView(AdminDashboardView):
@@ -236,5 +250,6 @@ class ProviderNoteView(AdminDashboardView):
         obj, _created = ProviderNote.objects.update_or_create(
             provider=slug, defaults={'login_note': note, 'updated_by': request.user},
         )
-        log_admin_action(request, 'provider_note.update', 'provider', slug, {'old': old, 'new': note})
+        log_admin_action(request, 'provider_note.update', 'provider', slug,
+                         {'old': _fingerprint(old), 'new': _fingerprint(note)})
         return Response({'slug': slug, 'login_note': obj.login_note, 'updated_at': obj.updated_at.isoformat()})

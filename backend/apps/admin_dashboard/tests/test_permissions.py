@@ -108,7 +108,10 @@ class TestMeIsAdmin:
         assert client.get('/api/v1/auth/me/').json()['is_admin'] is False
 
 
-PROD_HOST = 'ep-broad-hat-123.ap-southeast-1.aws.neon.tech'
+PROD_HOSTS = [
+    'ep-broad-hat-123.ap-southeast-1.aws.neon.tech',
+    'made-up-name.abc123.ap-northeast-2.rds.amazonaws.com',
+]
 
 
 @pytest.fixture
@@ -137,11 +140,12 @@ class TestDevOpen:
         assert is_admin_operator(user) is True
         assert client.get(self.URL).status_code == 200
 
-    def test_debug_prod_host_stays_closed(self, settings, monkeypatch, plain_client):
+    @pytest.mark.parametrize('host', PROD_HOSTS)
+    def test_debug_prod_host_stays_closed(self, settings, monkeypatch, plain_client, host):
         from apps.admin_dashboard.permissions import admin_dev_open, is_admin_operator
         client, user = plain_client
         settings.DEBUG = True
-        monkeypatch.setitem(settings.DATABASES['default'], 'HOST', PROD_HOST.upper())
+        monkeypatch.setitem(settings.DATABASES['default'], 'HOST', host.upper())
         assert admin_dev_open() is False
         assert is_admin_operator(user) is False
         assert client.get(self.URL).status_code == 403

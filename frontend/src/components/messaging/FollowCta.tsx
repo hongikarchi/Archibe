@@ -44,25 +44,25 @@ import type { FollowStatus } from '../../types/api.ts'
  * click, no auto loop). Loading, FOLLOW flag OFF, or `hidden` / blocked_by_me
  * (I blocked them) -> renders nothing; flag OFF never calls the API.
  * `buttonClassName` lets the host page keep its own CTA styling; `name` is the
- * peer's display handle for the unfollow confirm title.
+ * peer's display handle for the unfollow confirm title; `avatarUrl` is the
+ * peer's photo, shown by the conversation before its list has loaded.
  */
 interface FollowCtaProps {
   userId: number | string
   name?: string
   buttonClassName?: string
   hidden?: boolean
+  avatarUrl?: string | null
 }
 
-/** conversation_id: my open conversation with them; absent from an older server. */
-type Status = FollowStatus & { conversation_id?: number | null }
 type Pending = 'follow' | 'unfollow' | 'message' | null
 
-export default function FollowCta({ userId, name, buttonClassName, hidden = false }: FollowCtaProps) {
+export default function FollowCta({ userId, name, buttonClassName, hidden = false, avatarUrl }: FollowCtaProps) {
   const { t } = useTranslation()
   const enabled = useFollowEnabled()
   const messagingEnabled = useMessagingEnabled()
   const navigate = useNavigate()
-  const [status, setStatus] = useState<Status | null>(null) // null = loading / unknown
+  const [status, setStatus] = useState<FollowStatus | null>(null) // null = loading / unknown
   const [loadFailed, setLoadFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -197,7 +197,7 @@ export default function FollowCta({ userId, name, buttonClassName, hidden = fals
     try {
       const res = status?.is_following
         ? await openConversation(userId)
-        : await findConversation({ user_id: userId, handle: name }, status?.conversation_id)
+        : await findConversation({ user_id: userId, handle: name, avatar_url: avatarUrl }, status?.conversation_id)
       if (userIdRef.current !== requestedFor) return
       if (!res) { setActionError('follow.messageError'); return }
       navigate(`/messages/${res.id}`, {

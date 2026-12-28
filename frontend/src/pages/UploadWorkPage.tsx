@@ -2,7 +2,7 @@
  * UploadWorkPage — /upload
  *
  * Portfolio work upload flow:
- *   1. Select images → convert to WebP via canvas (modern browsers auto-apply
+ *   1. Select images → convert to WebP (or JPEG) via canvas (modern browsers auto-apply
  *      EXIF orientation when decoding <img>, so no manual EXIF handling is
  *      needed — see convertToWebP())
  *   2. Fill metadata form (title, program, location, year)
@@ -31,13 +31,6 @@ const MAX_WORK_IMAGES = 10
 
 // Individual file size limit: 10 MB (matches backend presign limit)
 const MAX_FILE_BYTES = 10 * 1024 * 1024
-
-// convertToWebP() always emits image/webp — this single constant is sent as
-// content_type in the presign request AND set as the Content-Type header on
-// the R2 PUT. Both MUST match exactly (R2 signs Content-Type into the URL and
-// rejects a mismatched PUT), so it's declared once here rather than
-// hardcoded in two places.
-const UPLOAD_CONTENT_TYPE = 'image/webp'
 
 // Backend PROGRAM_CHOICES keys (value sent to API) — display labels are
 // resolved via t(`uploadWork.programs.${value}`), see locales.js. Ordered to
@@ -242,7 +235,8 @@ export default function UploadWorkPage({ onLogout }) {
       const presignResults = await presignFiles(
         coverFirst.map(fi => ({
           filename: fi.file.name,
-          content_type: UPLOAD_CONTENT_TYPE,
+          // Must equal the type given to uploadToR2: it is part of the signed URL.
+          content_type: fi.currentBlob.type,
           file_size: fi.currentBlob.size,
         }))
       )
@@ -252,7 +246,7 @@ export default function UploadWorkPage({ onLogout }) {
         await uploadToR2(
           presignResults[i],
           coverFirst[i].currentBlob,
-          UPLOAD_CONTENT_TYPE,
+          coverFirst[i].currentBlob.type,
           (p) => setProgress(Math.round((i * 100 + p) / coverFirst.length))
         )
       }
@@ -266,6 +260,7 @@ export default function UploadWorkPage({ onLogout }) {
         location_country: formData.location_country.trim() || undefined,
         project_year: formData.project_year ? parseInt(formData.project_year, 10) : undefined,
         r2_keys: presignResults.map(r => r.key),
+        cover_r2_key: presignResults[0].key, // coverFirst puts the cover first
         is_copyright_confirmed: true,
       }
       await finalizeWork(payload)

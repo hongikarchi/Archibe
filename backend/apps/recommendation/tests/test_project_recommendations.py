@@ -67,20 +67,21 @@ class TestProjectRecommendations:
         assert resp.status_code == 200
         assert resp.json() == {'predicted_like_images': _CARDS}
 
-    def test_non_owner_temp_public_board_403(self, other_auth_client, user_profile):
+    def test_non_owner_temp_public_board_404(self, other_auth_client, user_profile):
         project = Project.objects.create(
             user=user_profile, name='T', visibility='public', is_temp=True,
         )
         resp = other_auth_client.get(_url(project.project_id))
-        assert resp.status_code == 403
+        assert resp.status_code == 404
 
-    def test_non_owner_private_board_403(self, other_auth_client, user_profile):
+    def test_non_owner_private_board_same_404_as_unknown(self, other_auth_client, user_profile):
         project = _project(user_profile, visibility='private')
         _session(project, user_profile)
         with patch(_BUILD) as build:
             resp = other_auth_client.get(_url(project.project_id))
-        assert resp.status_code == 403
-        assert resp.json() == {'detail': 'Forbidden'}
+            unknown = other_auth_client.get(_url(uuid.uuid4()))
+        assert resp.status_code == unknown.status_code == 404
+        assert resp.json() == unknown.json() == {'detail': 'Not found'}
         build.assert_not_called()
 
     def test_anonymous_private_temp_unknown_identical_404(self, api_client, user_profile):
@@ -133,8 +134,8 @@ class TestProjectRecommendations:
         with patch(_BUILD, return_value=(_CARDS, [], None, None)):
             assert auth_client.get(_url(project.project_id)).status_code == 200  # warms cache
             resp = other_auth_client.get(_url(project.project_id))
-        assert resp.status_code == 403
-        assert resp.json() == {'detail': 'Forbidden'}
+        assert resp.status_code == 404
+        assert resp.json() == {'detail': 'Not found'}
 
     def test_evict_project_detail_invalidates_cache(self, auth_client, user_profile):
         from apps.recommendation.caches import evict_project_detail

@@ -188,6 +188,8 @@ screen and the exact ordered list of API calls with their bodies. It builds the
 frontend into a temp folder, serves it on port 5199 (`SWIPE_TEST_PORT` to
 change) and answers every API and photo request itself, so it needs no backend,
 database, account or `.env` value. Unknown hosts and unmocked API paths fail it.
+CI runs it on every pull request, in the frontend job; a slow machine is a reason to
+wait on a condition in the scenario, not to drop it.
 
 ```bash
 # once: npm ci in frontend/

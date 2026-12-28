@@ -22,6 +22,21 @@ def _set_pool(rows):
     discovery_pool._built_at = __import__('time').monotonic()
 
 
+def _ttl():
+    return discovery_pool._rc()['discovery_pool_ttl']
+
+
+def _get_and_run_rebuild(built):
+    """get_pool(), running any rebuild it starts inline. Returns (pool, rebuild started)."""
+    with mock.patch.object(discovery_pool.threading, 'Thread') as thread:
+        pool = discovery_pool.get_pool()
+    if thread.called:
+        with mock.patch.object(discovery_pool, 'build_pool', return_value=built), \
+                mock.patch.object(discovery_pool, '_dj_connections'):
+            thread.call_args.kwargs['target']()
+    return pool, thread.called
+
+
 def test_pool_used_and_exclusion_respected():
     rows = [_row(i, [1.0, 0.0]) for i in range(60)]
     _set_pool(rows)
@@ -90,8 +105,29 @@ def test_build_pool_parses_and_warms_cache():
 def test_get_pool_never_built_is_none_and_stale_triggers_one_rebuild():
     assert discovery_pool.get_pool() is None
     _set_pool([_row(1, [1.0])])
-    discovery_pool._built_at -= 10_000
+    discovery_pool._built_at -= _ttl() + 1
     with mock.patch.object(discovery_pool.threading, 'Thread') as thread:
         assert discovery_pool.get_pool() is not None
         assert discovery_pool.get_pool() is not None
     assert thread.call_count == 1
+
+
+def test_failed_rebuild_waits_before_next_try():
+    _set_pool([_row(1, [1.0])])
+    discovery_pool._built_at -= _ttl() + 1
+    assert _get_and_run_rebuild(None)[1] is True
+    assert _get_and_run_rebuild(None)[1] is False
+    discovery_pool._next_refresh -= discovery_pool._REFRESH_RETRY
+    assert _get_and_run_rebuild(None)[1] is True
+    assert _get_and_run_rebuild(None)[1] is False
+
+
+def test_too_old_pool_is_none_until_a_rebuild_succeeds():
+    _set_pool([_row(1, [1.0])])
+    discovery_pool._built_at -= 2 * _ttl() + 1
+    assert _get_and_run_rebuild(None) == (None, True)
+    assert _get_and_run_rebuild(None) == (None, False)
+    discovery_pool._next_refresh -= discovery_pool._REFRESH_RETRY
+    fresh = [_row(2, [1.0])]
+    assert _get_and_run_rebuild(fresh) == (None, True)
+    assert _get_and_run_rebuild(fresh) == (fresh, False)

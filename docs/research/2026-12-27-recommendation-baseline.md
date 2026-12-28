@@ -110,12 +110,12 @@ one round trip comes on top; that was not measured.
 
 ## In the code
 
-- `pipeline/tools/reco_taste_vectors.py`: builds one vector of 448 numbers per live building (36,673) from local files, no paid
+- `building-data/tools/reco_taste_vectors.py`: builds one vector of 448 numbers per live building (36,673) from local files, no paid
   calls, and loads it into `building_taste_vectors` (dry run by default). `embedding` is not touched, because the swipe
   phase has thresholds tuned to it.
 - A load fills a new table and swaps the names, about 20 s for 168 MB. Tried on the local database: 482 reads during a load,
   the slowest 35 ms. It refuses when a live building has no vector (tried with one).
-- `pipeline/tools/reco_eval.py`: this yardstick, a few minutes with a graphics card.
+- `building-data/tools/reco_eval.py`: this yardstick, a few minutes with a graphics card.
 - Backend: with the setting on, `build_predicted_cards` ranks by the new table; without the table, or when the likes have
   no such vector, it ranks as today. **The board recommendations use the same function and change too**; a board may show
   its old list for up to 10 minutes after a switch.

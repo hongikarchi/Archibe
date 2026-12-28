@@ -101,7 +101,7 @@ parameter (connection failures, or the scan silently off) -- keep the direct end
 
 `canonical_bld_id TEXT PRIMARY KEY` (foreign key to `canonical_v2_buildings`, `ON DELETE CASCADE`) and
 `taste_vector VECTOR(448) NOT NULL`, with an HNSW cosine index. Text and photographs (384 numbers) and the city (64)
-of a building in one vector of length 1, made and loaded by Make DB (`pipeline/tools/reco_taste_vectors.py`). Read only by `build_predicted_cards`
+of a building in one vector of length 1, made and loaded by Make DB (`building-data/tools/reco_taste_vectors.py`). Read only by `build_predicted_cards`
 (result page and board recommendations) and only with `RESULT_TASTE_VECTORS_ENABLED=true`; otherwise, or when the
 table is missing, those rank by `embedding`. A building without a row is never recommended while the setting is on, so
 load it again after every building load. Measurement: `docs/research/2026-12-27-recommendation-baseline.md`.

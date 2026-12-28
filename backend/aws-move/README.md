@@ -36,5 +36,5 @@ unless `--allow-remote` is given. **A tunnel to a real server ends on `localhost
 `reached`, with which every script says what kind of server answered. `make-data.sh`, `make_*.py`, `source_init.sql`, `reset-target.sh`, `prove.*`, `api_smoke.py`,
 `run.sh`, `rehearsal.env` and the compose file belong to the rehearsal only.
 
-For the real move to AWS, `infra/aws` runs them on the server and makes the settings file: [RUN.md](../../infra/aws/RUN.md). By hand:
+For the real move to AWS, `deploy` runs them on the server and makes the settings file: [RUN.md](../../deploy/RUN.md). By hand:
 [move-rehearsal.md](../../docs/research/2026-12-aws-move/move-rehearsal.md#what-changes-for-the-real-move).

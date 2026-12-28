@@ -24,8 +24,9 @@
  *   400/404/429 -> terminal, no retry (throttle / nothing to render)
  *   other errors -> one silent automatic retry, then 'error'
  * regenerate(id) sends {regenerate:true} on EVERY POST, including 202 re-POSTs: a plain
- * POST would return the OLD stored image immediately. First-generation (start) never
- * sends the flag.
+ * POST would return the OLD stored image immediately. All POSTs of one regenerate job
+ * carry the same jobId: when an earlier one already made the image, the server returns
+ * it instead of paying for another. First-generation (start) sends neither.
  * Total POSTs per job (202 re-POSTs + error retries combined) never exceed
  * MAX_POSTS_PER_JOB; start() on an already 'done' project is a no-op.
  */
@@ -39,7 +40,7 @@ const NO_RETRY_STATUSES = new Set([400, 401, 404, 429])
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 
 export function createReportImageJobs(
-  generate: (id: string, opts: { regenerate: boolean }) => Promise<any>, // TODO(ts): response shape
+  generate: (id: string, opts: { regenerate: boolean, jobId?: string }) => Promise<any>, // TODO(ts): response shape
   { wait = sleep }: { wait?: (ms: number) => Promise<unknown> } = {},
 ) {
   const jobs = new Map()          // projectId -> entry (see header)
@@ -52,10 +53,10 @@ export function createReportImageJobs(
     listeners.forEach(l => l())
   }
 
-  async function post(id: string, budget: { left: number }, regenerate: boolean) {
+  async function post(id: string, budget: { left: number }, regenerate: boolean, jobId?: string) {
     while (budget.left > 0) {
       budget.left--
-      const res = await generate(id, { regenerate })
+      const res = await generate(id, { regenerate, jobId })
       if (res?.image_data) return res
       if (res?.status === 'in_progress') {
         const secs = Number(res.retry_after) > 0 ? Number(res.retry_after) : DEFAULT_RETRY_AFTER_S
@@ -75,10 +76,11 @@ export function createReportImageJobs(
     } else {
       set(id, { status: 'generating', image: null, mime: null })
     }
+    const jobId = regenerate ? `${Date.now()}-${Math.random().toString(36).slice(2)}` : undefined
     const budget = { left: MAX_POSTS_PER_JOB }   // shared across retries + 202 re-POSTs
     for (let attempt = 0; attempt < 2 && budget.left > 0; attempt++) {
       try {
-        const res = await post(id, budget, regenerate)
+        const res = await post(id, budget, regenerate, jobId)
         if (res?.image_data) {
           set(id, { status: 'done', image: res.image_data, mime: res.mime_type || null })
           return res

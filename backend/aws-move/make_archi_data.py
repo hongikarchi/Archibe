@@ -2,7 +2,7 @@
 
     python3 make_archi_data.py --env rehearsal.env [--scale 0.01]
 
-Tables come from Make DB's own DDL in pipeline/, then take the three differences production has. Same rows on every run.
+Tables come from Make DB's own DDL in building-data/, then take the three differences production has. Same rows on every run.
 """
 import argparse
 import csv

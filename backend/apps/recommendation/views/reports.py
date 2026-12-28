@@ -312,20 +312,25 @@ class ProjectReportGenerateView(APIView):
         evict_user_profile_detail(profile.user.id)
         # Diagnostic: re-read the board's CURRENT liked set (one small query) so a
         # like that landed during the LLM call shows as liked_now != liked_used.
-        liked_used = liked_count(liked_id_strings)
-        now_ids = Project.objects.filter(pk=project.pk).values_list('liked_ids', flat=True).first()
-        liked_now = liked_count(now_ids)
-        logger.info(
-            'Persona report generated: project=%s regenerate=%s liked_used=%d liked_now=%d '
-            'current_sig=%s prev_sig=%s now_sig=%s',
-            pk, bool(request.data.get('regenerate')), liked_used, liked_now,
-            current_sig, prev_sig, liked_signature(now_ids),
-        )
-        if liked_now != liked_used:
-            logger.warning(
-                'Report built from %d likes but board now has %d (project=%s)',
-                liked_used, liked_now, pk,
+        # The report is saved: a failure here must not answer 500, or the client
+        # asks (and pays) for another one.
+        try:
+            liked_used = liked_count(liked_id_strings)
+            now_ids = Project.objects.filter(pk=project.pk).values_list('liked_ids', flat=True).first()
+            liked_now = liked_count(now_ids)
+            logger.info(
+                'Persona report generated: project=%s regenerate=%s liked_used=%d liked_now=%d '
+                'current_sig=%s prev_sig=%s now_sig=%s',
+                pk, bool(request.data.get('regenerate')), liked_used, liked_now,
+                current_sig, prev_sig, liked_signature(now_ids),
             )
+            if liked_now != liked_used:
+                logger.warning(
+                    'Report built from %d likes but board now has %d (project=%s)',
+                    liked_used, liked_now, pk,
+                )
+        except Exception:
+            logger.exception('Report saved, but its diagnostic re-read failed (project=%s)', pk)
         body = {'final_report': report, 'axis_scores': axis_scores}
         if like_count_mismatch:
             body['like_count_mismatch'] = True
@@ -393,10 +398,17 @@ IMAGE_LOCK_TTL = 180
 # request thread for less time.
 IMAGE_WAIT_BUDGET = 25
 IMAGE_WAIT_POLL = 1.0
+# How long a repeated request of the same job is recognised: longer than a client's
+# 3 POSTs of up to 70 s each with the waits between them.
+IMAGE_JOB_TTL = 600
 
 
 def _image_lock_key(pk):
     return f'report_image_lock:{pk}'
+
+
+def _image_job_key(pk):
+    return f'report_image_job:{pk}'
 
 
 class ProjectReportImageView(APIView):
@@ -419,7 +431,10 @@ class ProjectReportImageView(APIView):
       500 generation failed (also returned to a waiter whose leader failed).
 
     Dedupe: cache.add lock per project. A concurrent request waits for the
-    leader and returns the leader's stored image. Saves use update_fields, so
+    leader and returns the leader's stored image. A client that repeats a
+    {regenerate: true} request (timeout, 202) sends the same `job_id`: when that
+    job already made the stored image, it is returned instead of paying again.
+    Saves use update_fields, so
     they never overwrite final_report/axis_scores written concurrently by
     ProjectReportGenerateView (which likewise only writes its own columns).
     """
@@ -473,15 +488,17 @@ class ProjectReportImageView(APIView):
                 'prompt': None,
             })
 
+        job_id = str(request.data.get('job_id') or '')[:64]
+
         lock_key = _image_lock_key(pk)
         lock_token = uuid.uuid4().hex
         if not cache.add(lock_key, lock_token, IMAGE_LOCK_TTL):
             return self._wait_for_leader(pk, lock_key)
 
         try:
-            if not regenerate:
+            if not regenerate or (job_id and cache.get(_image_job_key(pk)) == job_id):
                 # A leader may have stored the image between our first read
-                # and acquiring the lock.
+                # and acquiring the lock, or an earlier POST of this same job did.
                 stored = self._stored_response(pk)
                 if stored is not None:
                     return stored
@@ -511,6 +528,8 @@ class ProjectReportImageView(APIView):
             project.report_image = result['image_data']
             project.report_image_mime = result['mime_type']
             project.save(update_fields=['report_image', 'report_image_mime'])
+            # Every save replaces the mark, so it always names the stored image's job.
+            cache.set(_image_job_key(pk), job_id, IMAGE_JOB_TTL)
             evict_projects_list(profile.id)
             evict_project_detail(str(pk))
             evict_user_profile_detail(profile.user.id)

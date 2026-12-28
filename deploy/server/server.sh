@@ -23,7 +23,7 @@ set -euo pipefail
 export AWS_DEFAULT_REGION=ap-northeast-2 DOCKER_CONFIG=/run/archi/docker HOME=/root
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
-code=$(cd "$here/../../.." && pwd)
+code=$(cd "$here/../.." && pwd)
 mkdir -p /run/archi /var/archi/work /var/log/archi   # /run is memory: nothing in it is left after a restart
 LOG_LIMIT=(--log-opt max-size=10m --log-opt max-file=5)
 

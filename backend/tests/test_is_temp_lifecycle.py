@@ -182,9 +182,9 @@ def test_guest_with_temp_board_not_blocked_by_discovery_guest_limit(db):
     ) as mock_conns:
         mock_conns.__getitem__.return_value.cursor.return_value = mock_cursor_ctx
         with patch(
-            'apps.recommendation.views.discovery.create_discovery_draft',
+            'apps.recommendation.discovery_feed.create_discovery_draft',
             side_effect=_lazy_draft,
-        ):
+        ) as mock_create:
             # No draft_id → draft is None → guest-count branch executes
             resp = client.post(
                 '/api/v1/discovery/feedback/',
@@ -198,3 +198,4 @@ def test_guest_with_temp_board_not_blocked_by_discovery_guest_limit(db):
 
     # Must NOT be 403: is_temp=False count is 2 (temp board excluded), so 2 < 3
     assert resp.status_code != 403, f"Unexpected 403 (temp board wrongly counted): {resp.json()}"
+    mock_create.assert_called_once()

@@ -214,6 +214,11 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # Callers without an account are counted by address. One proxy (CloudFront)
+    # stands before the server and adds the visitor's address as the LAST entry of
+    # X-Forwarded-For; whatever the visitor put in front of it is not looked at.
+    # One more proxy = one more here, or all visitors share one count.
+    'NUM_PROXIES': 1,
     'DEFAULT_THROTTLE_RATES': {
         # Scoped throttle for the anonymous image-load telemetry beacon.
         # Budget: ~1-2 images/card × 30 swipes/min = 60-90 events/min; 120/min is a safe cap.
@@ -291,8 +296,9 @@ SIMPLE_JWT = {
 # -- CORS ------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:5174').split(',')
 CORS_ALLOW_CREDENTIALS = True
-# Let browser JS read the Server-Timing header (ServerTimingMiddleware) on cross-origin calls.
-CORS_EXPOSE_HEADERS = ['server-timing']
+# Let browser JS read these headers on cross-origin calls: Server-Timing (ServerTimingMiddleware)
+# and Retry-After (429 backoff in the frontend).
+CORS_EXPOSE_HEADERS = ['server-timing', 'retry-after']
 
 # -- Cache (required for DRF throttling, IMP-5 Gemini context-cache, IMP-8 async prefetch) --
 # INFRA-REDIS-1 (2026-05-26): Redis is the prod cache backend so PR 3 (BACK-AUTH-1 JWT user-row cache)
@@ -603,7 +609,7 @@ ADMIN_EMAILS = frozenset(
 )
 # GitHub REST for the dashboard's deploy/CI panel. Repo is public -> token optional
 # (unauth = 60 req/h per egress IP; results are cached 15 min regardless).
-GITHUB_REPO  = os.getenv('GITHUB_REPO', 'hongikarchi/archi-tinder')
+GITHUB_REPO  = os.getenv('GITHUB_REPO', 'hongikarchi/Archibe')
 GITHUB_TOKEN = os.getenv('GITHUB_TOKEN', '')
 # External-services panel (ADMIN-DASH-2a). READ-ONLY credentials only; empty = that provider's
 # usage block shows "not configured" and no outbound call is made. Never returned or logged.

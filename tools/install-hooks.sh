@@ -1,17 +1,17 @@
 #!/bin/bash
 # install-hooks.sh — copy repo-tracked hooks into .git/hooks/.
 #
-# Run this once after cloning. Re-run if hooks/ files change.
+# Run this once after cloning. Re-run if tools/git-hooks/ files change.
 # Idempotent: overwrites existing hook with the same name.
 #
 # Why a manual install step? Git does not version-control .git/hooks/
 # (it's local state). The standard pattern is to keep canonical hooks
-# under hooks/ in the working tree and copy them on demand.
+# under tools/git-hooks/ in the working tree and copy them on demand.
 
 set -e
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC_DIR="$REPO_ROOT/hooks"
+SRC_DIR="$REPO_ROOT/tools/git-hooks"
 DST_DIR="$REPO_ROOT/.git/hooks"
 
 if [ ! -d "$DST_DIR" ]; then

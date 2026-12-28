@@ -318,7 +318,7 @@ on_server() {   # a command of server/server.sh. Its secrets stay there; what it
     bucket=$(output server ToolsBucket)
     version=$(git rev-parse HEAD)   # only what is committed runs there
     aws s3api head-object --bucket "$bucket" --key "$version.tgz" >/dev/null 2>&1 ||
-        git -C ../.. archive --format=tgz "$version" backend/aws-move backend/trial-init.sql infra/aws/server infra/aws/neon-reader.sql |
+        git -C .. archive --format=tgz "$version" backend/aws-move backend/trial-init.sql deploy/server deploy/neon-reader.sql |
         aws s3 cp - "s3://$bucket/$version.tgz" --only-show-errors
     until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$id" --query 'InstanceInformationList[0].PingStatus' --output text)" = Online ]; do
         waited=$((waited + 1))
@@ -332,7 +332,7 @@ on_server() {   # a command of server/server.sh. Its secrets stay there; what it
     if [[ $1 != setup && $(stack_status web) == *_COMPLETE ]]; then
         line+="; export SITE=$(output web SiteAddress) PICTURES=$(output web PicturesAddress)"
     fi
-    line+="; bash \$d/infra/aws/server/server.sh $* 2>&1 | tail -c 20000"   # Systems Manager keeps 24000 characters
+    line+="; bash \$d/deploy/server/server.sh $* 2>&1 | tail -c 20000"   # Systems Manager keeps 24000 characters
     began=$SECONDS
     # base64, because the text passes several programs that each have their own idea of quotes
     command=$(aws ssm send-command --instance-ids "$id" --document-name AWS-RunShellScript --comment "archi: $1" --query Command.CommandId --output text \
@@ -404,7 +404,7 @@ push_image() {   # commit. Leaves the image's address in $image of whoever calls
     git cat-file -e "$commit:backend/Dockerfile.aws" 2>/dev/null || die 'this commit is older than the move to AWS: it has no backend/Dockerfile.aws'
     WORKDIR=$(cygpath -m "$(mktemp -d)")   # Docker is a Windows program: it takes /tmp/... for a folder of drive C
     trap cleanup EXIT   # again, because in `up all` this runs in the background, where the outer one does not count
-    git -C ../.. archive "$commit" backend | tar x -C "$WORKDIR"   # only what is committed: no .env
+    git -C .. archive "$commit" backend | tar x -C "$WORKDIR"   # only what is committed: no .env
     docker buildx build --platform linux/arm64 --load -f "$WORKDIR/backend/Dockerfile.aws" -t "$image" "$WORKDIR/backend"
     # A Docker settings folder of its own, gone afterwards: the 12-hour ECR login does not stay on this PC
     DOCKER_HOST=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
@@ -450,7 +450,7 @@ deploy_site() {
             echo 'NOTE: built without Google sign-in. When GOOGLE_CLIENT_ID is in archi/railway-env: ./archi.sh deploy-api, then deploy-site again'
         [[ $public == *VITE_KAKAO_REST_KEY=* ]] || echo 'NOTE: built without Kakao sign-in: KAKAO_CLIENT_ID is not in archi/railway-env'
         WORKDIR=$(mktemp -d)
-        git -C ../.. archive "$commit" frontend | tar x -C "$WORKDIR"
+        git -C .. archive "$commit" frontend | tar x -C "$WORKDIR"
         (
             cd "$WORKDIR/frontend"
             npm ci --no-audit --no-fund --loglevel=error

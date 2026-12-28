@@ -368,6 +368,8 @@ def _create_v2_core(profile, recent_cutoff, project, raw_name, is_placeholder_na
         session_pool.SELECTOR_KEY: session_pool.SELECTOR_V2,
         'taste_tags': tag_dicts,
     }
+    # Stored on the session only (pool refills read it); the start event goes without it.
+    stored_filters = {**original_filters, 'exclude_ids': list(raw_excl)} if raw_excl else original_filters
 
     with stage('session_insert'):
         with transaction.atomic():
@@ -399,7 +401,7 @@ def _create_v2_core(profile, recent_cutoff, project, raw_name, is_placeholder_na
                 like_vectors             = [],
                 convergence_history      = [],
                 previous_pref_vector     = [],
-                original_filters         = original_filters,
+                original_filters         = stored_filters,
                 original_filter_priority = [],
                 original_seed_ids        = list(seed_ids or []),
                 current_pool_tier        = 1,

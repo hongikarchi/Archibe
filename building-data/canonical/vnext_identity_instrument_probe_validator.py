@@ -461,7 +461,8 @@ def _is_sha256(value: Any) -> bool:
 
 
 def _resolve(root: Path, value: str | Path) -> Path:
-    path = Path(value)
+    # Older manifests hold Windows paths; elsewhere "\\" is not a separator.
+    path = Path(str(value).replace("\\", "/"))
     return path.resolve() if path.is_absolute() else (root / path).resolve()
 
 

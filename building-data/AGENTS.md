@@ -54,6 +54,7 @@ This file is the operating manual. For schema/vocab/tool detail see
   (`enrich/tasks_db.py` / resume files) — re-running a completed step is free.
 - **Sub-agent concurrency cap ≈ 3-4.** Launching many sub-agents at once hits
   API rate limits (observed 2026-05). Run waves, not floods.
+- **Tests:** run `python -m pytest tests` inside this folder (tools: `requirements-dev.txt`); a pull request that changes it runs them on Linux (`.github/workflows/building-data.yml`).
 - **Record every non-trivial run** as a job card in `.Codex/ops/jobs/`
   (`YYYYMMDD_<slug>.md`: scope, inputs, outputs, cost, result).
 

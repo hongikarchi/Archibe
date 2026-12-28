@@ -135,12 +135,20 @@ def test_output_connection_uri_mode_and_readonly_attach_round_trip(tmp_path):
 
 
 def test_plain_connection_attach_is_the_defect(tmp_path):
-    """Documents the root cause: a non-URI connection treats the ATTACH URI as a literal filename."""
+    """Documents the root cause: a non-URI connection treats the ATTACH URI as a literal filename.
+
+    An SQLite built with USE_URI, such as Ubuntu's, reads the URI on every connection: there the ATTACH must be read-only.
+    """
     frozen = tmp_path / "frozen.sqlite"
     with closing(sqlite3.connect(frozen)) as src:
         src.execute("CREATE TABLE t(x)")
         src.commit()
     with closing(sqlite3.connect(tmp_path / "plain.sqlite")) as plain:
+        if any(option in ("USE_URI", "USE_URI=1") for option, in plain.execute("PRAGMA compile_options")):
+            attach_ro(plain, frozen, "frozen")
+            with pytest.raises(sqlite3.OperationalError, match="readonly"):
+                plain.execute("INSERT INTO frozen.t VALUES (1)")
+            return
         with pytest.raises((sqlite3.OperationalError, ValueError)):
             attach_ro(plain, frozen, "frozen")
             plain.execute("SELECT count(*) FROM frozen.t").fetchone()

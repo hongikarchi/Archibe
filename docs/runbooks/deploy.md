@@ -31,7 +31,7 @@ Then `develop` has to follow `main`: **section 5, which holds an open decision**
 
 ## 3. Release
 
-From Git Bash in `deploy/`. Everything is built from `origin/main`; each command prints the commit it uses and may be repeated.
+In `deploy/`, from Git Bash or [a Mac](../../deploy/RUN.md#7-from-a-mac). Everything is built from `origin/main`; each command prints the commit it uses and may be repeated.
 Times marked ~ are estimates.
 
 | # | Command | Good when | min | Live site |

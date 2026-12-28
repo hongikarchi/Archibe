@@ -5,8 +5,9 @@ Pure functions: no engine.py edits. Imports engine helpers read-only.
 
 Architecture:
   - create_discovery_draft       — create a new per-session timestamped draft board
-  - get_discovery_draft          — look up a draft by id (ownership + prefix guard)
+  - get_discovery_draft          — look up a draft by id (ownership + draft guard)
   - is_discovery_draft_name      — predicate for draft-board name detection
+  - is_discovery_draft           — the same for a board, also after its report renamed it
   - compute_discovery_tier       — 3-Tier logic (cold / single / multi)
   - build_discovery_chunk        — Exclusion Zone + FPS split + micro-interleave
 
@@ -39,6 +40,11 @@ RC = settings.RECOMMENDATION  # shorthand
 # These are normal visible boards — shown on the profile, not hidden.
 DISCOVERY_DRAFT_PREFIX = 'discovery_'
 
+# The persona report gives a draft its own name, so the prefix is gone after it.
+# The report then carries the origin: its generation_id starts with this mark
+# (views/reports.py). That id is opaque to clients and never shown to viewers.
+DISCOVERY_REPORT_MARK = 'discovery-'
+
 # A draft created within this window is reused by draft_id-less feedback calls
 # (de-dupes concurrent first likes into one board).
 DISCOVERY_DRAFT_REUSE_WINDOW_SECONDS = 5
@@ -60,6 +66,15 @@ def _liked_id_only(liked_ids):
 def is_discovery_draft_name(name):
     """Return True iff `name` looks like a discovery draft board name."""
     return bool(name) and name.startswith(DISCOVERY_DRAFT_PREFIX)
+
+
+def is_discovery_draft(project):
+    """True iff the board is a discovery draft, also after its report renamed it."""
+    if is_discovery_draft_name(project.name):
+        return True
+    report = project.final_report
+    generation_id = report.get('generation_id') if isinstance(report, dict) else None
+    return isinstance(generation_id, str) and generation_id.startswith(DISCOVERY_REPORT_MARK)
 
 
 # ── Draft Project helpers ─────────────────────────────────────────────────────
@@ -147,12 +162,12 @@ def get_or_create_recent_discovery_draft(profile, tz_offset_minutes=0, guest_boa
 
 def get_discovery_draft(profile, draft_id):
     """Return a draft Project by UUID iff it exists, is owned by profile,
-    and its name starts with DISCOVERY_DRAFT_PREFIX.
+    and is a discovery draft (is_discovery_draft).
 
     Returns None if:
       - project does not exist
       - project belongs to a different user
-      - project name does not start with DISCOVERY_DRAFT_PREFIX
+      - project is not a discovery draft
     """
     if not draft_id:
         return None
@@ -160,7 +175,7 @@ def get_discovery_draft(profile, draft_id):
         draft = Project.objects.get(project_id=draft_id, user=profile)
     except (Project.DoesNotExist, ValueError, ValidationError):
         return None
-    if not is_discovery_draft_name(draft.name):
+    if not is_discovery_draft(draft):
         return None
     return draft
 

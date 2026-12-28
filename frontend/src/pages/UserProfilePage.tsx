@@ -682,6 +682,7 @@ export default function UserProfilePage({ onLogout }) {
                 <FollowCta
                   userId={effectiveUserId}
                   name={userHandle(user)}
+                  avatarUrl={user?.avatar_url}
                   buttonClassName={styles.personalityCtaPrimary}
                   hidden={blockedPeer}
                 />
@@ -713,6 +714,7 @@ export default function UserProfilePage({ onLogout }) {
                 <FollowCta
                   userId={effectiveUserId}
                   name={userHandle(user)}
+                  avatarUrl={user?.avatar_url}
                   buttonClassName={styles.personalityCtaPrimary}
                   hidden={blockedPeer}
                 />
@@ -729,6 +731,7 @@ export default function UserProfilePage({ onLogout }) {
                 <FollowCta
                   userId={effectiveUserId}
                   name={userHandle(user)}
+                  avatarUrl={user?.avatar_url}
                   buttonClassName={styles.personalityCtaPrimary}
                   hidden={blockedPeer}
                 />

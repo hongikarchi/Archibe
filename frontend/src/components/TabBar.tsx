@@ -322,11 +322,13 @@ export default function TabBar() {
         style={{ width: '100%', height: '100%' }}
         optionStyle={(opt, isActive) => ({
           height: '100%',
+          minWidth: 0,
           color: isActive ? 'var(--tabbar-fg)' : 'var(--tabbar-fg-inactive)',
           transition: 'color var(--motion-fast) var(--motion-ease)',
         })}
         optionContentStyle={{
-          width: compact ? 44 : 68, height: '100%', flexDirection: 'column',
+          // Five tabs do not fit 68px each at 360px and below, so content may shrink.
+          width: compact ? 44 : 68, maxWidth: '100%', height: '100%', flexDirection: 'column',
           transition: `width ${TRANSITION}`,
         }}
         highlightStyle={{ background: 'var(--tabbar-active-bg)' }}

@@ -29,6 +29,8 @@ export interface FollowStatus {
   blocked_by_me: boolean
   /** An open (unclosed) conversation exists between me and the target. */
   has_conversation: boolean
+  /** My open conversation with the target; absent from an older server. */
+  conversation_id?: number | null
   reason?: 'verify_required'
 }
 /** POST conversations/ {peer_user_id} (201 created / 200 existing). */

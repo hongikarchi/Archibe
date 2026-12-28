@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Full-census deterministic audit of live Neon `archi_data` (read-only).
+"""Full-census deterministic audit of the live `archi_data` (read-only).
 
 Backbone of the 2026-Q2 census audit (plan: full_census_audit_2026Q2). Runs the
 FREE deterministic layers against the live production tables — never the stale

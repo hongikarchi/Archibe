@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Refresh architects' top_programs from LIVE Neon after the 2026-Q2 program re-derive.
+"""Refresh architects' top_programs from the live DB after the 2026-Q2 program re-derive.
 
 The 223 program corrections (contradiction re-derive) shift a handful of architects'
 top_programs aggregate. The full architects build reads a stale local artifact, so

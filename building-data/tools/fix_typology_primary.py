@@ -14,7 +14,7 @@ Fix = two parts, both validated against the 200 ground-truth LLM verdicts
   2. Tie-break: when typology counts tie, prefer a "primary-use" type over an
      ancillary one (ANCILLARY set), instead of the old informativeness ordering.
 
-Read-only: re-derives from live Neon `source_categories` (which stores the raw
+Read-only: re-derives from the live `source_categories` (which stores the raw
 per-source tags), writes a proposed-corrections artifact + validation report.
 NO Neon write. NO core/vocab.py edit. The crosswalk file itself is NOT mutated here
 — the demotion is applied in-memory so the change is reviewable before committing.

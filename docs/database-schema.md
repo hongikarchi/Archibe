@@ -3,7 +3,10 @@
 Owned by **Make DB** (`building-data/`). Django reads via raw SQL only —
 **never ORM, never migrate**.
 
-**Status as of 2026-05-24:** Live Neon DB renamed `neondb` → `archi_data`
+**Live since 2026-12-26:** AWS (RDS); Neon is for development only. The writer role
+there is `make_db_loader`, on the Neon development branches `neondb_owner`.
+
+**Status as of 2026-05-24** (production was on Neon then): the DB was renamed `neondb` → `archi_data`
 on the production branch (`<prod-endpoint>`). Two tables remain on the
 `buildings` alias: `canonical_v2_buildings` (39,478 rows, ~93.4% publishable
 after the C23 update tightened non-publishable flagging) and the new

@@ -2,7 +2,7 @@
 """External-standards QC benchmark for canonical_v2 (READ-ONLY).
 
 Runs the 11-rule QC checklist from docs/DATA_QUALITY_BENCHMARK.md against the
-live Neon canonical_v2_buildings + canonical_v2_architects tables and emits a
+live canonical_v2_buildings + canonical_v2_architects tables and emits a
 pass/fail scorecard. No writes — SELECT only.
 
 Each rule is scored against an engineering-default threshold:

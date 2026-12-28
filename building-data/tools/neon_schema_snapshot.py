@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only Postgres schema snapshot + drift check for the archi_data DB.
 
-Purpose: keep dev branches and the production Neon DB from silently
+Purpose: keep the Neon dev branches and the live DB (AWS) from silently
 diverging. The snapshot is normalized, sorted JSON with NO host / credential
 information, so it can be committed (docs/schema/archi_data.schema.json).
 

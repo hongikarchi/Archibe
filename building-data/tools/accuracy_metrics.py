@@ -3,7 +3,7 @@
 
 Reduces the audit_full_census sections to a compact quantified vector the accuracy
 loop tracks across rounds. These are GATES / necessary conditions, NOT the accuracy
-number (that is Tier-2 veracity, see accuracy_score.py). Read-only on live Neon.
+number (that is Tier-2 veracity, see accuracy_score.py). Read-only on the live DB.
 
 Vector:
   oov_total              sum of out-of-vocab values across all 11 controlled axes (target 0)

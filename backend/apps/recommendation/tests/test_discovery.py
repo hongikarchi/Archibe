@@ -1432,6 +1432,31 @@ def test_promote_builds_pool_from_taste_seeded_pool(auth_client, user_profile):
 
 
 @pytest.mark.django_db
+def test_promoted_session_refill_keeps_draft_dislikes_out(auth_client, user_profile):
+    """The draft is the session's board: its passes stay out of every refill (#592)."""
+    from apps.recommendation.models import AnalysisSession
+    from apps.recommendation.taste_start import session_pool
+
+    seeds = [f'bld_{i:06d}' for i in range(10)]
+    draft = create_discovery_draft(user_profile)
+    draft.liked_ids = [{'id': sid, 'intensity': 1.0} for sid in seeds]
+    draft.disliked_ids = ['bld_000050', 'bld_000051']
+    draft.save(update_fields=['liked_ids', 'disliked_ids'])
+    resp, _, _ = _promote_post(
+        auth_client, draft, taste_pool={'return_value': (seeds + ['bld_000010'], {})})
+    session = AnalysisSession.objects.get(session_id=resp.json()['session_id'])
+
+    with (
+        patch.object(session_pool.engine, '_random_pool',
+                     return_value=['bld_000050', 'bld_000051', 'bld_000060']),
+        patch.object(session_pool.matching, 'ranked_pool', return_value=[]),
+        patch.object(session_pool.matching, 'score_ids', return_value={}),
+    ):
+        assert session_pool.refresh_if_low(session, []) is True
+    assert session.pool_ids == seeds + ['bld_000010', 'bld_000060']
+
+
+@pytest.mark.django_db
 def test_promote_fetches_seed_and_dislike_embeddings_in_one_call(auth_client, user_profile):
     """Seeds + dislike-window ids go through ONE early get_pool_embeddings call;
     the only other call is the pool lookup (a cache hit in production)."""

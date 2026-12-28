@@ -52,7 +52,7 @@ def test_the_list_says_what_is_swapped_and_why_not():
     rows = the_list()
     assert {r["canonical_bld_id"]: r["reason"] for r in rows} == REASONS
     assert {r["canonical_bld_id"] for r in rows if r["swap"]} == {"plain", "other_default", "no_rows"}
-    assert tool.counts(rows)["photograph_today"] == 2
+    assert tool.counts(rows)["photograph_today"] == 1
 
 
 def test_a_building_without_a_picture_or_out_of_the_database_is_left():

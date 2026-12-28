@@ -52,7 +52,8 @@ Loaded on top of the root `AGENTS.md` when working under `backend/`.
 - Plain `python -m pytest` runs every app on SQLite in memory: no server, no `.env`.
   `TEST_ON_POSTGRES=1` runs the same tests on the PostgreSQL (with pgvector) named by
   `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, in a
-  database `test_<DB_NAME>` it creates and drops; CI does this. It stops at once
+  database `test_<DB_NAME>` it creates and drops; CI does this in four processes
+  (`-n 4`, pytest-xdist), a database each. It stops at once
   unless `DB_HOST` is `localhost` or `127.0.0.1`. The switch is in `tests/database.py`;
   an app's `tests/conftest.py` never touches `DATABASES`.
 - Locks (`select_for_update`), races and PostgreSQL-only SQL are tested only with the

@@ -73,7 +73,6 @@ jobs:
           pip install --target "$RUNNER_TEMP/uv" uv==0.14.0
           # Of the dev tools only pytest-xdist, at the version requirements-dev.txt pins.
           "$RUNNER_TEMP/uv/bin/uv" pip install --system --compile-bytecode -r requirements.txt pytest-xdist -c requirements-dev.txt
-          pip freeze --all
 
       - name: Enable pgvector extension on test DB
         # The pgvector/pgvector image ships the extension binary but Postgres

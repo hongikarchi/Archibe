@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Modal from '../Modal.tsx'
 import { useTranslation } from '../../i18n/index.ts'
 import { getFollowStatus, joinFollowStatus, followUser, unfollowUser } from '../../api/social.ts'
-import { openConversation, listConversations } from '../../api/messaging.ts'
+import { openConversation, findConversation } from '../../api/messaging.ts'
 import { VerifyRequiredError } from '../../api/projects.ts'
 import { useFollowEnabled, useMessagingEnabled } from '../../hooks/useMessagingFeature.ts'
 import { getBlockSeq, applyServerBlockedByMe } from './blockedUsers.ts'
@@ -21,8 +21,8 @@ import type { FollowStatus } from '../../types/api.ts'
  *                                    opting out, so is_following wins over
  *                                    can_follow.
  *   Message button = (is_following OR has_conversation) AND messaging enabled.
- *   Without a follow, POST conversations/ would 403, so the existing
- *   conversation is looked up in listConversations() instead.
+ *   Without a follow, POST conversations/ would 403, so the button goes to
+ *   the existing conversation the status names (findConversation).
  *   !following + can_follow       -> [팔로우] ([맞팔로우] when they follow me);
  *                                    plus [메시지 보내기] alongside when an open
  *                                    conversation exists (has_conversation) and
@@ -53,6 +53,8 @@ interface FollowCtaProps {
   hidden?: boolean
 }
 
+/** conversation_id: my open conversation with them; absent from an older server. */
+type Status = FollowStatus & { conversation_id?: number | null }
 type Pending = 'follow' | 'unfollow' | 'message' | null
 
 export default function FollowCta({ userId, name, buttonClassName, hidden = false }: FollowCtaProps) {
@@ -60,7 +62,7 @@ export default function FollowCta({ userId, name, buttonClassName, hidden = fals
   const enabled = useFollowEnabled()
   const messagingEnabled = useMessagingEnabled()
   const navigate = useNavigate()
-  const [status, setStatus] = useState<FollowStatus | null>(null) // null = loading / unknown
+  const [status, setStatus] = useState<Status | null>(null) // null = loading / unknown
   const [loadFailed, setLoadFailed] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -193,15 +195,9 @@ export default function FollowCta({ userId, name, buttonClassName, hidden = fals
     setPending('message')
     setActionError(null)
     try {
-      let res: { id: number, other?: unknown, closed?: boolean } | undefined
-      if (status?.is_following) {
-        res = await openConversation(userId)
-      } else {
-        const list = await listConversations()
-        res = (list?.results || []).find(
-          (c: { other?: { user_id?: number | string } }) => String(c.other?.user_id) === String(userId),
-        )
-      }
+      const res = status?.is_following
+        ? await openConversation(userId)
+        : await findConversation({ user_id: userId, handle: name }, status?.conversation_id)
       if (userIdRef.current !== requestedFor) return
       if (!res) { setActionError('follow.messageError'); return }
       navigate(`/messages/${res.id}`, {

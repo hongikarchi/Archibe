@@ -63,6 +63,21 @@ def pair(a, b):
     return (a, b) if a.pk < b.pk else (b, a)
 
 
+def lock_pair(a, b):
+    """Lock both profile rows until the caller's transaction ends.
+
+    Blocking, following and opening a conversation take this lock before they read or
+    write anything about the pair, so they run one after the other and a check for a
+    block made under it stays true until the commit. Lower pk first, whoever acts, so
+    that two of them never wait for each other. NO KEY: rows that merely point to
+    these profiles (messages, other people's follows) are still written meanwhile.
+    """
+    list(
+        UserProfile.objects.select_for_update(no_key=True)
+        .filter(pk__in=[a.pk, b.pk]).order_by('pk').values_list('pk')
+    )
+
+
 def find_conversation(a, b):
     lo, hi = pair(a, b)
     return Conversation.objects.filter(user_a=lo, user_b=hi).first()
@@ -73,18 +88,21 @@ def find_conversation(a, b):
 def open_conversation(actor, peer, now=None):
     """Open (or reuse) the 1:1 conversation between `actor` and `peer`.
 
-    Returns (conversation, created). The caller has already checked the gate
-    (actor follows peer, no block either way); this opens its own transaction.
+    Returns (conversation, created), or (None, False) when a block exists either
+    way. The caller has already checked that actor follows peer; this opens its own
+    transaction. The block check is made under lock_pair, so none can slip in.
     Normalized pair + select_for_update get_or_create (the
     unique pair constraint makes a concurrent create IntegrityError-safe).
 
-    An existing conversation that was closed by a block is reopened: the caller
-    only gets here when no block exists. No system message is emitted. On create
-    the actor's last_read is set to now.
+    An existing conversation that was closed by an earlier block is reopened.
+    No system message is emitted. On create the actor's last_read is set to now.
     """
     now = now or timezone.now()
     lo, hi = pair(actor, peer)
     with transaction.atomic():
+        lock_pair(actor, peer)
+        if is_blocked_between(actor, peer):
+            return None, False
         conv, created = Conversation.objects.select_for_update().get_or_create(
             user_a=lo, user_b=hi, defaults={'created_at': now},
         )

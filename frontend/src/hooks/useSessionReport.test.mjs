@@ -18,17 +18,22 @@ const { reportImageJobs } = await import('./useReportImageJob.ts')
 const BOARD = '/projects/b1/'
 const REPORT = '/projects/b1/report/generate/'
 
-/** Runs the report step for `project`; returns the requests sent and the board afterwards. */
-async function finishSession(project, { board, answer }) {
+/**
+ * Runs the report step for `project`; returns the requests sent and the board afterwards.
+ * `board: null` = the board cannot be read; `regenerated: null` = the regeneration fails.
+ */
+async function finishSession(project, { board, answer, regenerated = answer, allowFirst = true, pendingLike = null }) {
   reportJobs.reset()
   reportImageJobs.reset()
   const sent = []
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url, { method = 'GET', body } = {}) => {
     const path = String(url).replace(/^.*\/api\/v1/, '')
-    sent.push({ call: `${method} ${path}`, body: body ? JSON.parse(body) : null })
-    if (path === BOARD) return Response.json(board)
-    if (path === REPORT) return Response.json(answer)
+    const parsed = body ? JSON.parse(body) : null
+    sent.push({ call: `${method} ${path}`, body: parsed })
+    const reply = path === BOARD ? board : parsed?.regenerate ? regenerated : answer
+    if ((path === BOARD || path === REPORT) && !reply) return Response.json({ detail: 'no' }, { status: 500 })
+    if (path === BOARD || path === REPORT) return Response.json(reply)
     return Response.json({ image_data: 'IMG', mime_type: 'image/png' })
   }
   try {
@@ -41,7 +46,8 @@ async function finishSession(project, { board, answer }) {
       return null
     }
     renderToString(createElement(Host))
-    await hook.ensureFreshReport(project, { allowFirst: true })
+    hook.pendingLikeRef.current = pendingLike
+    await hook.ensureFreshReport(project, { allowFirst })
     await new Promise(r => setTimeout(r, 20))   // the name request is not awaited
     return { sent, calls: sent.map(s => s.call).filter(c => !c.includes('generate-image')), project: projects[0] }
   } finally {
@@ -68,8 +74,45 @@ test('a resumed temp board reads the server board before its report', async () =
   assert.equal(sent.find(s => s.call === `POST ${REPORT}`).body.regenerate, true)
 })
 
-test('a stored report handed back by the server does not ask for the name', async () => {
-  const { calls, project } = await finishSession(fresh, { board: { name: 'New' }, answer: { ...NEW, cached: true } })
-  assert.deepEqual(calls, [`POST ${REPORT}`])
+const STORED = { final_report: { persona_type: 'Older' }, axis_scores: null, cached: true }
+const regenerations = sent => sent.filter(s => s.body?.regenerate)
+
+test('a stored report that is up to date is kept: the board is read once, nothing is made again', async () => {
+  const { calls, project } = await finishSession(fresh, { board: { name: 'New', report_stale: false }, answer: STORED })
+  assert.deepEqual(calls, [`POST ${REPORT}`, `GET ${BOARD}`])
+  assert.deepEqual(project.finalReport, STORED.final_report)
+  assert.equal(project.likesSinceResume, 0)
+})
+
+test('a stored report older than the likes is made again once', async () => {
+  const { sent, calls, project } = await finishSession(fresh, { board: { name: 'New', report_stale: true }, answer: STORED, regenerated: NEW })
+  // The last request is the name, as after every new report.
+  assert.deepEqual(calls, [`POST ${REPORT}`, `GET ${BOARD}`, `POST ${REPORT}`, `GET ${BOARD}`])
+  assert.deepEqual(regenerations(sent).map(s => s.body), [{ regenerate: true, client_liked_count: 2 }])
   assert.deepEqual(project.finalReport, NEW.final_report)
+  assert.equal(project.likesSinceResume, 0)
+})
+
+test('a like still saving makes a stored report again although the server calls it up to date', async () => {
+  const { sent, project } = await finishSession(fresh, {
+    board: { name: 'New', report_stale: false, liked_ids: ['a', 'b', 'c'] }, answer: STORED, regenerated: NEW, pendingLike: { image_id: 'd' },
+  })
+  assert.deepEqual(regenerations(sent).map(s => s.body), [{ regenerate: true, client_liked_count: 4 }])
+  assert.deepEqual(project.finalReport, NEW.final_report)
+})
+
+test('a stored report that could not be checked or made again is shown, and the likes stay counted', async () => {
+  for (const [replies, count] of [[{ board: null }, 0], [{ board: { report_stale: true }, regenerated: null }, 1]]) {
+    const { sent, project } = await finishSession(fresh, { answer: STORED, ...replies })
+    assert.equal(sent.filter(s => s.call === `GET ${BOARD}`).length, 1)
+    assert.equal(regenerations(sent).length, count)
+    assert.deepEqual(project.finalReport, STORED.final_report)
+    assert.equal(project.likesSinceResume, 2)
+  }
+})
+
+test('the Finish button keeps the likes counted while the results page makes the first report', async () => {
+  const { calls, project } = await finishSession(fresh, { board: null, answer: NEW, allowFirst: false })
+  assert.deepEqual(calls, [])
+  assert.equal(project.likesSinceResume, 2)
 })

@@ -388,7 +388,7 @@ PROVIDERS = [
     _provider('huggingface', 'Hugging Face', 'https://huggingface.co/settings/billing',
               _atlassian_status('https://status.huggingface.co'), 'https://status.huggingface.co',
               identity=_hf_identity),
-    _provider('github', 'GitHub', 'https://github.com/hongikarchi/archi-tinder',
+    _provider('github', 'GitHub', 'https://github.com/hongikarchi/Archibe',
               _atlassian_status('https://www.githubstatus.com'), 'https://www.githubstatus.com'),
 ]
 

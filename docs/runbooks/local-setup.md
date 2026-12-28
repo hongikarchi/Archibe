@@ -9,7 +9,7 @@ Prerequisites: git, GitHub CLI (`gh auth login`), Node 20, Python 3.12 (3.11 wor
 ## 1. Clone and install hooks (once per clone)
 
 ```bash
-git clone https://github.com/hongikarchi/archi-tinder.git make_web
+git clone https://github.com/hongikarchi/Archibe.git make_web
 cd make_web
 ./tools/onboarding.sh      # installs the pre-push migration-numbering hook (= tools/install-hooks.sh) + CODEOWNERS prompt
 ```

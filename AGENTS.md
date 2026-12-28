@@ -1,4 +1,4 @@
-# Make Web (archi-tinder) — shared instructions for every worker
+# Archibe (Make Web) — shared instructions for every worker
 
 This file is the **single shared rulebook** for humans, Claude Code and Codex.
 Codex reads it directly. Claude Code loads it through `CLAUDE.md` (`@AGENTS.md`),

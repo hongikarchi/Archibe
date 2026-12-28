@@ -1,6 +1,6 @@
 # Database Schema: `canonical_v2_buildings`
 
-Owned by **Make DB** (reference-crawling repo). Django reads via raw SQL only —
+Owned by **Make DB** (`building-data/`). Django reads via raw SQL only —
 **never ORM, never migrate**.
 
 **Status as of 2026-05-24:** Live Neon DB renamed `neondb` → `archi_data`

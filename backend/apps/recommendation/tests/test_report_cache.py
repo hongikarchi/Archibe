@@ -80,7 +80,7 @@ class TestProjectReportGenerateCache:
 
         assert resp.status_code == 200
         data = resp.json()
-        assert data == {'final_report': stored_report, 'axis_scores': stored_axis}
+        assert data == {'final_report': stored_report, 'axis_scores': stored_axis, 'cached': True}
         mock_gen.assert_not_called()
         mock_axis.assert_not_called()
         mock_evict_list.assert_not_called()
@@ -109,7 +109,7 @@ class TestProjectReportGenerateCache:
 
         assert resp.status_code == 200
         data = resp.json()
-        assert data == {'final_report': new_report, 'axis_scores': new_axis}
+        assert data == {'final_report': new_report, 'axis_scores': new_axis, 'cached': False}
         mock_gen.assert_called_once()
         mock_axis.assert_called_once()
         mock_evict_list.assert_called_once()
@@ -157,7 +157,7 @@ class TestProjectReportGenerateCache:
             )
 
         assert resp.status_code == 200
-        assert resp.json() == {'final_report': new_report, 'axis_scores': new_axis}
+        assert resp.json() == {'final_report': new_report, 'axis_scores': new_axis, 'cached': False}
         mock_gen.assert_called_once()
 
     def test_cached_and_generated_response_shapes_identical(self, auth_client, user_profile):
@@ -189,7 +189,7 @@ class TestProjectReportGenerateCache:
             )
 
         assert set(cached_resp.json().keys()) == set(gen_resp.json().keys()) == {
-            'final_report', 'axis_scores',
+            'final_report', 'axis_scores', 'cached',
         }
 
     def test_no_liked_ids_still_400_when_no_stored_report(self, auth_client, user_profile):

@@ -183,7 +183,8 @@ class DiscoveryFeedbackView(APIView):
       }
 
     Draft resolution:
-      - draft_id given + resolves to a valid discovery draft → use it.
+      - draft_id given + resolves to a valid discovery draft → use it, also after
+        its persona report renamed the board.
       - draft_id given but invalid / wrong owner / not a draft → create new draft.
       - draft_id omitted → create new draft.
 

@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from ..models import Project
 from .. import services
 from ..caches import evict_projects_list, evict_project_detail, evict_user_profile_detail
+from ..discovery_feed import DISCOVERY_REPORT_MARK, is_discovery_draft
 from ..report_name import followed_board_name
 from ..report_signature import liked_count, liked_signature
 from ..services.axis_scores import compute_axis_scores
@@ -63,7 +64,9 @@ class ProjectReportGenerateView(APIView):
             # legacy-format stored axis_scores is returned as-is (original
             # BACK-REPORT-CACHE-1 behaviour). It only upgrades to the new
             # embedding-projection shape via the generate/regenerate path below.
-            return Response({'final_report': project.final_report, 'axis_scores': project.axis_scores})
+            # cached: nothing was generated, so the board was not renamed either.
+            return Response({'final_report': project.final_report, 'axis_scores': project.axis_scores,
+                             'cached': True})
 
         prev_gen = _generation_id(project.final_report)
         fr = project.final_report
@@ -294,6 +297,11 @@ class ProjectReportGenerateView(APIView):
             # old report is the one actually being replaced.
             new_name = followed_board_name(locked.name, stored, report, language)
 
+            # The rename takes the draft's name prefix away: keep its origin in the
+            # report, so Discovery still finds the board by id.
+            if isinstance(report, dict) and is_discovery_draft(locked):
+                report['generation_id'] = DISCOVERY_REPORT_MARK + report['generation_id']
+
             locked.final_report = report
             locked.axis_scores = axis_scores
             update_fields = ['final_report', 'axis_scores']
@@ -331,7 +339,7 @@ class ProjectReportGenerateView(APIView):
                 )
         except Exception:
             logger.exception('Report saved, but its diagnostic re-read failed (project=%s)', pk)
-        body = {'final_report': report, 'axis_scores': axis_scores}
+        body = {'final_report': report, 'axis_scores': axis_scores, 'cached': False}
         if like_count_mismatch:
             body['like_count_mismatch'] = True
         return Response(body)

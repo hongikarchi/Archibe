@@ -80,8 +80,8 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
     // Read before the board fetch: a like committing in between must still count.
     const pendingLikes = getPendingLikeCards().length
     try {
-      // The fetch's report_stale flag is authoritative; a brand-new temp board with
-      // no local report/image cannot own a server report, so it skips the fetch.
+      // The fetch's report_stale flag is authoritative; a brand-new temp board (not
+      // resumed, no local report/image) cannot own a server report, so it skips the fetch.
       const mustFetch = shouldFetchBoardBeforeReport(project)
       let fetchFailed = false
       const fetched = mustFetch ? await api.getProject(backendId, { throwOnError: true }).catch((err) => {
@@ -138,7 +138,8 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
       // The server renames the board to follow the new persona name (first
       // generation of a discovery_ draft, or regeneration of a never-renamed
       // board). Refresh the local name; non-blocking, a failed fetch leaves it.
-      api.getProject(backendId).then(fresh => {
+      // A stored report handed back as it is (`cached`) renamed nothing.
+      if (!reportData.cached) api.getProject(backendId).then(fresh => {
         const name = pickServerBoardName(fresh)
         if (!name) return
         setProjects(prev => prev.map(p => (p.id === localId && p.projectName !== name)

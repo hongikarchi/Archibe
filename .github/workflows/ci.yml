@@ -64,14 +64,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
+          # uv installs the same packages as pip, faster. It sits outside the Python that runs the tests.
+          pip install --target "$RUNNER_TEMP/uv" uv==0.14.0
           # Of the dev tools only pytest-xdist, at the version requirements-dev.txt pins.
-          pip install -r requirements.txt pytest-xdist -c requirements-dev.txt
+          "$RUNNER_TEMP/uv/bin/uv" pip install --system --compile-bytecode -r requirements.txt pytest-xdist -c requirements-dev.txt
 
       - name: Enable pgvector extension on test DB
         # The pgvector/pgvector image ships the extension binary but Postgres

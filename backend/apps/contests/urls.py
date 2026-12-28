@@ -1,6 +1,8 @@
 from django.urls import path
 
-from .views import ContestDetailView, ContestInterestView, ContestListView
+from .views import (
+    ContestDetailView, ContestInterestedView, ContestInterestView, ContestListView,
+)
 
 urlpatterns = [
     path('contests/', ContestListView.as_view(), name='contest-list'),
@@ -8,5 +10,9 @@ urlpatterns = [
     path(
         'contests/<int:pk>/interest/',
         ContestInterestView.as_view(), name='contest-interest',
+    ),
+    path(
+        'contests/<int:pk>/interested/',
+        ContestInterestedView.as_view(), name='contest-interested',
     ),
 ]

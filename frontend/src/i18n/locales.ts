@@ -1061,6 +1061,8 @@ export const locales = {
         interestOn: '관심 등록됨 ✓',
         interestCount: '{count}명이 관심 등록했어요',
         interestError: '관심 등록을 바꾸지 못했어요. 다시 시도해주세요.',
+        interestedHeading: '이 공모전에 관심 있는 사람',
+        interestedFitCaption: '나와 팀을 이루기 좋은 순서예요',
       },
       poster: {
         credit: '포스터 © {credit}',
@@ -2234,6 +2236,8 @@ export const locales = {
         interestOn: 'Interested ✓',
         interestCount: '{count} interested',
         interestError: "Couldn't update your interest. Please try again.",
+        interestedHeading: 'People interested in this competition',
+        interestedFitCaption: 'Ordered by how well you might team up',
       },
       poster: {
         credit: 'Poster © {credit}',

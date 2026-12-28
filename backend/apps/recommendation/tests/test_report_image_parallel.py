@@ -302,6 +302,32 @@ class TestImageViewDedupe:
         assert second.json()['image_data'] == 'IMGDATA'
         mock_gen.assert_called_once()
 
+    def _regenerate(self, client, project, *bodies):
+        """POST each body in turn; returns the images answered and the paid calls made."""
+        made = [{**_IMG, 'image_data': f'NEW{i}'} for i in range(1, 5)]
+        with patch('apps.recommendation.services.generate_persona_image', side_effect=made) as mock_gen:
+            replies = [client.post(_url(project), {'regenerate': True, **b}, format='json') for b in bodies]
+        assert [r.status_code for r in replies] == [200] * len(bodies)
+        return [r.json()['image_data'] for r in replies], mock_gen.call_count
+
+    def test_repeated_post_of_one_regenerate_job_pays_once(self, auth_client, user_profile):
+        """The client timed out while the image was made and asks again (#451)."""
+        project = _make_project(user_profile, final_report={'one_liner': 'r'}, report_image='OLD')
+        images, paid = self._regenerate(auth_client, project, {'job_id': 'a'}, {'job_id': 'a'})
+        assert images == ['NEW1', 'NEW1'] and paid == 1
+
+    @pytest.mark.parametrize('second', [{'job_id': 'b'}, {}, {'job_id': ''}])
+    def test_another_regenerate_makes_a_new_image(self, auth_client, user_profile, second):
+        project = _make_project(user_profile, final_report={'one_liner': 'r'}, report_image='OLD')
+        images, paid = self._regenerate(auth_client, project, {'job_id': 'a'}, second)
+        assert images == ['NEW1', 'NEW2'] and paid == 2
+
+    def test_job_mark_names_only_the_stored_image(self, auth_client, user_profile):
+        """A later image from elsewhere: the old job's id no longer matches."""
+        project = _make_project(user_profile, final_report={'one_liner': 'r'}, report_image='OLD')
+        images, paid = self._regenerate(auth_client, project, {'job_id': 'a'}, {}, {'job_id': 'a'})
+        assert images == ['NEW1', 'NEW2', 'NEW3'] and paid == 3
+
 
 # -- report/image saves never clobber each other -----------------------------
 

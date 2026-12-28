@@ -123,6 +123,24 @@ def test_image_load_section_domains_and_percentiles(user_profile, session_a):
 
 
 @pytest.mark.django_db
+def test_image_load_text_escapes_control_characters(user_profile, session_a):
+    # domain / context come from the client: ESC, CR and the C1 CSI must not reach the terminal.
+    SessionEvent.objects.create(
+        user=user_profile, session=session_a, event_type='image_load',
+        payload={
+            'domain': 'evil\x1b[2J.example.com', 'context': '카드\r\x9b31m',
+            'outcome': 'success', 'load_ms': 100,
+        },
+    )
+
+    text = _run()
+
+    assert not {'\x1b', '\r', '\x9b'} & set(text)
+    assert '  evil\\x1b[2J.example.com: count=1' in text
+    assert '  카드\\r\\x9b31m: count=1' in text
+
+
+@pytest.mark.django_db
 def test_sessions_section_confidence_update_and_swipe(user_profile, session_a, session_b):
     # confidence_update: 3 events, one with null silhouette.
     SessionEvent.objects.create(

@@ -1,12 +1,12 @@
 /* ── WebP converter ─────────────────────────────────────────────────────── */
 
 /**
- * Converts a file to WebP blob.
+ * Converts a file to WebP blob (JPEG where the browser cannot encode WebP).
  * Modern browsers (Chrome 81+/Firefox 77+/Safari 13.1+) auto-apply EXIF
  * orientation when decoding <img> — naturalWidth/naturalHeight and
  * drawImage() already return correctly-oriented pixels, so no manual EXIF
  * transform is needed (or wanted — doing it manually here would double-rotate).
- * Returns the WebP blob.
+ * Returns the blob; its `type` says which format it really is.
  */
 export async function convertToWebP(file, t) {
   const img = new Image()
@@ -80,19 +80,28 @@ export async function drawRotatedCanvas(blob, rotation) {
 
 /**
  * Converts a canvas to a blob, preferring WebP and falling back to JPEG.
+ * A browser that cannot encode WebP answers with a PNG, not null, so the type
+ * of the answer is checked. The canvas may be painted on (white behind the
+ * picture, for JPEG), so pass a throw-away one.
  * Rejects if both encodings fail (never resolves with a null blob).
  */
 export function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => {
-      if (blob) {
+      if (blob?.type === 'image/webp') {
         resolve(blob)
         return
       }
-      // Fallback to JPEG if WebP fails
+      // JPEG has no transparency: paint white behind, or those parts turn black.
+      // The transform is reset because drawRotatedCanvas leaves a rotation on it.
+      const ctx = canvas.getContext('2d')
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.globalCompositeOperation = 'destination-over'
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
       canvas.toBlob((jpegBlob) => {
-        if (jpegBlob) {
-          resolve(jpegBlob)
+        if (jpegBlob || blob) {
+          resolve(jpegBlob || blob)
         } else {
           reject(new Error('Canvas encoding failed'))
         }

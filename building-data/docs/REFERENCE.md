@@ -1,7 +1,8 @@
 # make_db — Technical Reference
 
 Schema, vocabularies, pipeline architecture, tools, and runbooks. Operating
-rules are in `CLAUDE.md`; live pipeline + DB state in `docs/dashboard.html`.
+rules are in `AGENTS.md`; pipeline + DB state in `docs/dashboard.html`. The live
+database `archi_data` is on AWS since 2026-12-26; Neon is for development.
 
 ## 1. Pipeline architecture
 
@@ -32,16 +33,16 @@ as the base, metalocus + archello as match-or-drop enrichment), assigns a
 canonical artifact. Perceptual-hash false-merge gate in
 `canonical/match_phash_check.py`.
 
-**Stage 5 — Upload** (`tools/canonical_v2_neon_loader.py`,
+**Stage 5 — Load** (`tools/canonical_v2_neon_loader.py`,
 `tools/canonical_v2_architects_neon_loader.py`)
-Loads the embedded canonical artifact into Neon `canonical_v2_buildings`
-and `canonical_v2_architects` (UPSERT on PK). User-gated. Cover images host
-on Cloudflare R2.
+Loads the embedded canonical artifact into `archi_data`: `canonical_v2_buildings`
+and `canonical_v2_architects` (UPSERT on PK). User-gated; who loads: `AGENTS.md`.
+Cover images stay at the source sites (R2 is not used).
 
 Data flow: `data/crawl/*.db` → D-1/D-2/E-1/E-2 →
-`canonical_buildings_strict_embedded.completeness_cN.json` → Neon.
+`canonical_buildings_strict_embedded.completeness_cN.json` → `archi_data`.
 
-## 2. Schema — Neon `canonical_v2_buildings`
+## 2. Schema — `canonical_v2_buildings`
 
 ```sql
 CREATE TABLE canonical_v2_buildings (
@@ -102,9 +103,9 @@ Indexes: B-tree on country/city/year/program/style/tier/is_publishable,
 tools/canonical_v2_neon_loader.py --emit-sql` prints the authoritative DDL
 plus the additive migration (`SCHEMA_EVOLUTION_SQL`).
 
-## 2b. Schema — Neon `canonical_v2_architects` (firm DB)
+## 2b. Schema — `canonical_v2_architects` (firm DB)
 
-Derived from `canonical_v2_buildings` + 3 source firm tables. Same Neon DB
+Derived from `canonical_v2_buildings` + 3 source firm tables. Same database
 (`archi_data`). Powers make_web's "swipe buildings → recommend firms" feature.
 
 ```sql
@@ -157,7 +158,7 @@ GIN on `top_programs/top_typologies/countries`; HNSW (`vector_cosine_ops`) on
 **Coverage (c27, live 2026-10-16)**: 14,216 firms / 4,348 recommendable.
 25,417 registry firms without ≥1 building in canonical are not loaded.
 
-## 2c. Schema — Neon tag precompute tables (make_web algo support)
+## 2c. Schema — tag precompute tables (make_web algo support)
 
 Three sibling tables derived from publishable `canonical_v2_buildings` rows,
 rebuilt in one transaction every crawl by `tools/canonical_v2_tag_stats_build.py`
@@ -217,11 +218,11 @@ The top-level `style/color_tone/atmosphere` columns are vocab-clean. The
 Canonical artifacts are **immutable stage snapshots** — never mutated in place.
 A "completeness Cn" pass reviews a small evidence-backed set of location/year
 backfills, writes a new `completeness_cN` artifact + an affected-rows file,
-runs QC, then upserts only the affected rows to Neon. Lineage to date:
+runs QC, then upserts only the affected rows to the database. Lineage to date:
 `resume10_complete` → C3 → C4 → C6 → C7 → C8 → C9 (post-audit data corrections)
 → C10 (matcher-recall recovery) → C11 (fine-grained taxonomy) → … → C23_final →
 c26_rem2026q2 (2026-Q2 audit remediation + program re-derive) →
-**c27 = `completeness_c27_cover2026q3` (current Neon release: 39,478 rows / 36,673
+**c27 = `completeness_c27_cover2026q3` (current live release: 39,478 rows / 36,673
 publishable; c26 + 145 `display_cover_url` re-picks applied 2026-07-06)**. The loader's
 `DEFAULT_INPUT` points at c27; R4 columns are overlaid at upsert from
 `data/canonical/r4_results.merged.jsonl`. Release history: `docs/schema/CHANGELOG.md`.

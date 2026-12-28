@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| 기준일 | 2026-10-16 (라이브 Neon read-only 확인) |
-| 대상 | ksangjo (archi-tinder 백엔드·추천 알고리즘), owner (make_db·vNext) |
+| 기준일 | 숫자는 2026-10-16 (그때의 운영 DB였던 Neon에서 read-only 확인). 운영 DB는 2026-12-26부터 AWS |
+| 대상 | ksangjo (Archibe 백엔드·추천 알고리즘), owner (make_db·vNext: 사용자와 그 지시로 일하는 Claude) |
 | 데이터 릴리스 | `completeness_c27_cover2026q3` (c26_rem2026q2 + 커버 재선정 145건, 2026-07-06) + **`building_images` vnext-s6-labels-v1 (2026-12-29, §5.4)** |
 | 스키마 스냅샷 | `docs/schema/archi_data.schema.json` (생성: `tools/neon_schema_snapshot.py`) · 변경 이력 `docs/schema/CHANGELOG.md` |
 
@@ -14,30 +14,31 @@
 ## 1. 시스템 구성
 
 ```
- [make_db 리포 (이 리포, owner 단독)]
-   crawl → enrich(D-1/D-2) → canonical 아티팩트(c27, 로컬 불변 파일)
+ [make_db = 이 저장소의 building-data/ (owner)]
+   crawl → enrich(D-1/D-2) → canonical 아티팩트(c27, 로컬 불변 파일)      … 회사 컴퓨터는 여기까지
         │
-        │  tools/canonical_v2_neon_loader.py --upsert --confirm-db-write   (owner만, user-gated)
-        │  tools/canonical_v2_architects_neon_loader.py                     (owner만)
-        │  tools/canonical_v2_tag_stats_build.py --with-r4                  (owner만)
+        │  tools/canonical_v2_neon_loader.py --upsert --confirm-db-write
+        │  tools/canonical_v2_architects_neon_loader.py
+        │  tools/canonical_v2_tag_stats_build.py --with-r4
+        │  tools/vnext_building_images_apply.py        (모두 Make Web 관제탑만, 사용자 승인 뒤)
         ▼
- ┌──────────────────────── Neon project (ap-southeast-1) ────────────────────────┐
- │  branch: production (endpoint <prod-endpoint>)                                │
+ ┌──────────────────────── prod: AWS 서울, RDS PostgreSQL ───────────────────────┐
  │    DB archi_data  ── public.canonical_v2_buildings / _architects / _tag_*     │
- │                      (pgvector 0.8.0)      writer: neondb_owner              │
- │                                            reader: make_web (SELECT only)    │
- │    DB user_data   ── Django auth/profiles/swipes (archi-tinder 마이그레이션)   │
- │                                            app role: make_web_app            │
- │                                                                               │
- │  branch: dev-ksangjo (production child, endpoint <dev-ksangjo-endpoint>)      │
+ │                      / building_images     writer: make_db_loader             │
+ │                                            reader: make_web (SELECT only)     │
+ │    DB user_data   ── Django auth/profiles/swipes (backend/ 마이그레이션)       │
+ │                                            app role: make_web_app             │
+ └───────────────────────────────────────────────────────────────────────────────┘
+ ┌──────────────────────── dev: Neon (개발용만) ─────────────────────────────────┐
+ │  branch: dev-ksangjo (Neon production child, endpoint <dev-ksangjo-endpoint>) │
  │    archi_data  ── public = prod 복사본, + schema vnext_preview(mock)          │
  │    user_data   ── prod 복사본 (마이그레이션 실험 가능)                          │
  └───────────────────────────────────────────────────────────────────────────────┘
         ▲                                   ▲
         │ BUILDINGS_DB_* (make_web, RO)     │ DB_* (make_web_app)
- [archi-tinder Django — Railway, main 자동 배포, 마이그레이션은 수동 make migrate-prod]
+ [Django API — AWS 서버 한 대. 배포와 마이그레이션은 수동: docs/runbooks/deploy.md]
         ▲
- [archi-tinder 프론트 — Vite on Vercel]
+ [프론트 — Vite 빌드, CloudFront + S3]
         │ 이미지: display_cover_url / all_images[].url → 소스 CDN 직접 (R2 미사용)
 ```
 
@@ -49,34 +50,35 @@
 | `archi_data.vnext_preview.*` | make_db (owner) | owner의 seed 스크립트 (dev 브랜치에만 존재) | 실험/사전공개용. prod에는 없음 |
 | `user_data.*` | **archi-tinder Django migrations** | 서비스 런타임(`make_web_app`) | 스키마 변경은 PR의 마이그레이션 파일로만 |
 
+- **prod `archi_data`에 넣는 일은 Make Web 관제탑이 사용자 승인 뒤에 한다.** 회사 컴퓨터는 자료와 검사 결과를 파일로 만들어 넘기고, prod에 쓰지 않는다 (#541).
 - make_db는 `user_data`를 건드리지 않는다. archi-tinder는 `archi_data`에 쓰지 않는다.
 - 데이터 품질·어휘·ID 문제를 발견하면 archi_data를 직접 고치지 말고 owner에게 이슈로 전달한다.
 
 ## 3. 환경
 
-| 환경 | Neon 위치 | archi_data | user_data | 누가 쓰나 | 리셋 |
+| 환경 | 위치 | archi_data | user_data | 누가 쓰나 | 리셋 |
 |---|---|---|---|---|---|
-| **prod** | branch `production`, endpoint `<prod-endpoint>` | 실 데이터, owner 로더만 쓰기 | Django prod (Railway) | 서비스 운영 | — |
-| **dev-ksangjo** | branch `dev-ksangjo` (production child, endpoint `<dev-ksangjo-endpoint>`, 2026-10-16 생성, 자동삭제 없음) | public = prod 복사 + `vnext_preview` (mock) | prod 복사, 마이그레이션 실험 | ksangjo 로컬/프리뷰 | prod에서 reset (§8-2) |
+| **prod** | AWS 서울 RDS (2026-12-26부터) | 실 데이터, make_db 로더만 쓰기 | Django prod | 서비스 운영 | — |
+| **dev-ksangjo** | Neon branch `dev-ksangjo` (Neon production child, endpoint `<dev-ksangjo-endpoint>`, 2026-10-16 생성, 자동삭제 없음) | public = prod 복사 + `vnext_preview` (mock) | prod 복사, 마이그레이션 실험 | ksangjo 로컬/프리뷰 | Neon의 부모 브랜치에서 reset (§8-2) |
 | **local** | 개발자 PC의 Django → dev-ksangjo 브랜치 접속 | 위와 동일 | 위와 동일 | 개발 | — |
 
-로컬 셋업 절차: archi-tinder 리포 `docs/runbooks/local-setup.md`.
+로컬 셋업 절차: 저장소 맨 위의 `docs/runbooks/local-setup.md`.
 
-## 4. 접속 (변수 이름만 — 값은 Neon 콘솔/보안 채널로 받는다)
+## 4. 접속 (변수 이름만 — dev 값은 Neon 콘솔/보안 채널로 받는다. prod 설정의 자리: `docs/runbooks/deploy.md` §7)
 
-**archi-tinder (서비스)**
+**`backend/` (서비스)**
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` → Django `default` = `user_data` (role `make_web_app`)
 - `BUILDINGS_DB_HOST`, `BUILDINGS_DB_NAME`, `BUILDINGS_DB_USER`, `BUILDINGS_DB_PASSWORD`, `BUILDINGS_DB_SSLMODE` (+ 필요시 포트) → Django `buildings` = `archi_data` (role `make_web`, read-only; router가 migrate 차단)
 - dev 값은 owner가 주는 `backend.env.dev-ksangjo` 블록을 그대로 붙인다. **dev 브랜치의 비밀번호는 prod와 다르게 교체돼 있다** (prod 자격증명으로는 dev에 못 붙고, dev 자격증명으로는 prod에 못 붙는다). **prod 호스트를 로컬 `.env`에 두지 않는다.**
 - `DEV_MIGRATE_DB_USER/PASSWORD` (dev 브랜치의 `neondb_owner`)는 `make migrate-local`처럼 dev `user_data`에 DDL이 필요할 때만 잠깐 `DB_USER/DB_PASSWORD` 자리에 쓴다.
 
-**make_db (이 리포, owner)**
-- `.env`: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE` (또는 `DATABASE_URL`) — writer `neondb_owner`. 템플릿 `.env.example`
+**make_db (`building-data/`, owner)**
+- `.env`: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE` (또는 `DATABASE_URL`) — writer는 prod `make_db_loader`, dev `neondb_owner`. 템플릿 `.env.example`
 - `.env.make-web`: `BUILDINGS_DB_*` (read-only). 템플릿 `.env.make-web.example`
 - 접속 코드: `tools/canonical_v2_neon_loader.py._connect`. Windows는 `.venv/Scripts/python.exe` 사용(시스템 python에 psycopg2 없음).
 - 읽기 전용 점검: `.venv/Scripts/python.exe tools/canonical_v2_neon_loader.py --inspect-table`
 
-## 5. 데이터 사전 (archi_data.public, 2026-10-16 라이브)
+## 5. 데이터 사전 (archi_data.public, 숫자는 2026-10-16)
 
 규모: buildings **39,478행 / is_publishable 36,673** (45컬럼) · architects **14,216 / is_recommendable 4,348** (37컬럼) · tag_stats / tag_centroids / tag_vocabulary 각 **15,655행**, 11축, `corpus_version = c23_final+matstrip+r4+rem2026q2+prog2026q2`.
 
@@ -287,10 +289,10 @@ WHERE canonical_bld_id = %(bld)s ORDER BY sort_order;
 
 ## 8. DEV/PROD 일관성 규칙 (필수)
 
-1. **prod `archi_data`는 owner의 로더만 쓴다.** (`canonical_v2_neon_loader.py`, `canonical_v2_architects_neon_loader.py`, `canonical_v2_tag_stats_build.py`, `vnext_building_images_apply.py`). 서비스·수동 SQL·다른 스크립트로 prod archi_data에 DDL/DML 금지.
-2. **dev 브랜치(`dev-ksangjo`)는 prod에서 reset (owner가 Neon 콘솔에서: Branches → dev-ksangjo → Reset from parent)** — make_db 릴리스 직후 + 최소 주 1회. ⚠ reset하면 role 비밀번호가 prod 값으로 돌아갈 수 있으므로, reset 직후 owner가 dev 비밀번호를 다시 교체하고 새 블록을 전달한다. reset은 브랜치 변경을 전부 버리므로, 실험 DDL은 반드시 마이그레이션/스크립트 파일로 리포에 두고 reset 후 재실행한다. `vnext_preview`도 reset 후 owner가 `tools/vnext_preview_seed.py --dsn-env <DEV_OWNER_URL_VAR> --apply`를 다시 돌린다 (prod 호스트는 도구가 거부, `make_web`에 SELECT 권한 자동 부여).
-3. **`user_data` 스키마는 Django 마이그레이션(PR)으로만.** PR merge → Railway 자동 배포 직후 owner가 즉시 `make migrate-prod` (neondb_owner). dev는 `make migrate-local`. 콘솔에서 손으로 ALTER 금지.
-4. **DB를 건드리는 PR merge 전, 그리고 매 릴리스 후 `tools/neon_schema_snapshot.py --dsn-env <DEV_URL_VAR> --compare docs/schema/archi_data.schema.json` 실행** (make_db 리포는 public이라 clone해서 실행 가능, `make_web` RO 계정으로 충분; exit 2 = drift). drift가 나오면 **멈춘다** — 원인 규명 전 merge/배포 금지.
+1. **prod `archi_data`는 make_db 로더만 쓰고, 실행은 Make Web 관제탑이 사용자 승인 뒤에 한다 (§2).** (`canonical_v2_neon_loader.py`, `canonical_v2_architects_neon_loader.py`, `canonical_v2_tag_stats_build.py`, `vnext_building_images_apply.py`). 서비스·수동 SQL·다른 스크립트로 prod archi_data에 DDL/DML 금지.
+2. **dev 브랜치(`dev-ksangjo`)는 prod에서 reset (owner가 Neon 콘솔에서: Branches → dev-ksangjo → Reset from parent)** — make_db 릴리스 직후 + 최소 주 1회. ⚠ reset하면 role 비밀번호가 prod 값으로 돌아갈 수 있으므로, reset 직후 owner가 dev 비밀번호를 다시 교체하고 새 블록을 전달한다. reset은 브랜치 변경을 전부 버리므로, 실험 DDL은 반드시 마이그레이션/스크립트 파일로 리포에 두고 reset 후 재실행한다. 2026-12-26부터 Neon의 부모 브랜치는 prod가 아니므로, reset은 Neon에 있는 상태로 되돌릴 뿐 AWS에만 넣은 릴리스(예: 2026-12-29의 `building_images`)는 가져오지 않는다. `vnext_preview`도 reset 후 owner가 `tools/vnext_preview_seed.py --dsn-env <DEV_OWNER_URL_VAR> --apply`를 다시 돌린다 (도구가 거부하는 호스트는 옛 Neon production뿐이고 AWS는 알아보지 못한다, `make_web`에 SELECT 권한 자동 부여).
+3. **`user_data` 스키마는 Django 마이그레이션(PR)으로만.** PR merge만으로는 prod가 바뀌지 않는다. prod 반영은 배포 때 `docs/runbooks/deploy.md` §3·§4의 순서로 한다. dev는 `make migrate-local`. 콘솔에서 손으로 ALTER 금지.
+4. **DB를 건드리는 PR merge 전, 그리고 매 릴리스 후 `tools/neon_schema_snapshot.py --dsn-env <DEV_URL_VAR> --compare docs/schema/archi_data.schema.json` 실행** (`building-data/`에서 실행, `make_web` RO 계정으로 충분; exit 2 = drift). drift가 나오면 **멈춘다** — 원인 규명 전 merge/배포 금지.
 5. **매 make_db 릴리스는 `docs/schema/archi_data.schema.json` + `docs/schema/CHANGELOG.md`를 갱신**한다 (행수, corpus_version, 컬럼 변경).
 6. **릴리스 전 스키마는 `vnext_preview` 스키마에만** 둔다. public에 미리 테이블/컬럼을 만들지 않는다.
 
@@ -308,10 +310,10 @@ WHERE canonical_bld_id = %(bld)s ORDER BY sort_order;
 ## 10. ksangjo 시작 체크리스트
 
 - [ ] owner에게 dev-ksangjo 브랜치 endpoint + `make_web`(RO) / `make_web_app` 자격증명을 보안 채널로 받기
-- [ ] archi-tinder `docs/runbooks/local-setup.md`대로 로컬 셋업, `DB_*`·`BUILDINGS_DB_*` HOST가 **dev 브랜치**인지 확인 (prod 호스트 금지)
+- [ ] 저장소 맨 위의 `docs/runbooks/local-setup.md`대로 로컬 셋업, `DB_*`·`BUILDINGS_DB_*` HOST가 **dev 브랜치**인지 확인 (prod 호스트 금지)
 - [ ] `make migrate-local` 후 앱 기동, 샘플 SQL(§6) 몇 개 실행해 행수 확인 (39,478 / 36,673 / 14,216 / 4,348 / 15,655)
 - [ ] §7 Caveats 확인 — 특히 C1(cosine), C2(R4 NULL), C7(이미지 호스트 이전, 해결됨)
-- [ ] PR #431(algo-taste-start), #437(algo-feedback, 마이그레이션 포함) 리베이스 시: 마이그레이션은 `user_data`에만, merge 후 owner가 `make migrate-prod`
+- [ ] 마이그레이션은 `user_data`에만. prod 반영은 배포 때 (§8-3)
 - [ ] DB 관련 PR merge 전 `tools/neon_schema_snapshot.py --compare` 결과 첨부
 - [ ] vNext 실험 코드는 feature flag + `vnext_preview` 스키마로만
 - [ ] 데이터 이상(어휘·ID·이미지) 발견 시 archi_data 직접 수정 말고 owner에게 이슈

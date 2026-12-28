@@ -16,8 +16,8 @@ PRIVACY: `can_follow=false` carries no reason (blocked either way, guest or
 opted-out target and self are indistinguishable) except `reason='verify_required'`
 for a guest REQUESTER (their own state). Nothing here ever reveals that the
 target blocked the requester: `blocked_by_me` is the requester's own action only,
-and `has_conversation` is False for a closed conversation (a block closes it), so a
-target-side block reads exactly like "no conversation".
+and for a closed conversation (a block closes it) `has_conversation` is False and
+`conversation_id` null, so a target-side block reads exactly like "no conversation".
 """
 from django.db import IntegrityError, transaction
 from django.http import Http404
@@ -41,17 +41,21 @@ def follow_status(me, target):
     `has_conversation` is the requester's own info: True only when a messaging
     Conversation exists for the pair and is not closed (closed_at is null). It is
     independent of who follows whom (the peer who does not follow still sees it
-    once they were messaged). Always False for self.
+    once they were messaged). Always False for self. `conversation_id` is that
+    conversation's id, null whenever `has_conversation` is False.
     """
     is_self = me.pk == target.pk
     guest_requester = services.is_guest_account(me)
     conv = None if is_self else messaging_services.find_conversation(me, target)
+    if conv is not None and conv.closed_at is not None:
+        conv = None
     body = {
         'is_following': False if is_self else services.is_following(me, target),
         'is_followed_by': False if is_self else services.is_following(target, me),
         'can_follow': (not is_self) and (not guest_requester) and services.can_follow(me, target),
         'blocked_by_me': False if is_self else messaging_services.has_blocked(me, target),
-        'has_conversation': conv is not None and conv.closed_at is None,
+        'has_conversation': conv is not None,
+        'conversation_id': conv.id if conv is not None else None,
     }
     if guest_requester and not is_self:
         body['reason'] = 'verify_required'
@@ -104,16 +108,15 @@ class UserFollowView(APIView):
 
         try:
             with transaction.atomic():
-                edge = UserFollow.objects.create(follower=me, following=target)
-                # A block committed between can_follow() and the insert would
-                # leave an edge BlockView already swept: re-check and undo.
-                if messaging_services.is_blocked_between(me, target):
-                    edge.delete()
-                    edge = None
+                messaging_services.lock_pair(me, target)
+                # A block may have landed since can_follow(); under the lock none can.
+                blocked = messaging_services.is_blocked_between(me, target)
+                if not blocked:
+                    UserFollow.objects.create(follower=me, following=target)
         except IntegrityError:
             # Concurrent duplicate: treat as already following.
             return Response(follow_status(me, target), status=status.HTTP_200_OK)
-        if edge is None:
+        if blocked:
             return Response({'detail': 'unavailable'}, status=status.HTTP_400_BAD_REQUEST)
         services.evict_follow_counts_cache(me, target)
         return Response(follow_status(me, target), status=status.HTTP_201_CREATED)

@@ -5,6 +5,7 @@
  * Layout: viewport-locked scroll, glassmorphic sticky header (mirrors ProfileHeader).
  */
 import { useNavigate, Outlet, useLocation } from 'react-router-dom'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import PageLogoHeader from '../../components/PageLogoHeader.tsx'
 import PageTopControls from '../../components/PageTopControls.tsx'
@@ -30,6 +31,7 @@ interface ScreenProps {
 
 export default function SettingsPage({ onLogout }: ScreenProps) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/user/me')
   const location = useLocation()
   const { t } = useTranslation()
   const isAdmin = useAdminStatus() === true
@@ -45,7 +47,7 @@ export default function SettingsPage({ onLogout }: ScreenProps) {
           width="narrow"
           chrome={<>
             <PageLogoHeader />
-            <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+            <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
           </>}
           contentStyle={{ padding: '24px 20px' }}
         >

@@ -11,6 +11,7 @@ import { physics } from '../lib/tinderCard.ts'
 import { useCardSize } from '../hooks/useCardSize.ts'
 import { QUESTIONS } from '../constants/assessmentQuestions.ts'
 import { TYPE_CODES } from '../constants/personalityTypes.ts'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { submitAssessment } from '../api/personality.ts'
 import PentagonChart from '../components/PentagonChart.tsx'
@@ -38,6 +39,7 @@ const TOTAL = QUESTIONS.length
 
 export default function AssessmentPage({ onLogout }) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const { t } = useTranslation()
   const { width: CARD_WIDTH } = useCardSize()
 
@@ -230,7 +232,7 @@ export default function AssessmentPage({ onLogout }) {
   // Assessment screen
   return (
     <div className={styles.page}>
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} label={t('assessmentPage.goBack')} />} />
+      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('assessmentPage.goBack')} />} />
 
       {/* Header — Arch|ibe logo + "Tuning taste"-style progress row, matching
           SwipePage's top region (PageLogoHeader -> info row -> 4px track). */}

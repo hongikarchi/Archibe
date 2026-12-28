@@ -20,6 +20,7 @@ import type { NotificationItem, TranslateFn } from '../../types/api.ts'
 import { useNavigate } from 'react-router-dom'
 import { listNotifications, markRead } from '../../api/notifications.ts'
 import { refreshUnreadNotifications } from '../../hooks/useUnreadNotifications.ts'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import { formatTimeAgo } from '../../utils/timeAgo.ts'
 import { deadlineReminderCopy } from '../../utils/contestDeadline.ts'
@@ -119,6 +120,7 @@ interface ScreenProps {
 
 export default function NotificationInboxScreen({ onLogout }: ScreenProps) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/user/me')
   const { t, language } = useTranslation()
 
   const [items, setItems] = useState<NotificationItem[]>([])
@@ -198,7 +200,7 @@ export default function NotificationInboxScreen({ onLogout }: ScreenProps) {
       width="narrow"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
       </>}
       contentStyle={{ padding: '8px 12px 24px' }}
     >

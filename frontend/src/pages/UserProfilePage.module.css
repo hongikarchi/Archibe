@@ -7,6 +7,16 @@
  * color-destructive replaces the legacy #ef4444).
  */
 
+/* ---- Logo on one's own profile ---- */
+
+/* Three controls in the left rail (theme, settings, bell) reach the centered
+   logo on screens narrower than 360px: the logo moves below the rail. */
+@media (max-width: 359px) {
+  .ownLogo {
+    padding-top: 32px;
+  }
+}
+
 /* Tab bar (Boards | Studios | Liked | Created) moved to the shared `Tabs`
  * component — UI-CONSISTENCY-B Phase 2b. */
 

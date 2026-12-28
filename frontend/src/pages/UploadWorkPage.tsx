@@ -16,6 +16,7 @@ import { useCallback, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ImageEditModal from './uploadWork/ImageEditModal.tsx'
 import { presignFiles, uploadToR2, finalizeWork } from '../api/works.ts'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
@@ -57,6 +58,7 @@ const PROGRAM_VALUES = [
 
 export default function UploadWorkPage({ onLogout }) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/user/me')
   const fileInputRef = useRef(null)
   const { t } = useTranslation()
 
@@ -299,7 +301,7 @@ export default function UploadWorkPage({ onLogout }) {
   return (
     <div className={s.page}>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} label={t('uploadWork.header.backAria')} />} />
+      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />} />
 
       {/* ── Success modal overlay ──────────────────────────────────────── */}
       {uploadState === 'processing' && (

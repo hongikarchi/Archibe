@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import styles from './UserProfilePage.module.css'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { getUserProfile, getArchitectProfile } from '../api/client.ts'
 import { updateProject, deleteProject } from '../api/projects.ts'
@@ -56,6 +57,7 @@ function formatBoardDate(iso) {
 export default function UserProfilePage({ onLogout }) {
   const { userId: routeUserId } = useParams()
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const [searchParams] = useSearchParams()
   const location = useLocation()
   // TabBar profile tap while already here stamps location.state.profileRefresh;
@@ -533,7 +535,7 @@ export default function UserProfilePage({ onLogout }) {
           keeps both as direct children of the left rail. !isMe: single back circle in `leading`. */}
       <PageTopControls
         onLogout={onLogout}
-        leading={isMe ? undefined : <PageBackButton inline onClick={() => navigate(-1)} />}
+        leading={isMe ? undefined : <PageBackButton inline onClick={goBack} />}
         trailing={isMe ? (
           <>
           <FloatingIconButton
@@ -573,7 +575,9 @@ export default function UserProfilePage({ onLogout }) {
         ) : undefined}
       />
 
-      <PageLogoHeader padding="20px 16px 0" />
+      <div className={isMe ? styles.ownLogo : undefined}>
+        <PageLogoHeader padding="20px 16px 0" />
+      </div>
 
       {/* Unified responsive container (max-width 1100) */}
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '32px 20px 40px' }}>

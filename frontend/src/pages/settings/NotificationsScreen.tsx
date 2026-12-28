@@ -9,9 +9,9 @@
  * Toggle `locked` is used for the 'security' category (always on, cannot change).
  */
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { getMe, updateMyProfile } from '../../api/client.ts'
 import Toggle from '../../components/Toggle.tsx'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import PageLogoHeader from '../../components/PageLogoHeader.tsx'
 import PageTopControls from '../../components/PageTopControls.tsx'
@@ -27,7 +27,7 @@ interface ScreenProps {
 }
 
 export default function NotificationsScreen({ onLogout }: ScreenProps) {
-  const navigate = useNavigate()
+  const goBack = useGoBack('/settings')
   const { t } = useTranslation()
   const [prefs, setPrefs] = useState(null)   // null = not loaded yet
   const [loading, setLoading] = useState(true)
@@ -102,7 +102,7 @@ export default function NotificationsScreen({ onLogout }: ScreenProps) {
       width="narrow"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
       </>}
       contentStyle={{ padding: '24px 20px' }}
     >

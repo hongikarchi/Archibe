@@ -7,6 +7,7 @@ import EditActionBar from './boardDetail/EditActionBar.tsx'
 import {
   ReportNotice, OwnerMeta, ViewerMeta, OwnerTools, ViewerTools, TitleEdit, EditGrid, DeleteFooter,
 } from './boardReport/BoardReportParts.tsx'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { getProjectRecommendations } from '../api/projects.ts'
 import { reportJobs } from '../hooks/useReportJobs.ts'
@@ -39,6 +40,7 @@ function cardId(card) {
 
 export default function BoardReportPage({ boardId, boardData, onResume, onLogout }) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/people')
   const location = useLocation()
   const locationState = location.state
   const { t, language } = useTranslation()
@@ -191,10 +193,8 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
   function handleBack() {
     if (isOwner) {
       navigate('/user/me', { replace: true, state: { profileRefresh: Date.now() } })
-    } else if (location.key !== 'default') {
-      navigate(-1)
     } else {
-      navigate('/people')
+      goBack()
     }
   }
 

@@ -1,4 +1,4 @@
-# Make Web (archi-tinder) — shared instructions for every worker
+# Archibe (Make Web) — shared instructions for every worker
 
 This file is the **single shared rulebook** for humans, Claude Code and Codex.
 Codex reads it directly. Claude Code loads it through `CLAUDE.md` (`@AGENTS.md`),
@@ -149,7 +149,6 @@ tactical code → foundational correctness over polish.
 | Design decision records (what/why, Korean, `Status:` line) | `docs/decisions/*.md` | admin + session via PR |
 | Operator runbooks | `docs/runbooks/*.md` | admin via PR |
 | Research outputs | `docs/research/` | the session |
-| Project dashboard (generated) | `project/dashboard.html` + `project/state.js` via `tools/gen-state.js` | never hand-edited |
 
 ## Structure
 

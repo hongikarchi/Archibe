@@ -47,8 +47,8 @@ write the feature code yourself in place of the maker.
 7. **browser-verify** skill — SKIP / SMOKE / FEATURE-SCOPED / FULL-SWIPE per the
    changed surface (FULL-SWIPE for recommendation/swipe path). FAIL → one more fix
    cycle if budget remains; ABORTED (drift) → sync and re-run, not a cycle.
-8. **Audit** — `reporter-inline` skill (`Closes #N`, deferred → issues, `node tools/gen-state.js`),
-   committed on the same branch.
+8. **Audit** — `reporter-inline` skill (`Closes #N`, deferred → issues); a changed
+   file is committed on the same branch.
 9. **Publish gate** — default STOP. Open only on a trigger word from `AGENTS.md`
    § Working and publishing or an approved plan that authorizes publishing. Then
    `git-publish` (base=develop). `develop → main` is never done here.

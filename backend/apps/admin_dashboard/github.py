@@ -49,7 +49,7 @@ def fetch_github_state():
     Each independent sub-lookup fails on its own so a partial outage still yields
     whatever succeeded; ``error`` joins the failures (None when all succeeded).
     """
-    repo = getattr(settings, 'GITHUB_REPO', 'hongikarchi/archi-tinder')
+    repo = getattr(settings, 'GITHUB_REPO', 'hongikarchi/Archibe')
     out = {
         'main_sha': None, 'develop_sha': None, 'develop_ahead_by': None,
         'ci': {'develop': None, 'main': None}, 'error': None,

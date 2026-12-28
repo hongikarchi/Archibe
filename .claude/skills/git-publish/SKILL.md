@@ -163,7 +163,7 @@ After successful merge + cleanup:
 ```
 GIT-PUBLISH: MERGED
 PR: #<NUMBER>
-URL: https://github.com/hongikarchi/archi-tinder/pull/<NUMBER>
+URL: https://github.com/hongikarchi/Archibe/pull/<NUMBER>
 Squash SHA: <first 7 chars on develop>
 Branch deleted: remote ✓ + local ✓
 Current local: develop @ <SHA>

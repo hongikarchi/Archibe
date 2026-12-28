@@ -18,7 +18,7 @@ PYTHON := $(shell \
 	elif [ "$$(python3 -c 'print(42)' 2>/dev/null)" = "42" ]; then echo python3; \
 	else echo python; fi)
 
-.PHONY: setup dev backend frontend reset-db dashboard migrate-local test-local migrate-prod hyperparams
+.PHONY: setup dev backend frontend reset-db migrate-local test-local migrate-prod hyperparams
 
 # ── Setup ────────────────────────────────────────────────────────────────────
 setup:
@@ -66,10 +66,6 @@ reset-db:
 # docs/algorithm-hyperparameters.md is generated; CI fails when it is stale.
 hyperparams:
 	$(PYTHON) tools/gen-hyperparams.py
-
-# ── Dashboard (open committed project state view) ──────────────────────────
-dashboard:
-	@command -v open >/dev/null 2>&1 && open project/dashboard.html || echo "Open project/dashboard.html in a browser."
 
 # -- Local DB migrate (DDL via neondb_owner; prompts for pw, nothing persisted) --
 # Local runtime user make_web_app has no DDL (INFRA-DB-1). Applies pending migrations

@@ -602,7 +602,7 @@ ADMIN_EMAILS = frozenset(
 )
 # GitHub REST for the dashboard's deploy/CI panel. Repo is public -> token optional
 # (unauth = 60 req/h per egress IP; results are cached 15 min regardless).
-GITHUB_REPO  = os.getenv('GITHUB_REPO', 'hongikarchi/archi-tinder')
+GITHUB_REPO  = os.getenv('GITHUB_REPO', 'hongikarchi/Archibe')
 GITHUB_TOKEN = os.getenv('GITHUB_TOKEN', '')
 # External-services panel (ADMIN-DASH-2a). READ-ONLY credentials only; empty = that provider's
 # usage block shows "not configured" and no outbound call is made. Never returned or logged.

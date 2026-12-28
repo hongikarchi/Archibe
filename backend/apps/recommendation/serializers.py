@@ -135,7 +135,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             # (e.g. ProjectDetailView, serializer unit tests).
             # Only id/created_at/like count are consumed -- never transfer the
             # 384-dim x N like_vectors blob. jsonb_array_length == len(like_vectors).
-            # SQLite (plain-pytest DB) has no jsonb_array_length: fetch the row.
+            # Any other database (plain pytest runs on SQLite) fetches the row.
             qs = obj.sessions.order_by('-created_at')
             if connection.vendor == 'postgresql':
                 row = (

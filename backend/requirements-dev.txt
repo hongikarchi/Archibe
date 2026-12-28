@@ -1,3 +1,4 @@
 # Dev/tooling dependencies -- not required for production
 optuna>=3.0
 flake8>=7.0  # tools/back-validate.sh
+pytest-xdist==3.9.0  # CI runs the tests in four processes (pytest -n 4)

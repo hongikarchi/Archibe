@@ -70,7 +70,8 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          # Of the dev tools only pytest-xdist, at the version requirements-dev.txt pins.
+          pip install -r requirements.txt pytest-xdist -c requirements-dev.txt
 
       - name: Enable pgvector extension on test DB
         # The pgvector/pgvector image ships the extension binary but Postgres
@@ -93,13 +94,14 @@ jobs:
 
       - name: migrate (set up test schema)
         # `manage.py migrate` as the deploy runs it, on ci_db. The tests do not use
-        # ci_db: pytest-django makes its own test_ci_db and migrates that.
+        # ci_db: pytest-django makes its own test databases and migrates those.
         run: python manage.py migrate
 
       - name: pytest
-        # On test_ci_db in the postgres service container (TEST_ON_POSTGRES above).
+        # Four processes, one per core of the runner. Each makes its own database in
+        # the postgres service container: test_ci_db_gw0 to test_ci_db_gw3.
         timeout-minutes: 15
-        run: python -m pytest -q --tb=short
+        run: python -m pytest -q --tb=short -n 4
 
   frontend:
     name: Frontend (lint + build)

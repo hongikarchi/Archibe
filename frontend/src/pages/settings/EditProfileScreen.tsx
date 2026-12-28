@@ -8,11 +8,11 @@
  * Uses EditCardForm for all fields.
  */
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import type { ProfileEditPatch } from '../../types/api.ts'
 import { getMe } from '../../api/client.ts'
 import { updateMyProfile } from '../../api/profiles.ts'
 import EditCardForm from '../../components/profile/EditCardForm.tsx'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import PageLogoHeader from '../../components/PageLogoHeader.tsx'
 import PageTopControls from '../../components/PageTopControls.tsx'
@@ -26,7 +26,6 @@ interface ScreenProps {
 }
 
 export default function EditProfileScreen({ onLogout }: ScreenProps) {
-  const navigate = useNavigate()
   const { t } = useTranslation()
 
   const [me, setMe] = useState(null)
@@ -91,7 +90,7 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome navigate={navigate} onLogout={onLogout} />}
+      chrome={<ScreenChrome onLogout={onLogout} />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('profileEdit.title')}</PageTitle>
@@ -172,11 +171,12 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome({ navigate, onLogout }: { navigate: (delta: number) => void; onLogout?: () => void }) {
+function ScreenChrome({ onLogout }: { onLogout?: () => void }) {
+  const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
     </>
   )
 }

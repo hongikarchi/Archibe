@@ -11,6 +11,7 @@ import PageTopControls from '../components/PageTopControls.tsx'
 import {
   ReportScope, ReportSection, ReportHeading, ReportTags, ReportRow, ReportCard,
 } from '../components/PersonaReportPage.tsx'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import styles from './BuildingDetailPage.module.css'
 
@@ -20,6 +21,7 @@ const BUILDING_ID_RE = /^[A-Za-z0-9_-]{1,32}$/
 export default function BuildingDetailPage({ onLogout }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const handleBack = useGoBack('/')
   const rawBuildingId = useParams().buildingId
   const buildingId = BUILDING_ID_RE.test(String(rawBuildingId || '')) ? rawBuildingId : null
   const [building, setBuilding] = useState(null)
@@ -93,10 +95,6 @@ export default function BuildingDetailPage({ onLogout }) {
   const detailDescription = building?.metadata?.visual_description || building?.metadata?.description || null
   const atmosphere = building?.metadata?.axis_atmosphere || t('detailB3.noAtmosphere')
   const items = metadataItems(building)
-
-  function handleBack() {
-    navigate(-1)
-  }
 
   if (loading) {
     return (

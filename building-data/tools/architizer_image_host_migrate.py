@@ -118,7 +118,7 @@ def run(dsn_env: str | None, apply: bool, backup_dir: Path) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--dsn-env", help="env var holding the target postgres URL (default: make_db .env = prod)")
+    ap.add_argument("--dsn-env", help="env var holding the target postgres URL (default: the DB that make_db .env names)")
     ap.add_argument("--apply", action="store_true", help="commit (requires --confirm-db-write)")
     ap.add_argument("--confirm-db-write", action="store_true")
     ap.add_argument("--backup-dir", default=str(ROOT / "data" / "reports" / "architizer_host_migrate"))

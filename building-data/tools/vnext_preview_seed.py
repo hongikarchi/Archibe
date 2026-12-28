@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Seed MOCK vnext_preview.building_images rows on a NON-production Neon branch.
+"""Seed MOCK vnext_preview.building_images rows on a Neon development branch.
 
-The vNext serving projection (docs/vnext/BUILDING_IMAGES_DDL.sql) is not
-deployed to production. This tool lets the archi-tinder backend develop
-against the table shape early, on a dev branch, with clearly-labelled MOCK
-data derived from existing canonical_v2_buildings columns:
+The live database is on AWS since 2026-12-26 and holds the real
+public.building_images; Neon is for development only. The MOCK rows stay in
+vnext_preview for comparison, clearly labelled and derived from existing
+canonical_v2_buildings columns:
 
   all_images[].url            -> one row per unique URL (sort_order 0..)
   covers_by_type{slot: url}   -> cover_slot / semantic_type / medium
@@ -13,18 +13,21 @@ data derived from existing canonical_v2_buildings columns:
 Nothing here is a real image classification (engine='mock_preview').
 
 Safety:
-  * --apply requires --dsn-env, and the DSN host must NOT be the production
-    endpoint (ep-broad-hat-a1jaomn7); refused before connecting.
+  * --apply requires --dsn-env and works only on a Neon host (*.neon.tech) that
+    is not the old production endpoint. Everything else is refused before
+    connecting, 127.0.0.1 too: a tunnel to the live database looks like that.
+    The connection itself is checked again by the same rule.
+  * The login that writes to the live database is refused at any address, in a
+    dry-run too.
   * Dry-run is the default: read-only session, derive + check rows, no writes.
-    Without --dsn-env a dry-run reads the make_db .env DB (production)
-    read-only, which is how the derivation is validated against real data.
+    Without --dsn-env a dry-run reads the DB that the make_db .env names.
   * --apply runs in ONE transaction: CREATE SCHEMA IF NOT EXISTS, DDL
     (IF NOT EXISTS), TRUNCATE, batched INSERT, COMMENTs, COMMIT. Re-running is
     idempotent (truncate + reseed). Rows are validated by the Python mirror of
     every DDL constraint before anything is inserted.
 
 Examples:
-  .venv/Scripts/python.exe tools/vnext_preview_seed.py --limit 500             # dry-run vs prod, read-only
+  .venv/Scripts/python.exe tools/vnext_preview_seed.py --limit 500             # dry-run vs the .env DB, read-only
   .venv/Scripts/python.exe tools/vnext_preview_seed.py --dsn-env DEV_DATABASE_URL            # dry-run vs dev branch
   .venv/Scripts/python.exe tools/vnext_preview_seed.py --dsn-env DEV_DATABASE_URL --apply    # write MOCK rows to dev
   .venv/Scripts/python.exe tools/vnext_preview_seed.py --print-ddl
@@ -46,7 +49,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 DDL_PATH = ROOT / "docs" / "vnext" / "BUILDING_IMAGES_DDL.sql"
-PROD_ENDPOINT = "ep-broad-hat-a1jaomn7"
+PROD_ENDPOINT = "ep-broad-hat-a1jaomn7"  # production until 2026-12-26
+NEON_HOST = re.compile(r"[a-z0-9.-]+\.neon\.tech")
+LIVE_LOGIN = "make_db_loader"  # exists only on the live database
 SCHEMA = "vnext_preview"
 TABLE = "building_images"
 INDEX_PREFIX = "vnext_preview_"
@@ -92,26 +97,44 @@ COLUMNS = (
 
 # =========================================================================== safety
 
+def dsn_params(dsn: str) -> dict[str, str]:
+    """The connection settings as the driver itself reads them from a URL or key=value DSN."""
+    from psycopg2 import ProgrammingError
+    from psycopg2.extensions import parse_dsn
+
+    try:
+        return parse_dsn(dsn)
+    except ProgrammingError:  # its message quotes the DSN
+        raise SystemExit("REFUSED: the database address cannot be read (value never printed)") from None
+
+
 def dsn_host(dsn: str) -> str:
-    """Best-effort host extraction from a URL or key=value DSN (no driver needed)."""
-    m = re.match(r"^[a-z][a-z0-9+.-]*://(?:[^@/]*@)?([^/:?,]+)", dsn.strip(), re.I)
-    if m:
-        return m.group(1)
-    m = re.search(r"(?:^|\s)host\s*=\s*'?([^\s']+)", dsn)
-    return m.group(1) if m else ""
+    return dsn_params(dsn).get("host", "")
 
 
 def is_production_dsn(dsn: str) -> bool:
-    """True when the DSN points at production. Checks the parsed host AND the raw
-    string (covers -pooler hosts, multi-host and options-style endpoint ids)."""
-    return PROD_ENDPOINT in dsn_host(dsn).lower() or PROD_ENDPOINT in dsn.lower()
+    """True unless the DSN names one Neon host that is not the old production endpoint.
+    hostaddr would lead past the host name; options can name another endpoint."""
+    params = dsn_params(dsn)
+    return (not NEON_HOST.fullmatch(dsn_host(dsn).lower())
+            or bool(params.get("hostaddr"))
+            or PROD_ENDPOINT in " ".join(params.values()).lower())
+
+
+def refuse_live_login(dsn: str) -> None:
+    if dsn_params(dsn).get("user", "").lower() == LIVE_LOGIN:
+        raise SystemExit(
+            "REFUSED: this login writes to the live database (AWS) and exists only there. "
+            "MOCK rows are for Neon development branches.")
 
 
 def refuse_if_production(dsn: str) -> None:
+    refuse_live_login(dsn)
     if is_production_dsn(dsn):
         raise SystemExit(
-            f"REFUSED: DSN targets the production endpoint ({PROD_ENDPOINT}). "
-            "vnext_preview seeding is for non-production Neon branches only.")
+            "REFUSED: --apply works only on a Neon development branch. The live database is on AWS, "
+            "and a tunnel to it looks like a local address, so every address outside Neon is refused, "
+            "and the old Neon production endpoint too.")
 
 
 # =========================================================================== DDL rewrite
@@ -379,6 +402,7 @@ SELECT canonical_bld_id, all_images, covers_by_type, display_cover_url
 
 def _connect(dsn_env: str | None, readonly: bool):
     import psycopg2
+    from psycopg2.extensions import make_dsn
 
     try:
         from dotenv import load_dotenv
@@ -386,24 +410,25 @@ def _connect(dsn_env: str | None, readonly: bool):
         load_dotenv(ROOT / ".env")
     except ImportError:  # pragma: no cover
         pass
+    check = refuse_live_login if readonly else refuse_if_production
     if dsn_env:
         dsn = os.environ.get(dsn_env)
         if not dsn:
             raise SystemExit(f"env var {dsn_env} is not set (value never printed)")
-        if not readonly:
-            refuse_if_production(dsn)
+        check(dsn)
         conn = psycopg2.connect(dsn)
     else:
         if not readonly:
-            raise SystemExit("REFUSED: --apply requires --dsn-env pointing at a non-production branch")
-        from tools.canonical_v2_neon_loader import _connect as prod_connect
+            raise SystemExit("REFUSED: --apply requires --dsn-env pointing at a Neon development branch")
+        from tools.canonical_v2_neon_loader import _connect as env_connect
 
-        conn = prod_connect()
-    # Belt-and-braces: verify the server-reported host too.
-    host = (getattr(conn, "info", None) and conn.info.host) or ""
-    if not readonly and PROD_ENDPOINT in host.lower():
+        conn = env_connect()
+    # Once more with what the connection really uses: PG* variables and service files count too.
+    try:
+        check(make_dsn(**{**conn.info.dsn_parameters, "host": conn.info.host, "user": conn.info.user}))
+    except BaseException:
         conn.close()
-        raise SystemExit(f"REFUSED: connected host is the production endpoint ({PROD_ENDPOINT})")
+        raise
     if readonly:
         conn.set_session(readonly=True, autocommit=False)
         with conn.cursor() as cur:
@@ -488,7 +513,7 @@ def run(dsn_env: str | None, apply: bool, limit: int | None, batch: int) -> dict
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dsn-env", help="env var holding a NON-production postgres URL")
+    ap.add_argument("--dsn-env", help="env var holding the postgres URL of a Neon development branch")
     ap.add_argument("--apply", action="store_true", help="write (default is read-only dry-run)")
     ap.add_argument("--limit", type=int, help="only the first N publishable buildings (by id)")
     ap.add_argument("--batch", type=int, default=500, help="fetch/insert batch size")
@@ -498,7 +523,7 @@ def main(argv: list[str] | None = None) -> int:
         print(rewrite_ddl(DDL_PATH.read_text(encoding="utf-8")))
         return 0
     if args.apply and not args.dsn_env:
-        raise SystemExit("REFUSED: --apply requires --dsn-env pointing at a non-production branch")
+        raise SystemExit("REFUSED: --apply requires --dsn-env pointing at a Neon development branch")
     result = run(args.dsn_env, args.apply, args.limit, args.batch)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0 if result["checker"] == "PASS" else 1

@@ -4,6 +4,8 @@ from __future__ import annotations
 import copy
 import re
 from collections import Counter
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -90,6 +92,117 @@ def test_allows_dev_branch():
     assert seed.dsn_host(dsn) == "ep-quiet-dev-123456.ap-southeast-1.aws.neon.tech"
     assert not seed.is_production_dsn(dsn)
     seed.refuse_if_production(dsn)
+
+
+NEON_BRANCH = "ep-made-up-000000.ap-southeast-1.aws.neon.tech"
+NOT_A_BRANCH = {
+    "aws": "postgresql://u:p@made-up-name.abc123.ap-northeast-2.rds.amazonaws.com:5432/archi_data",
+    "tunnel": "postgresql://u:p@127.0.0.1:15432/archi_data",
+    "tunnel_keywords": "host=127.0.0.1 port=15432 dbname=archi_data user=u password=p",
+    "localhost": "postgresql://u:p@localhost/archi_data",
+    "old_production": f"postgresql://u:p@{seed.PROD_ENDPOINT}.ap-southeast-1.aws.neon.tech/archi_data",
+    "no_host": "dbname=archi_data user=u password=p",
+    "empty_host": "postgresql:///archi_data",
+    "live_login": f"postgresql://{seed.LIVE_LOGIN}:p@{NEON_BRANCH}/archi_data",
+    "lookalike": "postgresql://u:p@ep-made-up.neon.tech.example.com/archi_data",
+    "second_host": f"postgresql://u:p@{NEON_BRANCH},127.0.0.1/archi_data",
+    "host_in_query": f"postgresql://u:p@{NEON_BRANCH}/archi_data?host=127.0.0.1",
+    "hostaddr": f"postgresql://u:p@{NEON_BRANCH}/archi_data?hostaddr=127.0.0.1",
+    "old_endpoint_in_options": f"postgresql://u:p@{NEON_BRANCH}/archi_data?options=endpoint%3D{seed.PROD_ENDPOINT}",
+}
+
+
+class FakeConnection:
+    def __init__(self, **params):
+        self.info = SimpleNamespace(dsn_parameters=params, host=params.get("host"), user=params.get("user"))
+        self.closed = self.readonly = False
+
+    def close(self):
+        self.closed = True
+
+    def set_session(self, readonly, autocommit):
+        self.readonly = readonly
+
+    def cursor(self):
+        return MagicMock()
+
+
+@pytest.fixture
+def connect(monkeypatch):
+    """psycopg2.connect as a fake; .env is not read."""
+    fake = MagicMock(return_value=FakeConnection(host=NEON_BRANCH, user="u"))
+    monkeypatch.setattr("psycopg2.connect", fake)
+    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **k: False)
+    return fake
+
+
+@pytest.mark.parametrize("dsn", NOT_A_BRANCH.values(), ids=NOT_A_BRANCH)
+def test_apply_stops_before_connecting(monkeypatch, connect, dsn):
+    monkeypatch.setenv("SEED_TEST_DSN", dsn)
+    with pytest.raises(SystemExit, match="REFUSED") as stop:
+        seed.main(["--apply", "--dsn-env", "SEED_TEST_DSN"])
+    connect.assert_not_called()
+    for value in (seed.dsn_host(dsn), seed.LIVE_LOGIN, seed.PROD_ENDPOINT):
+        assert not value or value not in str(stop.value)
+
+
+def test_apply_with_empty_address_stops(monkeypatch, connect):
+    monkeypatch.setenv("SEED_TEST_DSN", "")
+    with pytest.raises(SystemExit):
+        seed.main(["--apply", "--dsn-env", "SEED_TEST_DSN"])
+    connect.assert_not_called()
+
+
+def test_unreadable_address_is_not_printed(monkeypatch, connect):
+    monkeypatch.setenv("SEED_TEST_DSN", "made-up-secret")
+    with pytest.raises(SystemExit, match="REFUSED") as stop:
+        seed.main(["--apply", "--dsn-env", "SEED_TEST_DSN"])
+    connect.assert_not_called()
+    assert "made-up-secret" not in str(stop.value)
+
+
+@pytest.mark.parametrize("dsn", [f"postgresql://u:p@{NEON_BRANCH}/archi_data?sslmode=require",
+                                 f"host={NEON_BRANCH} dbname=archi_data user=u password=p"])
+def test_apply_connects_to_neon_branch(monkeypatch, connect, dsn):
+    monkeypatch.setenv("SEED_TEST_DSN", dsn)
+    conn = seed._connect("SEED_TEST_DSN", readonly=False)
+    connect.assert_called_once_with(dsn)
+    assert not conn.closed and not conn.readonly
+
+
+@pytest.mark.parametrize("params", [
+    {"host": "127.0.0.1", "user": "u"},
+    {"host": "made-up-name.abc123.ap-northeast-2.rds.amazonaws.com", "user": "u"},
+    {"host": f"{seed.PROD_ENDPOINT}.ap-southeast-1.aws.neon.tech", "user": "u"},
+    {"host": NEON_BRANCH, "hostaddr": "127.0.0.1", "user": "u"},
+    {"host": NEON_BRANCH, "user": seed.LIVE_LOGIN},
+    {"host": None, "user": "u"},
+])
+def test_apply_checks_the_connection_again(monkeypatch, connect, params):
+    monkeypatch.setenv("SEED_TEST_DSN", f"postgresql://u:p@{NEON_BRANCH}/archi_data")
+    connect.return_value = conn = FakeConnection(**params)
+    with pytest.raises(SystemExit, match="REFUSED"):
+        seed._connect("SEED_TEST_DSN", readonly=False)
+    assert conn.closed
+
+
+def test_dry_run_refuses_only_the_live_login(monkeypatch, connect):
+    monkeypatch.setenv("SEED_TEST_DSN", NOT_A_BRANCH["tunnel"])
+    connect.return_value = conn = FakeConnection(host="127.0.0.1", user="u")
+    assert seed._connect("SEED_TEST_DSN", readonly=True) is conn and conn.readonly
+    connect.reset_mock()
+    monkeypatch.setenv("SEED_TEST_DSN", NOT_A_BRANCH["live_login"])
+    with pytest.raises(SystemExit, match="REFUSED"):
+        seed._connect("SEED_TEST_DSN", readonly=True)
+    connect.assert_not_called()
+
+
+def test_dry_run_from_env_file_refuses_the_live_login(monkeypatch, connect):
+    conn = FakeConnection(host="127.0.0.1", user=seed.LIVE_LOGIN)
+    monkeypatch.setattr("tools.canonical_v2_neon_loader._connect", lambda: conn)
+    with pytest.raises(SystemExit, match="REFUSED"):
+        seed._connect(None, readonly=True)
+    assert conn.closed
 
 
 def test_apply_without_dsn_env_refused():

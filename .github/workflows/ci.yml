@@ -101,13 +101,7 @@ jobs:
         # Four processes, one per core of the runner. Each makes its own database in
         # the postgres service container: test_ci_db_gw0 to test_ci_db_gw3.
         timeout-minutes: 15
-        run: python -m pytest -q --tb=short -n 4 --durations=20
-
-      - name: Databases left after the tests (temporary)
-        if: always()
-        run: |
-          nproc
-          PGPASSWORD=ci_pass psql -h localhost -U ci_user -d ci_db -c "SELECT datname FROM pg_database"
+        run: python -m pytest -q --tb=short -n 4
 
   frontend:
     name: Frontend (lint + build)

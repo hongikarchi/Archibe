@@ -10,8 +10,8 @@ Path-scoped conventions live next to the code they govern: `backend/AGENTS.md`,
 
 ## What this repo is
 
-React frontend + Django backend. The building corpus comes from a sibling repo
-(Make DB) via a read-only PostgreSQL database. The running code is the source of
+React frontend + Django backend. The building corpus comes from
+`building-data/` (Make DB) via a read-only PostgreSQL database. The running code is the source of
 truth for architecture and API surface — derive it by reading the code.
 
 | Need | Read |

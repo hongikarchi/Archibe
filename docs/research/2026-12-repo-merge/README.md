@@ -240,6 +240,10 @@ the files were not listed line by line.
 
 ### Raw data stays outside the checkout
 
+> **Superseded on 2026-12-29:** the raw data now lies inside the office PC's checkout, in `building-data/data/`, after a second copy went to S3
+> and with the user's approval. Its place: [DATA_LAYOUT.md](../../../building-data/docs/DATA_LAYOUT.md) §0. The danger shown below is
+> still real, so the rule against `git clean` is in [building-data/AGENTS.md](../../../building-data/AGENTS.md). The rest of this section is the advice of 2026-12-25.
+
 Make DB's raw data is the git-ignored folder `data/` in the office PC's `reference-crawling` folder. Part of it cannot be crawled
 again. An earlier version of this plan moved it into `pipeline/data/`. That is unsafe: only `pipeline/.gitignore` hides it there, and
 that file is missing on every branch without the import, and everywhere after a revert.

@@ -4,6 +4,7 @@
  */
 
 import { callApi } from './core.ts'
+import { throwIfVerifyRequired } from './projects.ts'
 
 /**
  * Request presigned R2 PUT URLs for the given files.
@@ -11,8 +12,13 @@ import { callApi } from './core.ts'
  * @returns {Promise<Array<{key: string, url: string}>>}
  */
 export async function presignFiles(files) {
-  const res = await callApi('POST', '/works/presign/', { files })
-  return res.presign_results
+  try {
+    const res = await callApi('POST', '/works/presign/', { files })
+    return res.presign_results
+  } catch (err) {
+    throwIfVerifyRequired(err)
+    throw err
+  }
 }
 
 /**

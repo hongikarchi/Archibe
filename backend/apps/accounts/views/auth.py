@@ -715,41 +715,8 @@ class NaverLoginView(APIView):
     throttle_classes = [NaverLoginThrottle]
 
     def post(self, request):
-        access_token = request.data.get('access_token')
-        if not access_token:
-            return Response({'detail': 'access_token required'}, status=status.HTTP_400_BAD_REQUEST)
-
-        resp = requests.get(
-            'https://openapi.naver.com/v1/nid/me',
-            headers={'Authorization': f'Bearer {access_token}'},
-            timeout=10,
-        )
-        if resp.status_code != 200:
-            return Response({'detail': 'Invalid Naver token'}, status=status.HTTP_401_UNAUTHORIZED)
-
-        info = resp.json().get('response', {})
-        if not info.get('id'):
-            return Response({'detail': 'Invalid Naver response'}, status=status.HTTP_401_UNAUTHORIZED)
-        # SECURITY: Naver's /nid/me API exposes no email-verified field.
-        # We conservatively treat ALL Naver emails as unverified (email_verified=False)
-        # so they never trigger account-linking.  The email is also not stored on
-        # the new account to prevent the reverse-takeover vector.
-        profile = _get_or_create_user(
-            provider='naver',
-            provider_id=info['id'],
-            email=info.get('email'),
-            display_name=info.get('name') or info.get('nickname'),
-            avatar_url=info.get('profile_image'),
-            email_verified=False,
-        )
-        # LOGIN-ONBOARD-1: social login no longer creates accounts.
-        if profile is None:
-            return Response(
-                {'detail': 'signup_required', 'reason': 'no_account'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        logger.info('Naver login: user=%s', profile.pk)
-        return Response(_make_token_response(profile))
+        """Naver sign-in is off: no page offers it."""
+        return Response(status=status.HTTP_404_NOT_FOUND)
 
 
 # -- Dev Login (automated testing only) ------------------------------------

@@ -19,7 +19,6 @@ WRITERS = {
     # calls that hand an address on to _create_social_user
     ('accounts/views/auth.py', 'GoogleLoginView.post'): 1,
     ('accounts/views/auth.py', 'KakaoLoginView.post'): 1,
-    ('accounts/views/auth.py', 'NaverLoginView.post'): 1,
     ('accounts/views/auth.py', 'GuestPromoteView.post'): 1,
     ('accounts/views/auth.py', 'LinkEmailView.post'): 1,
     # always empty

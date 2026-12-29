@@ -10,6 +10,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import IsVerifiedUser
+
 from ..models import Project
 from .. import services
 from ..caches import evict_projects_list, evict_project_detail, evict_user_profile_detail
@@ -46,7 +48,7 @@ def _generation_id(report):
 
 
 class ProjectReportGenerateView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedUser]
     throttle_classes   = [ReportGenerateThrottle]
 
     def post(self, request, pk):
@@ -446,7 +448,7 @@ class ProjectReportImageView(APIView):
     they never overwrite final_report/axis_scores written concurrently by
     ProjectReportGenerateView (which likewise only writes its own columns).
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedUser]
     throttle_classes   = [ReportImageThrottle]
 
     @staticmethod

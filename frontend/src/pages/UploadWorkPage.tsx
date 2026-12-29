@@ -16,6 +16,7 @@ import { useCallback, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ImageEditModal from './uploadWork/ImageEditModal.tsx'
 import { presignFiles, uploadToR2, finalizeWork } from '../api/works.ts'
+import { VerifyRequiredError } from '../api/projects.ts'
 import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
@@ -270,7 +271,7 @@ export default function UploadWorkPage({ onLogout }) {
       setUploadState('processing')
     } catch (err) {
       setUploadState('error')
-      setErrorMsg(err.message || t('uploadWork.error.uploadFailed'))
+      setErrorMsg((!(err instanceof VerifyRequiredError) && err.message) || t('uploadWork.error.uploadFailed'))
     }
   }
 

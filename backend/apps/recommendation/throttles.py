@@ -92,3 +92,15 @@ class PromoteToTasteThrottle(UserRateThrottle):
     """
     scope = 'promote_to_taste'
     rate  = '20/min'
+
+
+class ReportGenerateDayThrottle(UserRateThrottle):
+    """30 report generations per day per account, so that one account cannot use up the day's total."""
+    scope = 'report_generate_day'
+    rate  = '30/day'
+
+
+class ReportImageDayThrottle(UserRateThrottle):
+    """20 report pictures per day per account."""
+    scope = 'report_image_day'
+    rate  = '20/day'

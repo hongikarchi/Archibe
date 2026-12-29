@@ -9,12 +9,13 @@ from apps.recommendation import services
 from apps.recommendation.models import Project
 from apps.recommendation.services.spend import DailySpendReached, take
 from apps.recommendation.taste_start import jev_client
+from apps.works.services import _call_gemini_image
 
 
 @pytest.fixture(autouse=True)
 def totals(settings):
     cache.clear()
-    settings.PAID_CALLS_PER_DAY = {'tags': 1, 'text': 2, 'image': 1}
+    settings.PAID_CALLS_PER_DAY = {'tags': 1, 'text': 2, 'image': 1, 'works': 1}
     yield
     cache.clear()
 
@@ -65,3 +66,28 @@ def test_report_answers_502_when_the_total_is_used_up(auth_client, user_profile)
         res = auth_client.post(f'/api/v1/projects/{board.project_id}/report/generate/', {}, format='json')
     assert res.status_code == 502
     assert not call.called
+
+
+def test_uploaded_works_have_a_total_of_their_own(settings):
+    settings.GEMINI_API_KEY = 'k'
+    take('image')
+    with patch('google.genai.Client'), \
+            patch('apps.recommendation.services._gemini._retry_gemini_call',
+                  return_value=MagicMock(text='{"is_architectural": true}')) as call:
+        assert _call_gemini_image('https://example.com/a.webp') == {'is_architectural': True}
+        assert _call_gemini_image('https://example.com/a.webp') is None
+    assert call.call_count == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('path,limit', [('report/generate/', 30), ('report/generate-image/', 20)])
+def test_one_account_has_a_daily_number_of_reports(auth_client, user_profile, path, limit):
+    board = Project.objects.create(user=user_profile, name='Board', liked_ids=[])
+    url = f'/api/v1/projects/{board.project_id}/{path}'
+    start = datetime(2027, 1, 1).timestamp()
+    seen = []
+    for i in range(limit + 1):  # one every 20 minutes: under the hourly limit
+        with patch('rest_framework.throttling.SimpleRateThrottle.timer', return_value=start + i * 1200):
+            seen.append(auth_client.post(url, {}, format='json').status_code)
+    assert 429 not in seen[:limit]
+    assert seen[limit] == 429

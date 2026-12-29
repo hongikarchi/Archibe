@@ -19,7 +19,9 @@ from ..discovery_feed import DISCOVERY_REPORT_MARK, is_discovery_draft
 from ..report_name import followed_board_name
 from ..report_signature import liked_count, liked_signature
 from ..services.axis_scores import compute_axis_scores
-from ..throttles import ReportGenerateThrottle, ReportImageThrottle
+from ..throttles import (
+    ReportGenerateDayThrottle, ReportGenerateThrottle, ReportImageDayThrottle, ReportImageThrottle,
+)
 from ._shared import _get_profile, _liked_id_only
 
 logger = logging.getLogger('apps.recommendation')
@@ -49,7 +51,7 @@ def _generation_id(report):
 
 class ProjectReportGenerateView(APIView):
     permission_classes = [IsAuthenticated, IsVerifiedUser]
-    throttle_classes   = [ReportGenerateThrottle]
+    throttle_classes   = [ReportGenerateThrottle, ReportGenerateDayThrottle]
 
     def post(self, request, pk):
         profile = _get_profile(request)
@@ -449,7 +451,7 @@ class ProjectReportImageView(APIView):
     ProjectReportGenerateView (which likewise only writes its own columns).
     """
     permission_classes = [IsAuthenticated, IsVerifiedUser]
-    throttle_classes   = [ReportImageThrottle]
+    throttle_classes   = [ReportImageThrottle, ReportImageDayThrottle]
 
     @staticmethod
     def _stored_response(pk):

@@ -255,7 +255,9 @@ REST_FRAMEWORK = {
         'taste_recognize_day': '200/day',
         'project_recommendations': '30/min',
         'report_generate':  '10/hour',
+        'report_generate_day': '30/day',
         'report_image':     '5/hour',
+        'report_image_day': '20/day',
         # Discovery promote-to-taste (registry; effective value = class attr).
         'promote_to_taste': '20/min',
         # MESSAGING (FULL-MESSAGING-1): registry only — effective values are class attrs
@@ -655,7 +657,8 @@ if OPENAI_IMAGE_QUALITY not in _OPENAI_IMAGE_QUALITY_ALLOWED:
 PAID_CALLS_PER_DAY = {
     'tags':  int(os.getenv('PAID_TAG_CALLS_PER_DAY', '5000')),    # taste-start tag recognition
     'text':  int(os.getenv('PAID_TEXT_CALLS_PER_DAY', '1000')),   # reports, board names, reranking
-    'image': int(os.getenv('PAID_IMAGE_CALLS_PER_DAY', '300')),   # report pictures, reading works
+    'image': int(os.getenv('PAID_IMAGE_CALLS_PER_DAY', '300')),   # report pictures
+    'works': int(os.getenv('PAID_WORKS_CALLS_PER_DAY', '300')),   # reading uploaded works
 }
 HF_TOKEN          = os.getenv('HF_TOKEN', '')
 GOOGLE_CLIENT_ID  = os.getenv('GOOGLE_CLIENT_ID', '')

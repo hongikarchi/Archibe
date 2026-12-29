@@ -890,8 +890,10 @@ class TestFinalizeThrottle:
         assert auth_client.post('/api/v1/works/', {}, format='json').status_code == 429
         assert auth_client.get('/api/v1/works/').status_code == 200
 
+        user = User.objects.create_user(username='other')
+        UserProfile.objects.create(user=user, display_name='Other')
         other = APIClient()
-        other.force_authenticate(User.objects.create_user(username='other'))
+        other.force_authenticate(user)
         assert other.post('/api/v1/works/', {}, format='json').status_code == 400
 
     def test_get_does_not_use_up_the_posts(self, auth_client):

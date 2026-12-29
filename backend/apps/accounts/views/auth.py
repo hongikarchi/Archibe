@@ -1185,20 +1185,22 @@ class TokenRefreshView(APIView):
             return Response({'detail': 'refresh required'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             refresh = RefreshToken(refresh_token)
+            user_id = refresh.get(api_settings.USER_ID_CLAIM)
+            if not User.objects.filter(pk=user_id, is_active=True).exists():
+                raise TokenError('no such user')
             data = {'access': str(refresh.access_token)}
-            user_id_from_refresh = refresh.get(api_settings.USER_ID_CLAIM)
             if settings.SIMPLE_JWT.get('ROTATE_REFRESH_TOKENS'):
                 if settings.SIMPLE_JWT.get('BLACKLIST_AFTER_ROTATION'):
                     try:
                         refresh.blacklist()
-                        if user_id_from_refresh is not None:
-                            invalidate_user_cache(user_id_from_refresh)
+                        invalidate_user_cache(user_id)
                     except AttributeError:
                         # token_blacklist app not installed (dev mode without migrations)
                         pass
                 refresh.set_jti()
                 refresh.set_exp()
                 refresh.set_iat()
+                refresh.outstand()  # recorded, so that a password change ends it too
                 data['refresh'] = str(refresh)
             return Response(data)
         except TokenError:

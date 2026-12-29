@@ -648,6 +648,15 @@ _OPENAI_IMAGE_QUALITY_ALLOWED = ('low', 'medium', 'high')
 OPENAI_IMAGE_QUALITY = os.getenv('OPENAI_IMAGE_QUALITY', 'medium')  # low|medium|high
 if OPENAI_IMAGE_QUALITY not in _OPENAI_IMAGE_QUALITY_ALLOWED:
     OPENAI_IMAGE_QUALITY = 'medium'
+
+# Paid AI calls in one day (UTC), all accounts together. Counted in
+# apps.recommendation.services.spend; when a total is used up, the feature
+# answers as it does when the provider is down.
+PAID_CALLS_PER_DAY = {
+    'tags':  int(os.getenv('PAID_TAG_CALLS_PER_DAY', '5000')),    # taste-start tag recognition
+    'text':  int(os.getenv('PAID_TEXT_CALLS_PER_DAY', '1000')),   # reports, board names, reranking
+    'image': int(os.getenv('PAID_IMAGE_CALLS_PER_DAY', '300')),   # report pictures, reading works
+}
 HF_TOKEN          = os.getenv('HF_TOKEN', '')
 GOOGLE_CLIENT_ID  = os.getenv('GOOGLE_CLIENT_ID', '')
 GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')

@@ -155,7 +155,7 @@ def _call_gemini_image(image_url: str):
         from google import genai
         from google.genai import types as genai_types
 
-        from apps.recommendation.services._gemini import _retry_gemini_call
+        from apps.recommendation.services import _retry_gemini_call
 
         client = genai.Client(api_key=api_key)
         model = settings.GEMINI_IMAGE_MODEL or settings.GEMINI_TEXT_MODEL

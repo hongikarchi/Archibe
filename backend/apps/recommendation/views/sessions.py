@@ -8,6 +8,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import HasCurrentConsent
+
 from ..models import AnalysisSession  # noqa: kept here for mock.patch('apps.recommendation.views.sessions.AnalysisSession.objects.create')
 from ..perf_timing import endpoint
 from ._shared import _get_profile
@@ -20,7 +22,7 @@ RC = settings.RECOMMENDATION
 # ── Analysis Sessions ─────────────────────────────────────────────────────────
 
 class SessionCreateView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, HasCurrentConsent]
 
     def post(self, request):
         with endpoint('session_create'):

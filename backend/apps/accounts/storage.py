@@ -24,6 +24,7 @@ import re
 from urllib.parse import urlparse
 
 from django.conf import settings
+from django.db import transaction
 
 logger = logging.getLogger('apps.accounts')
 
@@ -133,7 +134,9 @@ def delete_avatar(url: str) -> None:
 
     Only deletes OUR-stored objects (R2 bucket / local MEDIA). External OAuth
     provider URLs and any key failing the strict regex are skipped (no-op).
-    NEVER raises — callers treat avatar GC as fire-and-forget.
+    NEVER raises — callers treat avatar GC as fire-and-forget. When one of our
+    objects could not be removed, it is written down as a PendingFileDeletion row
+    for `manage.py purge_personal_data` to retry.
 
     The regex (_AVATAR_KEY_RE) is the PRIMARY authorizing gate (blocks path
     traversal + external URLs). The URL prefix only SELECTS the backend.
@@ -155,8 +158,9 @@ def delete_avatar(url: str) -> None:
                     # R2-shaped key but R2 creds absent — cannot issue the delete (no
                     # endpoint/keys). Intentional skip, NOT a wrong-backend dispatch.
                     # Only reachable if the env flipped R2->filesystem after objects were
-                    # stored in R2; the object is left as a (rare) orphan for the sweep job.
-                    logger.debug('Avatar GC skipped (R2 disabled), key=%s', key)
+                    # stored in R2.
+                    logger.warning('Avatar GC postponed (R2 disabled), key=%s', key)
+                    _remember_failed_delete(url)
             return
         # Filesystem shape.
         path = urlparse(url).path                      # /media/avatars/<uuid>.webp
@@ -169,18 +173,72 @@ def delete_avatar(url: str) -> None:
         # else external (OAuth) — skip silently.
     except Exception:
         logger.warning('Avatar GC failed for url=%s', url, exc_info=True)
+        _remember_failed_delete(url)
 
 
-def _delete_r2(key: str) -> None:
+def _remember_failed_delete(url: str) -> None:
+    """Keep track of one of our objects that is still there. Never raises."""
+    if own_avatar(url) is None:
+        return
+    try:
+        from .models import PendingFileDeletion  # noqa: PLC0415
+        # A savepoint: a failed insert must not break the caller's transaction.
+        with transaction.atomic():
+            PendingFileDeletion.objects.create(
+                storage=PendingFileDeletion.STORAGE_AVATAR, key=url)
+    except Exception:
+        logger.warning('Avatar GC: could not record url=%s', url, exc_info=True)
+
+
+def own_avatar(url: str):
+    """('r2' | 'filesystem', key) when `url` is an object WE stored, else None.
+
+    Same rules as delete_avatar: the strict key pattern authorizes, the URL shape
+    picks the backend. An OAuth provider URL is never ours.
+    """
+    if not url:
+        return None
+    base = (settings.AVATAR_PUBLIC_BASE_URL or '').rstrip('/')
+    if base and url.startswith(base + '/'):
+        key = url[len(base) + 1:]
+        return ('r2', key) if _AVATAR_KEY_RE.fullmatch(key) else None
+    path = urlparse(url).path
+    media = settings.MEDIA_URL
+    if media and path.startswith(media):
+        key = path[len(media):]
+        return ('filesystem', key) if _AVATAR_KEY_RE.fullmatch(key) else None
+    return None
+
+
+def delete_avatar_or_raise(url: str, client=None) -> None:
+    """Delete our stored avatar; raise when that cannot be confirmed."""
+    target = own_avatar(url)
+    if target is None:
+        raise ValueError('not a stored avatar URL')
+    backend, key = target
+    if backend == 'filesystem':
+        _delete_filesystem(key)
+    elif settings.AVATAR_R2_ENABLED:
+        _delete_r2(key, client)
+    else:
+        raise RuntimeError('avatar storage is not configured')
+
+
+def make_r2_client(config=None):
     import boto3  # noqa: PLC0415 -- lazy import (mirror _store_r2)
-    s3 = boto3.client(
+    extra = {'config': config} if config is not None else {}
+    return boto3.client(
         's3',
         endpoint_url=settings.R2_ENDPOINT_URL,
         aws_access_key_id=settings.R2_ACCESS_KEY_ID,
         aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
         region_name=settings.R2_REGION,
+        **extra,
     )
-    s3.delete_object(Bucket=settings.R2_AVATAR_BUCKET, Key=key)
+
+
+def _delete_r2(key: str, client=None) -> None:
+    (client or make_r2_client()).delete_object(Bucket=settings.R2_AVATAR_BUCKET, Key=key)
 
 
 def _delete_filesystem(key: str) -> None:

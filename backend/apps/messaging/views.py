@@ -159,8 +159,8 @@ class ConversationListView(MessagingView):
                 'other': user_summary(other),
                 'last_message': last_message_dict(last) if last else None,
                 'last_message_at': c.last_message_at,
-                'unread_count': 0 if c.closed_at else c.unread,
-                'closed': c.closed_at is not None,
+                'unread_count': 0 if c.is_closed else c.unread,
+                'closed': c.is_closed,
             })
         return Response({'results': results})
 
@@ -198,7 +198,7 @@ class ConversationMessagesView(MessagingView):
             msgs.reverse()
         return Response({
             'results': [message_dict(m, viewer=me) for m in msgs],
-            'closed': conv.closed_at is not None,
+            'closed': conv.is_closed,
         })
 
     def post(self, request, conversation_id):
@@ -208,7 +208,7 @@ class ConversationMessagesView(MessagingView):
         with transaction.atomic():
             conv = _get_conversation_or_404(me, conversation_id)
             conv = Conversation.objects.select_for_update().get(pk=conv.pk)
-            if conv.closed_at is not None:
+            if conv.is_closed:
                 return Response({'detail': 'conversation_closed'}, status=status.HTTP_403_FORBIDDEN)
             other = UserProfile.objects.get(pk=conv.other_id(me))
             if services.is_blocked_between(me, other):
@@ -268,7 +268,8 @@ class BlockView(MessagingView):
         if target.pk == me.pk:
             return Response({'detail': 'self_block'}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
-            services.lock_pair(me, target)
+            if not services.lock_pair(me, target):
+                raise Http404()
             Block.objects.get_or_create(blocker=me, blocked=target)
             lo, hi = services.pair(me, target)
             Conversation.objects.filter(

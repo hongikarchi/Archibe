@@ -1,6 +1,16 @@
 /**
  * Small pure helpers shared by the messaging components (FULL-MESSAGING-1).
  */
+import { userHandle } from '../../utils/userIdentity.ts'
+
+/** Name of the other side; a deleted account has none left. */
+export function peerName(
+  other: { handle?: string, display_name?: string, deleted?: boolean } | null | undefined,
+  t: (key: string) => string,
+): string {
+  if (other?.deleted) return t('messaging.deletedUser')
+  return userHandle(other) || t('messaging.unknownUser')
+}
 
 /** Today -> clock time, otherwise a short date. `language` is 'ko' | 'en'. */
 export function formatMessageTime(iso?: string | null, language?: string) {

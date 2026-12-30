@@ -2,7 +2,7 @@ import { useTranslation } from '../../i18n/index.ts'
 import Avatar from '../Avatar.tsx'
 import Skeleton from '../Skeleton.tsx'
 import EmptyState from '../EmptyState.tsx'
-import { badgeLabel, formatMessageTime, previewText } from './messagingUtils.ts'
+import { badgeLabel, formatMessageTime, peerName, previewText } from './messagingUtils.ts'
 import styles from './Messaging.module.css'
 import type { ConversationItem } from '../../types/api.ts'
 import { userHandle } from '../../utils/userIdentity.ts'
@@ -87,7 +87,7 @@ export default function InboxView({
                 <Avatar src={other.avatar_url} name={userHandle(other)} size={40} />
                 <span className={styles.rowMain}>
                   <span className={styles.name} style={{ display: 'block' }}>
-                    {userHandle(other) || t('messaging.unknownUser')}
+                    {peerName(other, t)}
                   </span>
                   <span className={styles.rowPreview} style={{ display: 'block' }}>
                     {conv.closed ? t('messaging.closedBadge') : previewText(conv.last_message)}

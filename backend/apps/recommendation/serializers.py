@@ -34,7 +34,8 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     `final_report` / `analysis_report` / `axis_scores` (_REPORT_ONLY_FIELDS) are
     OWNER-ONLY: non-owners (incl. anonymous) receive null for each and
-    `report_stale` is False. Structural fields and the report image stay public.
+    `report_stale` is False. `raw_query` (the owner's own search sentence) is
+    owner-only too. Structural fields and the report image stay public.
 
     `latest_session_meta` / `latest_session_id` are OWNER-ONLY fields.
     Non-owners (including anonymous callers) always receive null for both.
@@ -180,7 +181,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         }
 
     def to_representation(self, instance):
-        """Persona report text is OWNER-ONLY (the report IMAGE stays public).
+        """Persona report text and raw_query are OWNER-ONLY (the report IMAGE stays public).
 
         For a non-owner (incl. anonymous) the report-derived fields are nulled
         on a shallow copy BEFORE serialising, so (a) the content never reaches
@@ -210,6 +211,8 @@ class ProjectSerializer(serializers.ModelSerializer):
                         }
                     continue
                 instance.__dict__[name] = None
+            # What the owner typed is never shown, shared report or not.
+            instance.__dict__['raw_query'] = None
         return super().to_representation(instance)
 
     def get_report_stale(self, obj):

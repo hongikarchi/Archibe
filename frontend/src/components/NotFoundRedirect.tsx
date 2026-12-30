@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Navigate } from 'react-router-dom'
 import { isOnboardingPending } from '../utils/onboardingFlag.ts'
+import { isConsentPending } from '../hooks/useConsentRequired.ts'
 
 /*
  * NotFoundRedirect — catch-all route. Signed-in users get a one-shot toast and
@@ -16,7 +17,7 @@ interface NotFoundRedirectProps {
 
 export default function NotFoundRedirect({ userId, showToast, message }: NotFoundRedirectProps) {
   const firedRef = useRef(false)
-  const signedIn = Boolean(userId) && !isOnboardingPending()
+  const signedIn = Boolean(userId) && !isOnboardingPending() && !isConsentPending()
 
   useEffect(() => {
     if (!signedIn || firedRef.current) return

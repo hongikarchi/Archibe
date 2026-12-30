@@ -21,12 +21,14 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 from ..authentication import invalidate_user_cache
+from ..consent import consent_error, record_consent
 from ..identity import ensure_unified_identity, suggest_handle as _suggest_handle
 from ..models import UserProfile, SocialAccount
 from ..serializers import (
     UserSerializer, validate_handle_value,
 )
 from rest_framework.exceptions import PermissionDenied, ValidationError as DRFValidationError
+from ..storage import own_avatar
 from ..throttling import (
     GuestLoginThrottle, GuestPromoteThrottle,
     RegisterThrottle, PasswordLoginThrottle, LinkEmailThrottle,
@@ -213,8 +215,8 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
     if social:
         profile = social.user
         # display_name is the user-owned unified ID (== handle): never overwrite.
-        # avatar_url is provider-managed and safe to sync.
-        if avatar_url:
+        # A provider picture is safe to sync; an uploaded one is the user's choice.
+        if avatar_url and not own_avatar(profile.avatar_url):
             profile.avatar_url = avatar_url
             profile.save(update_fields=['avatar_url'])
         return profile
@@ -228,7 +230,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
             profile = getattr(existing_user, 'profile', None)
 
     if profile is not None:
-        if avatar_url:
+        if avatar_url and not own_avatar(profile.avatar_url):
             profile.avatar_url = avatar_url
             profile.save(update_fields=['avatar_url'])
         SocialAccount.objects.get_or_create(
@@ -473,7 +475,9 @@ class GuestPromoteView(APIView):
                     guest_profile,
                     guest_profile.display_name or google_data['display_name'],
                 )
-                guest_profile.avatar_url = google_data.get('avatar_url', '') or guest_profile.avatar_url
+                if not own_avatar(guest_profile.avatar_url):
+                    guest_profile.avatar_url = (
+                        google_data.get('avatar_url', '') or guest_profile.avatar_url)
                 guest_profile.save(
                     update_fields=['is_guest', 'handle', 'display_name', 'avatar_url']
                 )
@@ -665,8 +669,9 @@ class OnboardingView(APIView):
         if profile.consent_accepted_at is not None:
             return Response({'detail': 'already_onboarded'}, status=status.HTTP_409_CONFLICT)
         data = request.data
-        if data.get('consent_accepted') is not True:
-            return Response({'detail': 'consent_required'}, status=status.HTTP_400_BAD_REQUEST)
+        error = consent_error(data)
+        if error:
+            return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
         role = data.get('onboarding_role')
         if role not in VALID_ONBOARDING_ROLES:
             return Response({'detail': 'role_invalid'}, status=status.HTTP_400_BAD_REQUEST)
@@ -685,19 +690,20 @@ class OnboardingView(APIView):
                 {'detail': 'handle_invalid', 'message': msg},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        policy_version = data.get('consent_policy_version', '1.0')
-        if not isinstance(policy_version, str) or not policy_version or len(policy_version) > 10:
-            policy_version = '1.0'
-
-        profile.handle = validated
-        profile.display_name = validated
-        profile.affiliation = _clean_guest_optional_text(data.get('affiliation'), 100)
-        profile.onboarding_role = role
-        profile.consent_accepted_at = timezone.now()
-        profile.consent_policy_version = policy_version
         try:
             with transaction.atomic():
+                # Re-read under a lock: of two concurrent requests only one onboards.
+                profile = UserProfile.objects.select_for_update(no_key=True).get(pk=profile.pk)
+                if profile.consent_accepted_at is not None:
+                    return Response({'detail': 'already_onboarded'}, status=status.HTTP_409_CONFLICT)
+                profile.handle = validated
+                profile.display_name = validated
+                profile.affiliation = _clean_guest_optional_text(data.get('affiliation'), 100)
+                profile.onboarding_role = role
+                profile.consent_accepted_at = timezone.now()
+                profile.consent_policy_version = settings.CONSENT_POLICY_VERSION
                 profile.save()
+                record_consent(profile)
         except IntegrityError:
             return Response(
                 {'detail': 'handle_invalid', 'message': 'ID already taken.'},
@@ -1120,7 +1126,7 @@ class LinkEmailView(APIView):
             profile.save(update_fields=['email_verified_at', 'is_guest'])
 
         invalidate_user_cache(user.id)
-        logger.info('LinkEmailView: email linked profile=%s email=%s', profile.pk, email)
+        logger.info('LinkEmailView: email linked profile=%s', profile.pk)
         return Response(UserSerializer(profile).data, status=status.HTTP_200_OK)
 
 
@@ -1185,8 +1191,15 @@ class TokenRefreshView(APIView):
             return Response({'detail': 'refresh required'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             refresh = RefreshToken(refresh_token)
-            data = {'access': str(refresh.access_token)}
             user_id_from_refresh = refresh.get(api_settings.USER_ID_CLAIM)
+            # A deleted or deactivated user gets no new tokens. Asked before
+            # blacklist(), which would otherwise record the token again.
+            if user_id_from_refresh is None or not User.objects.filter(
+                **{api_settings.USER_ID_FIELD: user_id_from_refresh}, is_active=True,
+            ).exists():
+                return Response({'detail': 'Invalid or expired token'},
+                                status=status.HTTP_401_UNAUTHORIZED)
+            data = {'access': str(refresh.access_token)}
             if settings.SIMPLE_JWT.get('ROTATE_REFRESH_TOKENS'):
                 if settings.SIMPLE_JWT.get('BLACKLIST_AFTER_ROTATION'):
                     try:

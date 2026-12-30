@@ -205,6 +205,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
+# -- Legal / privacy -------------------------------------------------------
+# Version of the terms of service and privacy policy a user has to accept. The
+# frontend sends the same value (a frontend test compares the two).
+CONSENT_POLICY_VERSION = '2.0'
+# How long a user report is kept; `manage.py purge_personal_data` deletes older ones.
+REPORT_RETENTION_DAYS = 3 * 365
+
 # -- REST Framework --------------------------------------------------------
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -244,6 +251,8 @@ REST_FRAMEWORK = {
         'link_email': '5/min',
         # AUTH-CRITICAL: set/change-password brute-force guard (current_password check).
         'set_password': '5/min',
+        # Account deletion (registry; effective value = class attr).
+        'account_delete': '5/hour',
         # FRONT-AVATAR-1: avatar upload is expensive (Pillow + R2 PUT); tight rate.
         'avatar_upload': '10/min',
         # HIGH-THROTTLE-1: LLM-endpoint throttles (audit 2026-07-17) — provider-
@@ -573,6 +582,12 @@ MESSAGING_ENABLED = os.getenv('MESSAGING_ENABLED', 'false').lower() == 'true'
 # Independent of MESSAGING_ENABLED (opening a conversation needs both; block/report
 # stay reachable when either is on). Schema/migrations are applied regardless.
 FOLLOW_ENABLED = os.getenv('FOLLOW_ENABLED', 'false').lower() == 'true'
+
+# Whether account deletion and purge_personal_data delete stored objects. ON in
+# production only (deploy/server/settings.py): a database copied from production
+# has the same profile ids, so elsewhere a deletion could remove real files.
+# While off, the removals stay queued in PendingFileDeletion.
+ACCOUNT_FILE_DELETION_ENABLED = os.getenv('ACCOUNT_FILE_DELETION_ENABLED', 'false').lower() == 'true'
 
 # ADMIN-DASH-1: in-app admin dashboard allow-list. Comma-separated emails, stripped +
 # lowercased; empty/unset -> empty set -> IsAdminOperator denies everyone. Team members are

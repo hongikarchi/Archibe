@@ -29,7 +29,8 @@ interface SaveBoardModalProps {
 
 export default function SaveBoardModal({ projectId, finalReport, onSaved, onClose }: SaveBoardModalProps) {
   const { t, language } = useTranslation()
-  const defaultName = localizeReport(finalReport, language)?.persona_type || t('board.defaultName')
+  const suggestedName = localizeReport(finalReport, language)?.persona_type
+  const defaultName = suggestedName || t('board.defaultName')
 
   const [name, setName] = useState(defaultName)
   // FRONT-PEOPLE-FEED-1 (2026-09-03): defaults to public.
@@ -128,6 +129,7 @@ export default function SaveBoardModal({ projectId, finalReport, onSaved, onClos
         {/* Board name input */}
         <label className={styles.label} htmlFor="save-board-name">
           {t('board.nameLabel')}
+          {!!suggestedName && name === suggestedName && <span> · {t('ai.suggestedName')}</span>}
         </label>
         <input
           id="save-board-name"

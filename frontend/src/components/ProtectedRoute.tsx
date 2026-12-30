@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { isOnboardingPending } from '../utils/onboardingFlag.ts'
+import { isConsentPending } from '../hooks/useConsentRequired.ts'
 
 interface ProtectedRouteProps {
   userId?: number | string | null
@@ -11,5 +12,7 @@ export default function ProtectedRoute({ userId, children }: ProtectedRouteProps
   if (!userId) return <Navigate to="/login" replace />
   // Social login users who have not finished onboarding (e.g. reloaded mid-flow).
   if (isOnboardingPending()) return <Navigate to="/onboarding" replace />
+  // Accounts made before the current terms agree to them first.
+  if (isConsentPending()) return <Navigate to="/consent" replace />
   return children as ReactElement
 }

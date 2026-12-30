@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import EmailValidator, URLValidator
 from rest_framework import serializers
 
+from .consent import has_current_consent
 from .models import PersonalityProfile, UserProfile
 
 
@@ -33,11 +34,12 @@ class UserSerializer(serializers.ModelSerializer):
     has_password = serializers.SerializerMethodField()
     is_admin     = serializers.SerializerMethodField()
     onboarding_required = serializers.SerializerMethodField()
+    consent_required = serializers.SerializerMethodField()
 
     class Meta:
         model  = UserProfile
         fields = [
-            'onboarding_required',
+            'onboarding_required', 'consent_required',
             'user_id', 'display_name', 'avatar_url', 'providers', 'theme', 'font',
             'language', 'is_guest', 'onboarding_role', 'consent_accepted_at', 'handle',
             'notifications', 'role', 'affiliation',
@@ -47,6 +49,10 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_onboarding_required(self, obj):
         return obj.consent_accepted_at is None
+
+    def get_consent_required(self, obj):
+        """Onboarded, but the current policy version is not on record."""
+        return obj.consent_accepted_at is not None and not has_current_consent(obj)
 
     def get_providers(self, obj):
         return list(obj.social_accounts.values_list('provider', flat=True))

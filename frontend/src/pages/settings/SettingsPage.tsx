@@ -20,6 +20,8 @@ const ROWS = [
   { key: 'account',       labelKey: 'settings.rows.account.label',        hintKey: 'settings.rows.account.hint',        path: '/settings/account' },
   { key: 'notifications', labelKey: 'settings.rows.notifications.label',  hintKey: 'settings.rows.notifications.hint',  path: '/settings/notifications' },
   { key: 'appearance',    labelKey: 'settings.rows.appearance.label',     hintKey: 'settings.rows.appearance.hint',     path: '/settings/appearance' },
+  { key: 'terms',         labelKey: 'legal.terms',                        hintKey: null,                                path: '/terms' },
+  { key: 'privacy',       labelKey: 'legal.privacy',                      hintKey: null,                                path: '/privacy' },
 ]
 
 // ADMIN-DASH-1: shown only when GET /auth/me/ says is_admin === true.

@@ -20,11 +20,14 @@ from django.utils import timezone
 
 class Conversation(models.Model):
     # Normalized pair: user_a_id < user_b_id (enforced by CheckConstraint).
+    # NULL = that account was deleted; the other side keeps the history (read only).
     user_a = models.ForeignKey(
-        'accounts.UserProfile', on_delete=models.CASCADE, related_name='conversations_as_a',
+        'accounts.UserProfile', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='conversations_as_a',
     )
     user_b = models.ForeignKey(
-        'accounts.UserProfile', on_delete=models.CASCADE, related_name='conversations_as_b',
+        'accounts.UserProfile', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='conversations_as_b',
     )
     last_message_at = models.DateTimeField(null=True, blank=True, db_index=True)
     a_last_read_at = models.DateTimeField(null=True, blank=True)
@@ -49,6 +52,11 @@ class Conversation(models.Model):
 
     def other_id(self, profile):
         return self.user_b_id if profile.pk == self.user_a_id else self.user_a_id
+
+    @property
+    def is_closed(self):
+        """Closed by a block, or one side no longer exists."""
+        return self.closed_at is not None or self.user_a_id is None or self.user_b_id is None
 
     def last_read_field(self, profile):
         return 'a_last_read_at' if profile.pk == self.user_a_id else 'b_last_read_at'
@@ -117,8 +125,10 @@ class Report(models.Model):
         (TARGET_PROFILE, 'Profile'),
     ]
 
+    # NULL = the reporter's account was deleted; the report is kept until it expires.
     reporter = models.ForeignKey(
-        'accounts.UserProfile', on_delete=models.CASCADE, related_name='reports_made',
+        'accounts.UserProfile', null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='reports_made',
     )
     target_type = models.CharField(max_length=10, choices=TARGET_CHOICES)
     # user/profile -> auth user id (as exposed by the API); message -> Message pk.

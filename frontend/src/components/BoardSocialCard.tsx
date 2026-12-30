@@ -45,6 +45,7 @@ import {
   photoCardTitleStyle,
 } from './photoCardShell.ts'
 import styles from './BoardSocialCard.module.css'
+import AiLabel from './AiLabel.tsx'
 
 function HeartIcon({ size }: { size: number }) {
   return (
@@ -159,6 +160,7 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
             </div>
           )}
           <div style={photoCardScrimStyle} />
+          {image && <AiLabel kind="image" short onPhoto style={{ position: 'absolute', top: 8, left: 8, pointerEvents: 'none' }} />}
 
           <button
             ref={openRef}

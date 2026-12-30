@@ -108,7 +108,8 @@ class UserFollowView(APIView):
 
         try:
             with transaction.atomic():
-                messaging_services.lock_pair(me, target)
+                if not messaging_services.lock_pair(me, target):
+                    raise Http404()
                 # A block may have landed since can_follow(); under the lock none can.
                 blocked = messaging_services.is_blocked_between(me, target)
                 if not blocked:

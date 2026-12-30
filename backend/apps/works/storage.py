@@ -21,6 +21,9 @@ from django.conf import settings
 
 logger = logging.getLogger('apps.works')
 
+# Lifetime of a signed upload URL.
+UPLOAD_URL_SECONDS = 600
+
 _EXTENSIONS = {'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png'}
 
 
@@ -83,12 +86,12 @@ def generate_presigned_put(key: str, content_type: str, content_length: int) -> 
             'ContentType': content_type,
             'ContentLength': content_length,
         },
-        ExpiresIn=600,
+        ExpiresIn=UPLOAD_URL_SECONDS,
     )
     return {'url': url, 'key': key}
 
 
-def _make_s3_client():
+def _make_s3_client(config=None):
     """Create a boto3 S3 client configured for the Works R2 bucket.
 
     Extracted so callers that verify multiple keys can build one client and
@@ -98,12 +101,14 @@ def _make_s3_client():
     """
     import boto3  # noqa: PLC0415 -- lazy import intentional (see module docstring)
 
+    extra = {'config': config} if config is not None else {}
     return boto3.client(
         's3',
         endpoint_url=settings.R2_ENDPOINT_URL,
         aws_access_key_id=settings.R2_ACCESS_KEY_ID,
         aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
         region_name=settings.R2_REGION,
+        **extra,
     )
 
 

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import styles from './BoardCover.module.css'
+import AiLabel from '../../components/AiLabel.tsx'
 
 /**
  * BoardCover — cover card for BoardDetailPage (FULL-REPORT-UI-1 WP4,
@@ -158,6 +159,8 @@ function OwnerChips({ chips }: { chips: OwnerChipsConfig }) {
 
 interface BoardCoverProps {
   imageUrl?: string | null
+  aiImage?: boolean
+  aiTitle?: boolean
   alt?: string
   title?: ReactNode
   meta?: ReactNode
@@ -173,7 +176,7 @@ interface BoardCoverProps {
 }
 
 export default function BoardCover({
-  imageUrl, alt, title, meta, rightSlot,
+  imageUrl, aiImage = false, aiTitle = false, alt, title, meta, rightSlot,
   titleEditable = false, titleDraft = '', onTitleDraftChange, onTitleCommit, onTitleCancel,
   titleSaving = false, titleLabel,
   ownerChips = null,
@@ -227,6 +230,8 @@ export default function BoardCover({
         display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12,
       }}>
         <div style={{ minWidth: 0, flex: titleEditable ? 1 : undefined }}>
+        {aiImage && <AiLabel kind="image" onPhoto style={{ marginBottom: 6 }} />}
+        {aiTitle && !aiImage && <AiLabel onPhoto style={{ marginBottom: 6 }} />}
         {titleEditable ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 4px' }}>
             <input

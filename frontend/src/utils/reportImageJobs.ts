@@ -21,7 +21,7 @@
  *   200 { image_data, mime_type }            -> done
  *   202 { status:'in_progress', retry_after } -> another request is generating;
  *       re-POST after retry_after (each POST counts against 5/hour — no tight poll)
- *   400/404/429 -> terminal, no retry (throttle / nothing to render)
+ *   400/403/404/429 -> terminal, no retry (throttle / refused / nothing to render)
  *   other errors -> one silent automatic retry, then 'error'
  * regenerate(id) sends {regenerate:true} on EVERY POST, including 202 re-POSTs: a plain
  * POST would return the OLD stored image immediately. All POSTs of one regenerate job
@@ -35,7 +35,7 @@
 // throttle is 5/hour and every POST counts; each POST may hold ~25s server-side.
 const MAX_POSTS_PER_JOB = 3
 const DEFAULT_RETRY_AFTER_S = 5
-const NO_RETRY_STATUSES = new Set([400, 401, 404, 429])
+const NO_RETRY_STATUSES = new Set([400, 401, 403, 404, 429])
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms))
 

@@ -17,7 +17,7 @@ class Project(models.Model):
     disliked_ids    = models.JSONField(default=list)   # list[str] — building_ids only, no intensity
     saved_ids       = models.JSONField(default=list)   # DEPRECATED/UNUSED: bookmark feature removed; column kept until DB cleanup (issue #463)
     filters         = models.JSONField(default=dict)
-    raw_query       = models.TextField(null=True, blank=True)  # original user search text, shown on public Board
+    raw_query       = models.TextField(null=True, blank=True)  # original user search text, owner-only
     analysis_report = models.JSONField(null=True, blank=True)
     final_report    = models.JSONField(null=True, blank=True)
     report_image      = models.TextField(null=True, blank=True)   # base64 image data

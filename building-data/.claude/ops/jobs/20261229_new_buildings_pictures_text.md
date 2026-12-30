@@ -13,30 +13,39 @@ Results: `data/new_buildings_v1/` in the main checkout (git-ignored).
 | Possibly the same building (`possible_same_as`) | 2,512 pairs inside the set, 1,114 with a building the app has already, 412 with one that waits for a merge decision |
 | Sample for the first 100 picture sets and the texts | `random.Random("new-buildings-text-v1").sample(sorted ids, 100)` |
 
-## Pictures: running
+## Pictures: done
 
 | Run | Buildings | Pictures | Not fetched | Pictures/s |
 |---|---|---|---|---|
 | 10 | 10 | 93 | 0 | 3.5 |
 | 100 | 100 | 1,236 | 0 | 3.9 |
-| all | 46,460 | 627,874 | running | 3.93 |
+| all | 46,460 | 627,874 | 12, then 9 after the second try | 4.0 |
 
 Looked at the best pictures of the 100: classes and covers are right, except two covers that show a person or a hand
 instead of the building.
 
-- Started 2026-12-29 04:00, process 16900 (it restarts its worker after a crash, not after a clean stop). 626,638
-  pictures at 3.93 a second are about 44 hours: end around 2026-12-31 00:30.
-- Log `data/new_buildings_v1/pictures.log`, progress `data/new_buildings_v1/pictures/progress.json` (every 10 minutes).
-- Resume, also after a restart of the computer (the same command; finished buildings are skipped):
-  `<python> -X utf8 data/new_buildings_v1/code/tools/vnext_new_buildings.py pictures --data data --out data/new_buildings_v1 --detach`
-  from `building-data/` of the main checkout.
-- `<python>` is the one of the `vnext-vision` environment (Python 3.12, torch, transformers, scikit-learn) in the `venvs`
-  folder of the user's home, with the picture model in the Hugging Face cache.
-- Checked on the running process: interpreter, packages and code (`data/new_buildings_v1/code`, a copy) lie in no
-  worktree. **Still, do not archive the worktree of `feature/claude-new-buildings-pictures` before the run is over.**
-- It stops by itself on 5 blocked requests (401/403/429) or 50 failed ones among the last 200, on a 12-hour outage, and
-  below 60 GB of free disk. A `STOP` file in `pictures/` stops it cleanly.
-- Next: `vnext_new_buildings.py finish --out data/new_buildings_v1`, check numbers and SHA-256 into #541, copy to the store.
+- Run 2026-12-29 04:00 to 2026-12-30 23:38, without a restart or a stop by the site.
+- The last step, a second try for passing failures, then crashed (`KeyError: 'http_status'`: the row of a file that
+  arrived but cannot be read has no such field), and the restarts repeated it. The run was ended by hand; no result was
+  lost. The step now fetches only the failed pictures, into `pictures_retry/`, and `finish` puts them in. The 3 pictures
+  with HTTP 502 came on the second try.
+- The 9 left are `decode_error`: 8 PNG files above the size limit of the image library (179 million pixels) and one
+  unreadable file. They stay failed.
+
+| Check | Number |
+|---|---|
+| Sorted + failed = target | 627,865 + 9 = 627,874 |
+| Low confidence | 111,091 (17.7 %) |
+| Buildings with a default cover | 45,621 of 46,767; 307 of the others have no picture, 839 no suitable one |
+| Covers by tier 1 / 2 / 3 / 4 / 5 / 6 | 23,920 / 4,036 / 9,037 / 7,835 / 201 / 592 |
+| Buildings without an outside photograph | 18,793 (40.2 %), the 307 included |
+
+| Result file (`data/new_buildings_v1/results/`) | Bytes | SHA-256 |
+|---|---|---|
+| `pictures.jsonl` | 380,246,987 | `c3c46c2cb8af7a99f18cf9d8033a52e05b5065b5f4aaf1db69672d9b76cd7c2d` |
+| `covers.jsonl` | 23,123,775 | `48e4563efb7b8333de30afdd04c2677c2385d005f1aa30d091d20176ef6d944a` |
+
+Copy of the results: folder `new-buildings-v1/` of the raw data store.
 
 ## Texts: done
 

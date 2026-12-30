@@ -12,6 +12,7 @@ sample first, then a fixed random order, so the runs of 10, 100 and all building
 `pictures` is the engine of tools/vnext_s3_full_local.py, unchanged: same request rate (4 a second), same labels, same
 kept copies, same checkpoint. The same command resumes it. It stops by itself when the site blocks, when errors rise
 or when the disk fills up. A STOP file in <out>/pictures stops it cleanly; delete the file before resuming.
+At the end it fetches the pictures with a passing failure once more, only those, into <out>/pictures_retry.
 
 `finish` writes the results: pictures.jsonl, covers.jsonl and manifest.json in <out>/results. The default cover is the
 first of the local COVERS v1.1 rank. A picture the last run would have sent to an AI service carries `low_confidence`.
@@ -237,15 +238,26 @@ def latest_rows(engine, out: Path):
             yield b, rows[b], ranks[b], part
 
 
-def retry_pass(engine, out: Path, make_runner) -> dict | None:
-    """Fetch the buildings with a passing failure (network, server error, block) once more."""
-    superseded = {}
-    for building, rows, _, part in latest_rows(engine, out):
-        if any(r["status"] != "ok" and (r["retryable"] or r["http_status"] in BLOCK_CODES) for r in rows):
-            superseded[building] = {"part": part, "stats": engine.building_stats(rows)}
-    if not superseded:
-        return None
-    return make_runner(list(superseded), retry_tag="retry" + time.strftime("%Y%m%d%H%M%S"), superseded=superseded).run()
+def passing_failures(engine, out: Path, buildings: dict) -> dict[str, list]:
+    """{building: its pictures with a passing failure (network, server error, block)}, as in `buildings`"""
+    found = {}
+    for building, rows, _, _ in latest_rows(engine, out):
+        # a file that arrived and cannot be read has no http_status in its row
+        again = {r["img_idx"] for r in rows
+                 if r["status"] != "ok" and (r["retryable"] or r.get("http_status") in BLOCK_CODES)}
+        if again:
+            found[building] = [p for p in buildings[building] if p[0] in again]
+    return found
+
+
+def with_retried(engine, rows: list[dict], cover: dict, retried: dict[int, dict]) -> tuple[list[dict], dict]:
+    """A building's rows with the pictures that came the second time, and its cover rank over all of them."""
+    if not any(r["img_idx"] in retried for r in rows):
+        return rows, cover
+    rows = [retried.get(r["img_idx"], r) for r in rows]
+    ok = [r for r in rows if r["status"] == "ok"]
+    return rows, cover | {"ranked": engine.cv.rank_building(
+        [{"idx": r["img_idx"], "labels": r["labels"], "P": r["P"]} for r in ok])}
 
 
 def cmd_pictures(a) -> int:
@@ -273,7 +285,7 @@ def cmd_pictures(a) -> int:
     engine.atomic_write_json(out / "run_manifest.json", {"config": config, "config_sha256": config_sha, "parity": parity})
     stopped = []
 
-    def make_runner(chosen, **kw):
+    def make_runner(chosen, folder=out, pictures=buildings):
         def trip(reason):
             print(f"[{engine.now_s()}] stopping: {reason}", flush=True)
             stopped.append(reason)
@@ -281,20 +293,23 @@ def cmd_pictures(a) -> int:
             runner.breaker.dead = True  # unfinished buildings are dropped, not recorded as failed
             runner.breaker.healthy.set()
         runner = engine.Runner(
-            out, buildings, chosen, embedder=embedder, predictor=predictor, cam_t=predictor.cam_t,
+            folder, pictures, chosen, embedder=embedder, predictor=predictor, cam_t=predictor.cam_t,
             cover_A=pre["cover_rule"]["A_top1_min"], cover_M=pre["cover_rule"]["M_margin_min"],
             getter=SiteGuard(engine.http_get, trip), fetch_workers=a.fetch_workers,
             min_free_bytes=MIN_FREE_GB << 30, config_sha256=config_sha, sha_tags={"config": config_sha[:16]},
-            log=lambda s: print(s, flush=True), fsync_copies=True, **kw)
+            log=lambda s: print(s, flush=True), fsync_copies=True)
         runner.breaker.getter = engine.http_get  # its few test requests in an outage are not counted as errors
         return runner
 
-    first = make_runner(selection)
-    progress = first.run()
-    if first.stop_reason is None and a.limit is None:
-        progress = retry_pass(engine, out, make_runner) or progress
-    print(json.dumps({"stopped": stopped or first.stop_reason, "totals": progress["totals"]}), flush=True)
-    return STOPPED if stopped or first.stop_reason else 0
+    run = make_runner(selection)
+    result = {"totals": run.run()["totals"]}
+    if run.stop_reason is None and a.limit is None:
+        again = passing_failures(engine, out, buildings)
+        if again:
+            run = make_runner(list(again), a.out / "pictures_retry", again)
+            result["retry"] = run.run()["totals"]
+    print(json.dumps({"stopped": stopped or run.stop_reason} | result), flush=True)
+    return STOPPED if stopped or run.stop_reason else 0
 
 
 def supervise(command: list[str]) -> int:
@@ -358,9 +373,11 @@ def cmd_finish(a) -> int:
     info = {b["vnx_id"]: b for b in map(json.loads, open(a.out / "buildings.jsonl", encoding="utf-8"))}
     count, errors, covers = Counter(), Counter(), []
     dst.mkdir(exist_ok=True)
+    again = a.out / "pictures_retry"
+    retried = {r["img_idx"]: r for _, rows, _, _ in latest_rows(engine, again) for r in rows} if again.exists() else {}
     with open(dst / "pictures.jsonl", "w", encoding="utf-8", newline="\n") as f:
         for b, rows, rank, _ in latest_rows(engine, src):
-            pictures, cover = finished_building(info[b], rows, rank)
+            pictures, cover = finished_building(info[b], *with_retried(engine, rows, rank, retried))
             covers.append(cover)
             for p in pictures:
                 count[p["status"]] += 1

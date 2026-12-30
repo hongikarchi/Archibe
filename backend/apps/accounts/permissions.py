@@ -20,7 +20,7 @@ from .consent import has_current_consent
 
 
 class IsVerifiedUser(BasePermission):
-    """Deny access to guest (is_guest=True) users.
+    """Deny access to guest (is_guest=True) users and to users without a profile.
 
     Returns 403 with:
         {'detail': 'verify_required', 'reason': 'guest_not_allowed'}
@@ -31,10 +31,8 @@ class IsVerifiedUser(BasePermission):
     def has_permission(self, request, view):
         if not request.user or not request.user.is_authenticated:
             return False
-        try:
-            return not request.user.profile.is_guest
-        except Exception:
-            return True  # no profile — let IsAuthenticated handle it
+        profile = getattr(request.user, 'profile', None)
+        return profile is not None and not profile.is_guest
 
 
 class HasCurrentConsent(BasePermission):

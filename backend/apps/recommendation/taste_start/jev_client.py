@@ -12,6 +12,8 @@ import logging
 import requests
 from django.conf import settings
 
+from apps.recommendation.services.spend import DailySpendReached, take
+
 logger = logging.getLogger('apps.recommendation')
 
 
@@ -33,6 +35,10 @@ def call_jev(state, questions):
         'model': getattr(settings, 'JEV_MODEL', 'jev-latest'),
         'questions': questions,
     }
+    try:
+        take('tags')
+    except DailySpendReached as exc:
+        raise JevUnavailable('daily total reached') from exc
     logger.debug('JEV request (%d questions)', len(questions))
     try:
         resp = requests.post(

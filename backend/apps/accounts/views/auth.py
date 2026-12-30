@@ -1212,6 +1212,7 @@ class TokenRefreshView(APIView):
                 refresh.set_jti()
                 refresh.set_exp()
                 refresh.set_iat()
+                refresh.outstand()  # recorded, so that a password change ends it too
                 data['refresh'] = str(refresh)
             return Response(data)
         except TokenError:

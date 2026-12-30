@@ -370,7 +370,10 @@ class _Client:
         self.c = APIClient()
         if authed:
             from django.contrib.auth.models import User
-            self.c.force_authenticate(user=User(id=987654, username='taste-test'))
+            from apps.accounts.models import UserProfile
+            user = User(id=987654, username='taste-test')
+            UserProfile(user=user, is_guest=False)  # sets user.profile
+            self.c.force_authenticate(user=user)
 
     def post(self, *a, **kw):
         return self.c.post(*a, **kw)

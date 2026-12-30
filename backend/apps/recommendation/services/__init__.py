@@ -32,7 +32,8 @@ from ..engine import _dictfetchall  # noqa: F401
 # ---------------------------------------------------------------------------
 # _gemini: low-level Gemini client + retry (no sibling deps)
 # ---------------------------------------------------------------------------
-from ._gemini import _get_client, _retry_gemini_call  # noqa: F401
+from ._gemini import _get_client  # noqa: F401
+from .spend import counted_call as _retry_gemini_call  # noqa: F401  -- counts, then _gemini's retry
 from ._gemini import generate_content_with_fallback, _is_model_unavailable  # noqa: F401
 from ._gemini import _GEMINI_MAX_RETRIES, _GEMINI_RETRY_DELAY  # noqa: F401
 # BACK-LLM-PROVIDER-1: always-Gemini client for the image path (report_image.py

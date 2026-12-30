@@ -316,6 +316,8 @@ class UserProfileSelfUpdateSerializer(serializers.ModelSerializer):
         """
         if not isinstance(value, dict):
             raise serializers.ValidationError('external_links must be an object.')
+        if len(value) > 10 or any(len(str(k)) > 40 for k in value):
+            raise serializers.ValidationError('external_links has too many or too long names.')
 
         _CONTROL_RE = re.compile(r'[\n\r\x00]')
         _INSTAGRAM_RE = re.compile(r'^[A-Za-z0-9._]{1,30}$')

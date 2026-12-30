@@ -156,6 +156,7 @@ def _call_gemini_image(image_url: str):
         from google.genai import types as genai_types
 
         from apps.recommendation.services._gemini import _retry_gemini_call
+        from apps.recommendation.services.spend import take
 
         client = genai.Client(api_key=api_key)
         model = settings.GEMINI_IMAGE_MODEL or settings.GEMINI_TEXT_MODEL
@@ -171,6 +172,7 @@ def _call_gemini_image(image_url: str):
         # client.models.generate_content call — the raw SDK can hang 30-40s
         # with no timeout, and every other Gemini call site in the repo goes
         # through this guard (see apps.recommendation.services._gemini).
+        take('works')  # a total of its own: report pictures cannot use it up
         response = _retry_gemini_call(
             client.models.generate_content,
             model=model,

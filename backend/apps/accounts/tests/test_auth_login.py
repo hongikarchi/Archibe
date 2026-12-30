@@ -451,6 +451,33 @@ class TestSetPassword:
         assert new_refresh_resp.status_code == 200
 
     @pytest.mark.django_db
+    @pytest.mark.parametrize('renewals', [0, 1, 3])
+    def test_set_password_ends_every_earlier_session(self, renewals):
+        profile = _make_profile(username='renewed1', handle='renewed1', is_guest=False, password='Old-Passw0rd!')
+        refresh = str(RefreshToken.for_user(profile.user))
+        client = APIClient()
+        for _ in range(renewals):
+            refresh = client.post('/api/v1/auth/token/refresh/', {'refresh': refresh}, format='json').json()['refresh']
+        client.force_authenticate(profile.user)
+        res = client.post(
+            self.ENDPOINT, {'current_password': 'Old-Passw0rd!', 'password': 'Str0ngNewP@ss!'}, format='json')
+        assert res.status_code == 200
+        assert APIClient().post(
+            '/api/v1/auth/token/refresh/', {'refresh': refresh}, format='json').status_code == 401
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize('gone', ['deleted', 'inactive'])
+    def test_refresh_needs_an_active_user(self, gone):
+        user = _make_profile(username='gone1', handle='gone1', is_guest=False, password='Old-Passw0rd!').user
+        refresh = str(RefreshToken.for_user(user))
+        if gone == 'deleted':
+            user.delete()
+        else:
+            User.objects.filter(pk=user.pk).update(is_active=False)
+        assert APIClient().post(
+            '/api/v1/auth/token/refresh/', {'refresh': refresh}, format='json').status_code == 401
+
+    @pytest.mark.django_db
     def test_set_password_throttle_429_after_five_calls(self, db):
         """More than 5 set-password calls per minute → 429 Too Many Requests."""
         profile = _make_profile(username='throttletest', handle='throttletesthandle',

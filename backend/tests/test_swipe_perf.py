@@ -175,8 +175,8 @@ class TestExistenceCheckSkip:
 def _fresh_settings_module():
     """Re-execute config/settings.py from disk.
 
-    backend/conftest.py rewrites settings.DATABASES to SQLite for DB tests, so
-    the live settings object may not reflect what production would load.
+    backend/conftest.py points settings.DATABASES at the test database, so the
+    live settings object may not reflect what production would load.
     """
     import importlib.util
     import config.settings as mod

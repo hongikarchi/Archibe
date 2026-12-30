@@ -17,9 +17,9 @@ Test matrix:
   VER-2  _get_or_create_user, UNVERIFIED email matching existing user → returns
          None (no new account created, no link).  [LOGIN-ONBOARD-1 changed]
   VER-2b _get_or_create_user, brand-new provider_id + no email match → None.
-  VER-3  GoogleLoginView POST with access_token, verified email matching
-         existing user → links (endpoint-level test; mocks requests.get).
-  VER-4  GoogleLoginView POST with access_token, UNVERIFIED email matching
+  VER-3  GoogleLoginView POST with code, verified email matching
+         existing user → links (endpoint-level test; mocks the code exchange).
+  VER-4  GoogleLoginView POST with code, UNVERIFIED email matching
          existing user → 404 signup_required (no create).  [LOGIN-ONBOARD-1 changed]
   VER-4b GoogleLoginView POST, brand-new Google account (no existing user at all)
          → 404 signup_required.  [LOGIN-ONBOARD-1 new]
@@ -28,7 +28,7 @@ Test matrix:
 """
 
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 from django.contrib.auth.models import User
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -145,21 +145,19 @@ def test_google_login_view_verified_email_links_existing():
         user=existing_user, display_name='Legit User',
     )
 
-    userinfo_response = MagicMock()
-    userinfo_response.status_code = 200
-    userinfo_response.json.return_value = {
-        'sub': 'google_sub_legit',
+    google_info = {
+        'provider_id': 'google_sub_legit',
         'email': 'legit@example.com',
         'email_verified': True,
-        'name': 'Legit Google',
-        'picture': 'https://example.com/pic.jpg',
+        'display_name': 'Legit Google',
+        'avatar_url': 'https://example.com/pic.jpg',
     }
 
     client = APIClient()
-    with patch('apps.accounts.views.auth.requests.get', return_value=userinfo_response):
+    with patch('apps.accounts.views.auth._exchange_google_code', return_value=google_info):
         resp = client.post(
             '/api/v1/auth/social/google/',
-            {'access_token': 'fake_access_token'},
+            {'code': 'fake_code'},
             format='json',
         )
 
@@ -189,21 +187,19 @@ def test_google_login_view_unverified_email_creates_separate():
     )
     UserProfile.objects.create(user=existing_user, display_name='Victim2')
 
-    userinfo_response = MagicMock()
-    userinfo_response.status_code = 200
-    userinfo_response.json.return_value = {
-        'sub': 'google_sub_unverified',
+    google_info = {
+        'provider_id': 'google_sub_unverified',
         'email': 'victim2@example.com',
         'email_verified': False,
-        'name': 'Attacker2',
-        'picture': '',
+        'display_name': 'Attacker2',
+        'avatar_url': '',
     }
 
     client = APIClient()
-    with patch('apps.accounts.views.auth.requests.get', return_value=userinfo_response):
+    with patch('apps.accounts.views.auth._exchange_google_code', return_value=google_info):
         resp = client.post(
             '/api/v1/auth/social/google/',
-            {'access_token': 'fake_access_token'},
+            {'code': 'fake_code'},
             format='json',
         )
 
@@ -222,21 +218,19 @@ def test_google_login_view_unverified_email_creates_separate():
 @pytest.mark.django_db
 def test_google_login_view_brand_new_creates():
     """GoogleLoginView: completely new Google user (no existing account) → 404 signup_required."""
-    userinfo_response = MagicMock()
-    userinfo_response.status_code = 200
-    userinfo_response.json.return_value = {
-        'sub': 'google_sub_brandnew',
+    google_info = {
+        'provider_id': 'google_sub_brandnew',
         'email': 'brandnew@example.com',
         'email_verified': True,
-        'name': 'Brand New',
-        'picture': '',
+        'display_name': 'Brand New',
+        'avatar_url': '',
     }
 
     client = APIClient()
-    with patch('apps.accounts.views.auth.requests.get', return_value=userinfo_response):
+    with patch('apps.accounts.views.auth._exchange_google_code', return_value=google_info):
         resp = client.post(
             '/api/v1/auth/social/google/',
-            {'access_token': 'fake_access_token'},
+            {'code': 'fake_code'},
             format='json',
         )
 

@@ -5,38 +5,53 @@
  * 설계: docs/decisions/2026-10-09-contest-real-data.md §3 (D4 D5 D9 D10 D11), §4-4
  *
  * 위에서 아래: 상단바 -> D-n 배지·제목·주최처 -> 정보 카드(포스터 썸네일 + 주제·마감·
- * 요약, 포스터가 없으면 폴백 카드) -> 출처 줄 -> 관심 등록.
+ * 요약, 포스터가 없으면 폴백 카드) -> 출처 줄 -> 관심 등록 -> 관심 있는 사람.
  *
  * 포스터는 hotlink 만 한다(D4): 내려받지도, 프록시·캐시·재호스팅하지도 않는다.
  * API 가 준 모든 href/src 는 렌더 시점에 safeHttpUrl 를 다시 통과한다.
- * 추천(관심 있는 사람)·모집 중인 팀 섹션은 가짜 유저 방지(D10)를 위해 이 화면에서
- * 제거됐다 — 실제 데이터와 함께 후속 PR 에서 돌아온다.
+ * 관심 있는 사람(D10)은 실제 데이터만 보여준다: 내 성향 벡터가 있으면 팀 적합도
+ * 순(점수는 표시하지 않음), 없으면 서버 순서. 사람이 없거나 불러오지 못하면 섹션
+ * 자체를 그리지 않는다. 모집 중인 팀 섹션은 아직 없다.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from '../i18n/index.ts'
 import PageShell from '../components/PageShell.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTitle from '../components/PageTitle.tsx'
+import SectionTitle from '../components/SectionTitle.tsx'
+import Avatar from '../components/Avatar.tsx'
 import EmptyState from '../components/EmptyState.tsx'
 import Skeleton from '../components/Skeleton.tsx'
 import DeadlineBadge from '../components/contests/DeadlineBadge.tsx'
 import PosterLightbox from '../components/contests/PosterLightbox.tsx'
 import {
   getContest,
+  getContestInterested,
   addContestInterest,
   removeContestInterest,
 } from '../api/contests.ts'
+import { getMyPersonality } from '../api/personality.ts'
 import { VerifyRequiredError } from '../api/projects.ts'
 import { useNow } from '../hooks/useNow.ts'
 import { CONTEST_TABS, formatKstDateTime, formatKstDate } from '../utils/contestDeadline.ts'
 import { safeHttpUrl } from '../utils/safeUrl.ts'
+import { sortByFit } from '../utils/teamFit.ts'
+import { atHandle } from '../utils/userIdentity.ts'
+import { TYPE_CODES } from '../constants/personalityTypes.ts'
+import type { ContestInterestedPerson } from '../types/api.ts'
 import styles from './CompetitionDetailPage.module.css'
 
 const TOAST_MS = 3000
+
+/** My [axis_1..axis_5], or null when there is no usable assessment. */
+function myVectorFrom(profile): number[] | null {
+  const v = [1, 2, 3, 4, 5].map(i => profile?.[`axis_${i}`])
+  return v.every(n => Number.isFinite(n)) ? v : null
+}
 
 export default function CompetitionDetailPage({ onLogout }) {
   const navigate = useNavigate()
@@ -57,6 +72,7 @@ export default function CompetitionDetailPage({ onLogout }) {
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [pending, setPending] = useState(false)             // interest request in flight
   const [toast, setToast] = useState(null)
+  const [interestedPeople, setInterestedPeople] = useState<{ list: ContestInterestedPerson[]; byFit: boolean } | null>(null)
   const thumbRef = useRef(null)
   const toastTimer = useRef(null)
 
@@ -91,6 +107,31 @@ export default function CompetitionDetailPage({ onLogout }) {
       })
     return () => { cancelled = true }
   }, [competitionId, reloadKey])
+
+  // Keyed on the id, not the contest object: toggling interest must not refetch.
+  // Both calls settle before anything shows, so the order never jumps.
+  const readyContestId = contest?.id
+  useEffect(() => {
+    let cancelled = false
+    setInterestedPeople(null)
+    if (readyContestId == null) return
+    Promise.all([
+      getContestInterested(readyContestId),
+      getMyPersonality().then(myVectorFrom, () => null),
+    ])
+      .then(([data, myVector]) => {
+        const results = data?.results
+        const valid = Array.isArray(results)
+          && results.every(p => Number.isInteger(p?.user_id) && typeof p.display_name === 'string')
+        if (cancelled || !valid) return
+        setInterestedPeople({
+          list: myVector ? sortByFit<ContestInterestedPerson>(results, myVector) : results,
+          byFit: Boolean(myVector),
+        })
+      })
+      .catch(() => {})   // optional section: a failed call just leaves it out
+    return () => { cancelled = true }
+  }, [readyContestId])
 
   function retry() {
     setStatus('loading')
@@ -327,6 +368,33 @@ export default function CompetitionDetailPage({ onLogout }) {
         <p className={styles.interestCount}>
           {t('contest.detail.interestCount', { count: interestCount })}
         </p>
+      )}
+
+      {/* ── 관심 있는 사람 ── */}
+      {interestedPeople && interestedPeople.list.length > 0 && (
+        <section className={styles.people}>
+          <SectionTitle as="h3">{t('contest.detail.interestedHeading')}</SectionTitle>
+          {interestedPeople.byFit && interestedPeople.list.length > 1 && (
+            <p className={styles.peopleCaption}>{t('contest.detail.interestedFitCaption')}</p>
+          )}
+          <ul className={styles.peopleList}>
+            {interestedPeople.list.map(person => (
+              <li key={person.user_id}>
+                <Link className={styles.personRow} to={`/user/${person.user_id}`}>
+                  <Avatar src={safeHttpUrl(person.avatar_url)} name={person.display_name} size={40} />
+                  <span className={styles.personText}>
+                    <span className={styles.personName}>{atHandle(person)}</span>
+                    <span className={styles.personType}>
+                      {TYPE_CODES.includes(person.type_code)
+                        ? t(`personality.types.${person.type_code}`)
+                        : t('personality.typeFallback')}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {lightboxOpen && showPoster && (

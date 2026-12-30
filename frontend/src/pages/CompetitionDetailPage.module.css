@@ -287,6 +287,78 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── Interested people — row values follow the messaging inbox row ──────── */
+
+.people {
+  margin: 24px 0;
+}
+
+.peopleCaption {
+  margin: 4px 0 0;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.peopleList {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 8px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+.personRow:hover {
+  background: var(--color-surface);
+}
+
+.personRow:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: -2px;
+}
+
+.personText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.personName,
+.personType {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personName {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+}
+
+.personType {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .personRow {
+    transition: none;
+  }
+}
+
 /* ── Inline error (DESIGN.md §8.9 tier 2) ───────────────────────────────── */
 
 .inlineError {

@@ -197,7 +197,7 @@ api() {
         docker stop -t 30 api >/dev/null
         docker rename api api-previous
     fi
-    docker run -d --name api --network archi --restart unless-stopped "${LOG_LIMIT[@]}" -p 8000:8000 --env-file /run/archi/api.env "$1" >/dev/null
+    docker run -d --name api --network archi --restart unless-stopped "${LOG_LIMIT[@]}" -p 8000:8000 --env-file /run/archi/api.env -e GIT_COMMIT="${1##*:}" "$1" >/dev/null
     if healthy; then
         docker images -q "${1%:*}" | xargs -r docker rmi >/dev/null 2>&1 || true   # those in use, now or as the previous one, refuse
         return

@@ -4,8 +4,8 @@
 set -u
 cd "$(dirname "$0")" || exit 1
 copy=$(mktemp -d) root=$(git rev-parse --show-toplevel)
-git -C ../.. archive HEAD deploy backend/aws-move backend/trial-init.sql | tar x -C "$copy"   # only what is committed: no .env
-python stub-templates.py "$(cygpath -m "$copy")/deploy"
+git -C ../.. archive HEAD deploy backend/aws-move backend/trial-init.sql | tar -xf - -C "$copy"   # only what is committed: no .env
+"$(command -v python || command -v python3)" stub-templates.py "$(cygpath -m "$copy" 2>/dev/null || echo "$copy")/deploy"
 PATH=$PWD/fake:$PATH
 # shellcheck source=deploy/test/fake-aws.sh
 . ./fake-aws.sh

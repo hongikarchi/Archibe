@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dump the authoritative per-id override columns from LIVE Neon (read-only).
+"""Dump the authoritative per-id override columns from the live DB (read-only).
 
 Regenerates remediation_overrides_rem2026q2.jsonl from current production state so the
 artifact sync (apply_overrides_to_artifact.py) bakes ALL applied remediations — including

@@ -19,6 +19,7 @@ import {
   isGuestProfileReady,
   idLoginErrorKey,
   shouldPromptGoogleLink,
+  socialLoginErrorKey,
 } from './loginFlow.ts'
 
 // ---------------------------------------------------------------------------
@@ -266,4 +267,15 @@ describe('hasGoogleLogin', () => {
   test('true result confirms GoogleOAuthProvider is present, safe to mount hook', () => {
     assert.equal(hasGoogleLogin('123456789.apps.googleusercontent.com'), true)
   })
+})
+
+// ---------------------------------------------------------------------------
+// Social login failures
+// ---------------------------------------------------------------------------
+test('socialLoginErrorKey: a throttle and a staff account have a sentence, the rest is the page\'s own', () => {
+  const throttled = { status: 429, data: { detail: 'Request was throttled.' } }
+  assert.equal(socialLoginErrorKey(throttled), 'login.error.tooManyTries')
+  assert.equal(socialLoginErrorKey({ status: 403, data: { detail: 'use_google' } }), 'login.useGoogle')
+  assert.equal(socialLoginErrorKey({ status: 401, data: { detail: 'kakao_auth_failed' } }), null)
+  assert.equal(socialLoginErrorKey(undefined), null)
 })

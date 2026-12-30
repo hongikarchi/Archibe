@@ -233,7 +233,7 @@ class UserSavedStudiosView(APIView):
             cur.execute(
                 """
                 SELECT DISTINCT ON (unnested_id) unnested_id AS architect_id,
-                       cover_image_url_default
+                       COALESCE(NULLIF(display_cover_url, ''), cover_image_url_default)
                 FROM canonical_v2_buildings,
                      unnest(architect_canonical_ids) AS unnested_id
                 WHERE unnested_id = ANY(%s)

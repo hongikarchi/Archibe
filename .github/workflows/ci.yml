@@ -14,6 +14,9 @@ jobs:
     # time, before pytest-django can call into conftest.py's setdefault, so
     # they must be set in the CI environment rather than only in conftest.
     env:
+      # Run the database tests on the postgres service below, as production does.
+      # Without it they run on SQLite (backend/tests/database.py).
+      TEST_ON_POSTGRES: '1'
       DJANGO_SETTINGS_MODULE: config.settings
       DJANGO_SECRET_KEY: ci-secret-key-not-for-production
       DB_HOST: localhost
@@ -36,14 +39,8 @@ jobs:
       DEV_LOGIN_SECRET: ci-test-secret
       GEMINI_API_KEY: ci-test-gemini-key
     services:
-      # Postgres with pgvector pre-installed. Some tests (notably under
-      # backend/tests/test_sessions.py and test_topic*) bypass the SQLite
-      # in-memory override declared in conftest.py and connect directly to
-      # the configured DB; PR #10 cycle 1 empirically proved the SQLite
-      # fixture isn't load-bearing for those test paths (237 passed / 346
-      # errors all "Connection refused on 5432" until PG service was added).
-      # Local dev runs against a live PG so those tests "passed" without the
-      # override ever firing — false signal.
+      # Postgres with pgvector pre-installed: every database test runs here
+      # (TEST_ON_POSTGRES above).
       postgres:
         image: pgvector/pgvector:pg16
         env:
@@ -67,13 +64,13 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          cache: pip
-          cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          # uv installs the same packages as pip, faster. It sits outside the Python that runs the tests.
+          pip install --target "$RUNNER_TEMP/uv" uv==0.14.0
+          # Of the dev tools only pytest-xdist, at the version requirements-dev.txt pins.
+          "$RUNNER_TEMP/uv/bin/uv" pip install --system --compile-bytecode -r requirements.txt pytest-xdist -c requirements-dev.txt
 
       - name: Enable pgvector extension on test DB
         # The pgvector/pgvector image ships the extension binary but Postgres
@@ -95,17 +92,15 @@ jobs:
         run: python manage.py makemigrations --check --dry-run
 
       - name: migrate (set up test schema)
-        # Tests using @pytest.mark.django_db get fresh test DBs from pytest-django,
-        # but tests bypassing that fixture connect directly to ci_db with whatever
-        # schema is current. Run migrations to populate that schema.
+        # `manage.py migrate` as the deploy runs it, on ci_db. The tests do not use
+        # ci_db: pytest-django makes its own test databases and migrates those.
         run: python manage.py migrate
 
       - name: pytest
-        # Tests connect to localhost:5432 (the postgres service container).
-        # Pytest-django manages its own test DB lifecycle for tests using the
-        # `db` fixture; tests that bypass it use ci_db directly.
+        # Four processes, one per core of the runner. Each makes its own database in
+        # the postgres service container: test_ci_db_gw0 to test_ci_db_gw3.
         timeout-minutes: 15
-        run: python -m pytest -q --tb=short
+        run: python -m pytest -q --tb=short -n 4
 
   frontend:
     name: Frontend (lint + build)

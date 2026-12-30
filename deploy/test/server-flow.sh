@@ -113,7 +113,9 @@ migrate)
     same 'its settings are for root only' "$(docker exec archi-setup-server stat -c '%a %U' /run/archi/migrate.env)" '600 root'
     expect 0 'healthy: new' api $images:new
     same 'Kakao comes back to the site' "$(docker exec archi-setup-server docker exec api printenv KAKAO_REDIRECT_URIS)" https://site.example.com/auth/kakao/callback
-    expect 0 'healthy: two' api-back ;;
+    same 'it knows its commit' "$(docker exec archi-setup-server docker exec api printenv GIT_COMMIT)" new
+    expect 0 'healthy: two' api-back
+    same 'and so does the previous one' "$(docker exec archi-setup-server docker exec api printenv GIT_COMMIT)" two ;;
 back)
     for name in neon-owner neon-owner-buildings; do forget $name; done
     expect 1 'the secret archi/neon-owner is needed' back-buildings

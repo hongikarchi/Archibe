@@ -48,8 +48,15 @@ Loaded on top of the root `AGENTS.md` when working under `backend/`.
 
 ## Tests and checks
 - `./tools/back-validate.sh [app]` = flake8 → migration check → pytest (what the
-  maker agents run). `make test-local ARGS="-x -k foo"` = CI-shape pytest on real
-  Postgres+pgvector as `neondb_owner` (plain `pytest` fails: runtime role has no
-  CREATEDB). CI (`.github/workflows/ci.yml`) is the canonical gate.
+  maker agents run). CI (`.github/workflows/ci.yml`) is the canonical gate.
+- Plain `python -m pytest` runs every app on SQLite in memory: no server, no `.env`.
+  `TEST_ON_POSTGRES=1` runs the same tests on the PostgreSQL (with pgvector) named by
+  `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`, in a
+  database `test_<DB_NAME>` it creates and drops; CI does this in four processes
+  (`-n 4`, pytest-xdist), a database each. It stops at once
+  unless `DB_HOST` is `localhost` or `127.0.0.1`. The switch is in `tests/database.py`;
+  an app's `tests/conftest.py` never touches `DATABASES`.
+- Locks (`select_for_update`), races and PostgreSQL-only SQL are tested only with the
+  switch on. For a unique or CHECK rule use `refused_by` (`tests/database.py`).
 - A model change needs a migration file in the same PR (`makemigrations --check`
   runs in CI). Migration numbering is guarded by the pre-push hook.

@@ -26,11 +26,12 @@ from ..models import UserProfile, SocialAccount
 from ..serializers import (
     UserSerializer, validate_handle_value,
 )
-from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError as DRFValidationError
 from ..throttling import (
     GuestLoginThrottle, GuestPromoteThrottle,
     RegisterThrottle, PasswordLoginThrottle, LinkEmailThrottle,
     SetPasswordThrottle, CheckHandleThrottle,
+    GoogleLoginThrottle, KakaoLoginThrottle, NaverLoginThrottle, TokenRefreshThrottle,
 )
 from apps.notifications.services import notify_security, record_device_and_maybe_notify
 
@@ -52,10 +53,13 @@ logger = logging.getLogger('apps.accounts')
 #   - new account creation: email stored ONLY when email_verified=True
 #     (unverified address stored → reverse-takeover: a later verified login
 #      for that address matches the attacker's account)
+#   - an address that belongs to a staff account: only Google links to it; any
+#     other provider gets 403 `use_google`, with no link and no new account
 #
 # Per-provider status:
 #   Google → `email_verified` boolean in /oauth2/v3/userinfo (reliable)
-#   Kakao  → `kakao_account.is_email_verified` (may be absent → default False)
+#   Kakao  → `kakao_account.is_email_verified` AND `is_email_valid` (false = the
+#            address expired, another Kakao account uses it); absent → False
 #   Naver  → no verified field in /nid/me → always False (conservative)
 # ---------------------------------------------------------------------------
 
@@ -178,6 +182,14 @@ def _create_social_user(provider, provider_id, email, display_name, avatar_url,
     return profile
 
 
+def _require_google_for_staff(provider, email, email_verified):
+    """Answer 403 `use_google` when a non-Google login brings a staff account's address."""
+    if provider == 'google' or not (email and email_verified):
+        return
+    if User.objects.filter(email__iexact=email, is_staff=True).exists():
+        raise PermissionDenied('use_google')
+
+
 def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
                         email_verified=False):
     """Find, link, or CREATE the UserProfile for a social login (never None).
@@ -192,6 +204,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
 
     Branch (i)  - existing SocialAccount: always safe.
     Branch (ii) - email match: runs ONLY when email AND email_verified=True.
+                  A staff account's address: Google only, else PermissionDenied.
     Branch (iii)- create new user + profile + SocialAccount (atomic; one retry
                   with a fresh handle suggestion on IntegrityError).
     """
@@ -207,6 +220,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
         return profile
 
     # (ii) email-match account linking - ONLY when provider confirms email ownership
+    _require_google_for_staff(provider, email, email_verified)
     profile = None
     if email and email_verified:
         existing_user = User.objects.filter(email=email).first()
@@ -236,6 +250,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
         ).first()
         if social:
             return social.user
+        _require_google_for_staff(provider, email, email_verified)
         return _create_social_user(
             provider, provider_id, email, display_name, avatar_url, email_verified,
         )
@@ -502,51 +517,19 @@ class GuestPromoteView(APIView):
 class GoogleLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [GoogleLoginThrottle]
 
     def post(self, request):
-        access_token = request.data.get('access_token')
         code = request.data.get('code')
-
-        if code and not access_token:
-            try:
-                info = _exchange_google_code(code)
-            except ValueError as exc:
-                logger.warning('Google code exchange failed: %s', exc)
-                return Response(
-                    {'detail': 'Google token exchange failed'},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-        elif access_token:
-            try:
-                resp = requests.get(
-                    'https://www.googleapis.com/oauth2/v3/userinfo',
-                    headers={'Authorization': f'Bearer {access_token}'},
-                    timeout=10,
-                )
-            except requests.RequestException as exc:
-                logger.error('Google userinfo network error: %s', exc)
-                return Response(
-                    {'detail': 'Google network error'},
-                    status=status.HTTP_502_BAD_GATEWAY,
-                )
-            if resp.status_code != 200:
-                logger.warning('Google userinfo failed: status=%d', resp.status_code)
-                return Response(
-                    {'detail': 'Failed to validate Google token'},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-            raw = resp.json()
-            info = {
-                'provider_id':    raw['sub'],
-                'email':          raw.get('email', ''),
-                'display_name':   raw.get('name', ''),
-                'avatar_url':     raw.get('picture', ''),
-                'email_verified': bool(raw.get('email_verified', False)),
-            }
-        else:
+        if not code:
+            return Response({'detail': 'code required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            info = _exchange_google_code(code)
+        except ValueError as exc:
+            logger.warning('Google code exchange failed: %s', exc)
             return Response(
-                {'detail': 'access_token or code required'},
-                status=status.HTTP_400_BAD_REQUEST,
+                {'detail': 'Google token exchange failed'},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         # SECURITY: email_verified gates email linking / storage.
@@ -622,8 +605,11 @@ def _exchange_kakao_code(code, redirect_uri):
     return {
         'provider_id':    str(info['id']),
         'email':          account.get('email') or '',
-        # SECURITY: default False so unverified addresses never link/store.
-        'email_verified': bool(account.get('is_email_verified', False)),
+        # SECURITY: both must be true; an absent field counts as false.
+        'email_verified': (
+            account.get('is_email_verified') is True
+            and account.get('is_email_valid') is True
+        ),
         'display_name':   profile.get('nickname') or props.get('nickname') or '',
         'avatar_url':     profile.get('profile_image_url') or '',
     }
@@ -632,6 +618,7 @@ def _exchange_kakao_code(code, redirect_uri):
 class KakaoLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [KakaoLoginThrottle]
 
     def post(self, request):
         code = request.data.get('code')
@@ -725,43 +712,11 @@ class OnboardingView(APIView):
 class NaverLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [NaverLoginThrottle]
 
     def post(self, request):
-        access_token = request.data.get('access_token')
-        if not access_token:
-            return Response({'detail': 'access_token required'}, status=status.HTTP_400_BAD_REQUEST)
-
-        resp = requests.get(
-            'https://openapi.naver.com/v1/nid/me',
-            headers={'Authorization': f'Bearer {access_token}'},
-            timeout=10,
-        )
-        if resp.status_code != 200:
-            return Response({'detail': 'Invalid Naver token'}, status=status.HTTP_401_UNAUTHORIZED)
-
-        info = resp.json().get('response', {})
-        if not info.get('id'):
-            return Response({'detail': 'Invalid Naver response'}, status=status.HTTP_401_UNAUTHORIZED)
-        # SECURITY: Naver's /nid/me API exposes no email-verified field.
-        # We conservatively treat ALL Naver emails as unverified (email_verified=False)
-        # so they never trigger account-linking.  The email is also not stored on
-        # the new account to prevent the reverse-takeover vector.
-        profile = _get_or_create_user(
-            provider='naver',
-            provider_id=info['id'],
-            email=info.get('email'),
-            display_name=info.get('name') or info.get('nickname'),
-            avatar_url=info.get('profile_image'),
-            email_verified=False,
-        )
-        # LOGIN-ONBOARD-1: social login no longer creates accounts.
-        if profile is None:
-            return Response(
-                {'detail': 'signup_required', 'reason': 'no_account'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        logger.info('Naver login: user=%s', profile.pk)
-        return Response(_make_token_response(profile))
+        """Naver sign-in is off: no page offers it."""
+        return Response(status=status.HTTP_404_NOT_FOUND)
 
 
 # -- Dev Login (automated testing only) ------------------------------------
@@ -1222,6 +1177,7 @@ class CheckHandleView(APIView):
 class TokenRefreshView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on token refresh
+    throttle_classes = [TokenRefreshThrottle]
 
     def post(self, request):
         refresh_token = request.data.get('refresh')

@@ -10,12 +10,12 @@
  */
 import { useState, useEffect } from 'react'
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { getMe, updateMyProfile, setPassword as apiSetPassword } from '../../api/client.ts'
 import { getMyPersonality, patchMyPersonality } from '../../api/personality.ts'
 import GoogleVerifyButton from '../../components/GoogleVerifyButton.tsx'
 import { hasGoogleLogin } from '../../utils/loginFlow.ts'
 import { useGoogleEmailVerify } from '../../hooks/useGoogleEmailVerify.ts'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import PageLogoHeader from '../../components/PageLogoHeader.tsx'
 import PageTopControls from '../../components/PageTopControls.tsx'
@@ -57,7 +57,6 @@ interface ScreenProps {
 }
 
 export default function AccountScreen({ onLogout }: ScreenProps) {
-  const navigate = useNavigate()
   const { t } = useTranslation()
 
   const [me, setMe] = useState(null)
@@ -238,7 +237,7 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome navigate={navigate} onLogout={onLogout} />}
+      chrome={<ScreenChrome onLogout={onLogout} />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('account.title')}</PageTitle>
@@ -561,11 +560,12 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome({ navigate, onLogout }: { navigate: (delta: number) => void; onLogout?: () => void }) {
+function ScreenChrome({ onLogout }: { onLogout?: () => void }) {
+  const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
     </>
   )
 }

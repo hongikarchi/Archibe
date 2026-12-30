@@ -1,4 +1,4 @@
-"""Taste-start step 3-3: taste_v2 swipe path (Postgres-backed; run via `make test-local`).
+"""Taste-start step 3-3: taste_v2 swipe path.
 
 The buildings DB is never touched: matching.*, engine embeddings / card lookups and
 the pool top-up fallbacks are mocked. Embeddings live in the mutable `world['emb']`
@@ -12,6 +12,8 @@ import numpy as np
 import pytest
 from django.conf import settings
 from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 import apps.recommendation.views  # noqa: F401 -- load views first (services<->views import order)
 from apps.recommendation import engine
@@ -248,6 +250,54 @@ class TestV2PoolRefresh:
         world['ranked'] = VALID[3:8]                      # fresh, embeddable ids exist
         r = swipe(auth_client, sid, VALID[0], 'dislike', 'k1')
         assert nid(r) in VALID[3:8]
+
+    def _swipe_all(self, client, sid, first):
+        """Dislike every served card until nothing is left; returns the served ids."""
+        seen, nxt = [], first
+        while nxt and nxt != '__action_card__' and len(seen) < 40:
+            seen.append(nxt)
+            nxt = nid(swipe(client, sid, nxt, 'dislike', f'k{len(seen)}'))
+        return seen
+
+    def test_reported_card_never_returns_on_refill(self, auth_client, user_profile, world):
+        """Few buildings match the tag, so a refill finds only the reported cards on-tag."""
+        reported = VALID[3:5]
+        world['ranked'] = VALID[:8]                       # every building matching the tag
+        with mock.patch.object(engine, '_random_pool', return_value=VALID[:12]), \
+                mock.patch.dict(settings.RECOMMENDATION, {'taste_v2_pool_refresh_threshold': 5}):
+            sid = create(auth_client, exclude_ids=reported)['session_id']
+            seen = self._swipe_all(auth_client, sid, VALID[0])
+        s = AnalysisSession.objects.get(session_id=sid)
+        assert s.current_pool_tier > 1                    # the pool was refilled
+        assert not set(reported) & (set(seen) | set(s.pool_ids))
+        assert set(seen) == set(VALID[:12]) - set(reported)
+
+    def test_continued_board_never_serves_judged_cards_again(self, auth_client, user_profile, world):
+        board = Project.objects.create(
+            user=user_profile, name='Old board', filters={},
+            liked_ids=[VALID[3], {'id': VALID[4], 'intensity': 1.0}], disliked_ids=[VALID[5]])
+        world['ranked'] = VALID[:8]
+        with mock.patch.object(engine, '_random_pool', return_value=VALID[:12]), \
+                mock.patch.dict(settings.RECOMMENDATION, {'taste_v2_pool_refresh_threshold': 5}):
+            sid = create(auth_client, project_id=str(board.project_id),
+                         force_new=True)['session_id']
+            seen = self._swipe_all(auth_client, sid, VALID[0])
+        assert set(seen) == set(VALID[:12]) - set(VALID[3:6])
+
+    @pytest.mark.parametrize('threshold, board_reads', [(1, 1), (20, 2)])
+    def test_only_a_refilling_swipe_reads_the_board_again(
+            self, auth_client, user_profile, world, threshold, board_reads):
+        """A swipe reads the board once (row lock); only a refill adds one more read."""
+        world['ranked'] = VALID[:8]
+        sid = create(auth_client, exclude_ids=[VALID[3]])['session_id']
+        world['ranked'] = VALID[:12]
+        with mock.patch.dict(settings.RECOMMENDATION,
+                             {'taste_v2_pool_refresh_threshold': threshold}), \
+                CaptureQueriesContext(connection) as ctx:
+            swipe(auth_client, sid, VALID[0], 'dislike', 'k1')
+        reads = [q['sql'] for q in ctx.captured_queries
+                 if re.match(r'SELECT .* FROM "[a-z_]*project" ', q['sql'])]
+        assert len(reads) == board_reads, reads
 
 
 @pytest.mark.django_db

@@ -52,9 +52,10 @@ Both modes share: preflight, console baseline, drift check, verdict contract.
 1. **Drift snapshot** — before anything else, `git fetch origin develop` and record
    `origin/develop`'s SHA for the final drift comparison.
 2. **Dev servers** — frontend `/` returns 200/304; backend
-   `POST /api/v1/auth/dev-login/` without a body returns 400. Either down →
-   **FAIL**: `Local dev server not running. Start frontend (npm run dev in
-   frontend/) and backend (python manage.py runserver 8001).`
+   `POST /api/v1/auth/dev-login/` without a body returns 403 (404 when
+   `DEV_LOGIN_SECRET` is not set; step 4 then fails). Either down → **FAIL**:
+   `Local dev server not running. Start frontend (npm run dev in frontend/) and
+   backend (python manage.py runserver 8001).`
 3. **Migration sanity** — `cd backend && python manage.py showmigrations` must show
    no unapplied `[ ]` entry. Any → **FAIL** with the list and `run make
    migrate-local, then restart the backend` (restart so cached connection state

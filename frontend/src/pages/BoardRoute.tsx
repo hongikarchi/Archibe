@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useParams, useLocation, useNavigate } from 'react-router-dom'
+import { useParams, useLocation } from 'react-router-dom'
 import { useBoard } from '../hooks/useBoard.ts'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import BoardDetailPage from './BoardDetailPage.tsx'
 import BoardReportPage from './BoardReportPage.tsx'
 import PersonaReportPage from '../components/PersonaReportPage.tsx'
@@ -27,7 +28,7 @@ export default function BoardRoute(props) {
 function BoardRouteInner({ onResume, onLogout }) {
   const { boardId: rawBoardId } = useParams()
   const location = useLocation()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/')
   // Malformed URL param -> null, never reaches the API layer.
   const boardId = UUID_RE.test(String(rawBoardId || '')) ? rawBoardId : null
   const boardData = useBoard(boardId, { fetchResult: false })
@@ -50,7 +51,7 @@ function BoardRouteInner({ onResume, onLogout }) {
       <PersonaReportPage
         state="fetching"
         onLogout={onLogout}
-        onBack={() => navigate(-1)}
+        onBack={goBack}
       />
     )
   }

@@ -1,15 +1,16 @@
 """Taste-start step 3-2: taste_v2 session create / resume.
 
-Postgres-backed (django_db): run with `make test-local`. The buildings DB is
-never touched -- matching.* and the engine lookups are mocked.
+The buildings DB is never touched -- matching.* and the engine lookups are mocked.
 """
 from unittest import mock
 
 import numpy as np
 import pytest
 
+import apps.recommendation.views  # noqa: F401 -- load views first (services<->views import order)
 from apps.recommendation import engine
 from apps.recommendation.models import AnalysisSession, Project
+from apps.recommendation.services import session_service
 from apps.recommendation.taste_start import matching, session_pool, session_selector
 from apps.recommendation.taste_start.recognizer import make_tag
 
@@ -158,6 +159,17 @@ class TestCreateV2:
         assert proj.filters['style'] == 'Minimalist'            # legacy keys kept
         assert [t['axis'] for t in proj.filters['taste_tags']] == ['country', 'material']
         assert proj.name == 'Old board'
+
+    def test_exclude_ids_stored_on_session_but_not_in_start_event(
+            self, auth_client, user_profile, env):
+        with mock.patch.object(session_service.event_log, 'emit_event_batch') as emit:
+            resp = auth_client.post(URL, payload(exclude_ids=[VALID[13]]), format='json')
+        assert resp.status_code == 201
+        s = AnalysisSession.objects.get(session_id=resp.json()['session_id'])
+        assert s.original_filters['exclude_ids'] == [VALID[13]]
+        start = emit.call_args.args[0][0]
+        assert start['event_type'] == 'session_start'
+        assert start['filters'] == {'selector': 'taste_v2', 'taste_tags': TAG_DICTS}
 
     def test_existing_session_resumed_without_force_new(self, auth_client, user_profile, env):
         r1 = auth_client.post(URL, payload(), format='json')

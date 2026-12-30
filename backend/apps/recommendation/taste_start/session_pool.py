@@ -5,7 +5,8 @@ Spec: docs/decisions/2026-10-11-taste-start-redesign.md §5-1, §6.
 
 Storage (no DB migration):
   session.original_filters = {'selector': 'taste_v2', 'taste_tags': [...],
-                              'off_tag'?: True}
+                              'off_tag'?: True,
+                              'exclude_ids'?: [ids the client kept out at create]}
   project.filters['taste_tags'] = [...]
 Every stored tag is re-read through tag_io.rebuild_tag (never trusted).
 
@@ -18,6 +19,7 @@ from django.conf import settings
 from django.db import transaction
 
 from .. import engine
+from ..discovery_feed import _liked_id_only
 from . import legacy_filters, matching
 from .tag_io import rebuild_tag
 
@@ -171,6 +173,17 @@ def swipes_in_session(session):
     return max(0, int(session.current_round or 0) - round_offset(session))
 
 
+def _kept_out_ids(session):
+    """Ids no refill may add: the create request's exclude_ids (absent on older
+    sessions) and everything the board already judged."""
+    ids = list((session.original_filters or {}).get('exclude_ids') or [])
+    project = getattr(session, 'project', None)
+    if project is not None:
+        ids += _liked_id_only(project.liked_ids)
+        ids += [d for d in (project.disliked_ids or []) if isinstance(d, str)]
+    return ids
+
+
 def refresh_if_low(session, like_vectors, *, force=False):
     """Top up session.pool_ids when unexposed candidates fall below the threshold.
 
@@ -188,7 +201,7 @@ def refresh_if_low(session, like_vectors, *, force=False):
 
     target = int(rc['bounded_pool_target'])
     tags = stored_tags(session)
-    used = _unique(pool_ids + list(session.exposed_ids or []))
+    used = _unique(pool_ids + list(session.exposed_ids or []) + _kept_out_ids(session))
     used_set = set(used)
 
     # (a) next page of buildings matching >= 1 want tag

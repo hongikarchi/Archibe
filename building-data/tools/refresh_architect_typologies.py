@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""C8: refresh architects' top_typologies + top_arch_elements from LIVE Neon.
+"""C8: refresh architects' top_typologies + top_arch_elements from the live DB.
 
 After the F1/F3 remediation changed building typology_tags + architectural_elements,
 the architects' derived top-5 aggregates are stale. The full architects build reads the

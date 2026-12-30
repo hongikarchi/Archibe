@@ -9,7 +9,7 @@ Claude(설계·게이트 판정) / Codex(WP 단위 실행) 분업 계약. 이 �
 
 | # | 결정 | 내용 |
 |---|---|---|
-| D1 | SoT | 로컬 불변 아티팩트(E1/E2/E3 패턴). Neon은 serving projection만 |
+| D1 | SoT | 로컬 불변 아티팩트(E1/E2/E3 패턴). 정식 DB(2026-12-26부터 AWS)는 serving projection만 |
 | D2 | Entity resolution | curated 91,803(div+atz) 기준 **전체 재해석**. 기존 canonical 39,478은 legacy 호환·크로스워크용 |
 | D3 | 소스 범위 | divisare+architizer로 시작. archello/metalocus는 이후 별도 E1부터 additive |
 | D4 | 서빙 | 기존 canonical_v2_buildings 모양 유지(값 갱신) + `building_images` 테이블 1개 신설. 증거·계보는 로컬만 |
@@ -30,18 +30,18 @@ Claude(설계·게이트 판정) / Codex(WP 단위 실행) 분업 계약. 이 �
 | S3 `vnext_semantics_v*.db` | 이미지별 compact 라벨(engine·버전 기록), 이중판정 불일치 플래그 |
 | S4 `vnext_covers_v*.db` | default+5종 커버, analysis bundle, review_required 큐 |
 | S5 `vnext_text_v*.db` | 병합 건물 다중 소스 텍스트 분석(D-1 vNext) + embedding |
-| S6 projection artifact | S1~S5 → Neon 업서트 입력 JSON(c27 계열의 후계) |
+| S6 projection artifact | S1~S5 → 정식 DB 업서트 입력 JSON(c27 계열의 후계) |
 
 원칙: `(source, source_asset_id)` 안정 이미지 ID, pHash/crop 관계는 direct edge만
 (transitive closure 병합 금지), 실패는 삭제 아닌 명시 행, 완료 아티팩트 resume=요청 0.
 
-### Neon (serving projection)
+### 정식 DB (serving projection)
 - `canonical_v2_buildings`: 스키마 유지, 값은 vNext 재생성. PK는 crosswalk이 1:1
   명확하면 legacy `canonical_bld_id` 유지(스와이프 이력 보존), 아니면 신규 ID
 - `building_images` 신설: bld_id FK, url, sort_order, semantic_type(exterior_overall/
   interior/drawing/aerial/detail/…), medium, is_cover_default, cover_slot, engine/버전
 - 부모+자식+태그 3형제를 같은 아티팩트에서 한 트랜잭션 재생성 → FK drift 원천 차단
-- 롤백 = 이전 projection artifact 재업서트(추가 기계장치 없음). Neon 쓰기는 전부 user-gated
+- 롤백 = 이전 projection artifact 재업서트(추가 기계장치 없음). 정식 DB 쓰기는 전부 user-gated
 
 ## 2. Phase 구성
 
@@ -117,7 +117,7 @@ validator·resume 0-request·표본 사후 교체 금지.
 | WP | 내용 | 산출물 |
 |---|---|---|
 | WP0a | 워크스페이스 동결 manifest: untracked 374 + data/enrichment 인벤토리(accepted만; rejected draft·partial은 목록만). ※ ACL 깨진 ~200개 tmp 디렉토리와 E2 v1/v2/v4 WAL ~32GB 정리는 **사용자 결정 후** 별도 실행 | `data/reports/vnext_workspace_freeze_v1.json` |
-| WP0b | Neon 현행 read-only 스냅샷 덤프: 39,478행 × **embedding 제외 전 컬럼**(crosswalk·serving-state baseline·R4 보존에 필요; source_refs만으로는 부족 — 2026-08-24 게이트 리뷰 F4) | `data/canonical/legacy_neon_snapshot_2026q3.jsonl` |
+| WP0b | 당시 정식 DB(Neon) read-only 스냅샷 덤프: 39,478행 × **embedding 제외 전 컬럼**(crosswalk·serving-state baseline·R4 보존에 필요; source_refs만으로는 부족 — 2026-08-24 게이트 리뷰 F4) | `data/canonical/legacy_neon_snapshot_2026q3.jsonl` |
 | WP0c | 계약 문서 3개: identity(병합·증거 규칙), gallery+semantic(포함·제외, compact 라벨 필드=v2.7 축소판), cover(슬롯·선택·bundle 규칙) + `building_images` DDL + projection 명세 | `docs/vnext/CONTRACT_*.md` |
 | WP1 | P1 결정론 identity 빌더+validator, 건물군 N10 smoke | S2 초안 |
 | WP2 | P2 resolution 후보 생성 → N10 사람 검토 → 확대 | S1 |

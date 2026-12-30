@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the changed-only typology+material sidecar for the c11 build fold.
 
-Diffs current live-Neon state (remediation_overrides_rem2026q2.jsonl, freshly dumped)
+Diffs current live state (remediation_overrides_rem2026q2.jsonl, freshly dumped)
 against the c23_final build baseline; emits {id + typ/mat cols} ONLY for rows that differ.
 Changed-only (not full) so a future re-enrichment of OTHER rows is not frozen. This now
 includes the 2026-Q2 description-based typology corrections. Read-only on disk.

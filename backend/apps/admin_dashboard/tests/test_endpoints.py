@@ -41,16 +41,14 @@ def _gh_side_effect(url, **kwargs):
 class TestVersion:
 
     def test_github_success_shape_and_cache(self, admin_client, monkeypatch):
-        monkeypatch.setenv('RAILWAY_GIT_COMMIT_SHA', 'deadbeef')
-        monkeypatch.setenv('RAILWAY_DEPLOYMENT_ID', 'dep-1')
-        monkeypatch.delenv('RAILWAY_ENVIRONMENT_NAME', raising=False)
+        monkeypatch.setenv('GIT_COMMIT', 'deadbeef0123')
         with patch('apps.admin_dashboard.github.requests.get', side_effect=_gh_side_effect) as get:
             body = admin_client.get(BASE + 'version/').json()
             calls_first = get.call_count
             body2 = admin_client.get(BASE + 'version/').json()
             assert get.call_count == calls_first  # second GET served from the 15-min cache
         assert body == body2
-        assert body['backend'] == {'sha': 'deadbeef', 'deployment_id': 'dep-1', 'environment': None}
+        assert body['backend'] == {'sha': 'deadbeef0123'}
         gh = body['github']
         assert gh['main_sha'] == 'a' * 40
         assert gh['develop_sha'] == 'c' * 40
@@ -59,6 +57,20 @@ class TestVersion:
         assert gh['ci']['main']['html_url'].endswith('/main')
         assert gh['error'] is None
         assert calls_first == 3  # 1 compare + 2 runs
+
+    def test_new_release_does_not_reuse_the_old_answer(self, admin_client, monkeypatch):
+        with patch('apps.admin_dashboard.github.requests.get', side_effect=_gh_side_effect) as get:
+            monkeypatch.setenv('GIT_COMMIT', 'a' * 40)
+            admin_client.get(BASE + 'version/')
+            before = get.call_count
+            monkeypatch.setenv('GIT_COMMIT', 'c' * 40)
+            admin_client.get(BASE + 'version/')
+            assert get.call_count == 2 * before
+
+    def test_no_commit_outside_the_container(self, admin_client, monkeypatch):
+        monkeypatch.delenv('GIT_COMMIT', raising=False)
+        with patch('apps.admin_dashboard.github.requests.get', side_effect=_gh_side_effect):
+            assert admin_client.get(BASE + 'version/').json()['backend'] == {'sha': None}
 
     def test_github_failure_is_200_with_nulls(self, admin_client):
         with patch('apps.admin_dashboard.github.requests.get', side_effect=requests.ConnectionError('boom')):
@@ -213,6 +225,21 @@ class TestAuditLog:
         assert row['actor_email'] == 'admin@example.com'
         page3 = admin_client.get(BASE + 'audit-log/?page=3&page_size=2').json()
         assert [r['action'] for r in page3['results']] == ['a0']
+
+    @pytest.mark.parametrize('forwarded,expected', [
+        ('198.51.100.7, 203.0.113.9', '203.0.113.9'),  # the first entry is what the caller wrote
+        ('203.0.113.9', '203.0.113.9'),
+        ('2001:db8::1', '2001:db8::1'),
+        ('203.0.113.9, not-an-address', None),
+        (None, '192.0.2.1'),
+    ])
+    def test_ip_is_the_one_the_throttles_use(self, admin_client, forwarded, expected):
+        from rest_framework.settings import api_settings
+        assert api_settings.NUM_PROXIES == 1
+        extra = {'HTTP_X_FORWARDED_FOR': forwarded} if forwarded else {}
+        with patch('apps.admin_dashboard.views.fetch_github_state', return_value={'error': None}):
+            admin_client.get(BASE + 'version/', REMOTE_ADDR='192.0.2.1', **extra)
+        assert AdminAuditLog.objects.get().ip == expected
 
     def test_page_size_capped_and_bad_params(self, admin_client):
         for i in range(3):

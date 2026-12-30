@@ -1,8 +1,7 @@
 """
 test_jwt_cache.py -- BACK-AUTH-1: CachedJWTAuthentication user-row cache.
 
-Tests are structured to avoid requiring the Neon test DB (known INFRA-DB-1
-constraint: make_web_app role cannot CREATE DATABASE).
+Tests are structured to need no database.
 
 MagicMock user objects cannot be pickled by Django's LocMemCache backend, so
 cache.get / cache.set are patched at the module level to use a simple in-memory

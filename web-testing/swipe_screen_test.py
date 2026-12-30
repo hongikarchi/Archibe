@@ -828,6 +828,27 @@ def finish_button_while_swipe_is_saving(w):
               ("POST", REPORT, {"client_liked_count": 2}), ("POST", REPORT_IMAGE, None)])
 
 
+def results_page_replaces_an_old_stored_report(w):
+    """The answer to the first report was lost and more was liked since: the results
+    page gets the stored report back, reads the board and has it made again."""
+    w.started()
+    w.on("POST", SWIPES, swipe_reply("D", n=15))
+    w.key()
+    w.wait_card("Tower B")
+    w.on("GET", RESULT, {"liked_images": [], "predicted_images": []})
+    w.on("POST", REPORT, {"final_report": {**REPORT_BODY, "persona_type": "Old Report"}, "axis_scores": {}, "cached": True},
+         {"final_report": REPORT_BODY, "axis_scores": {}})
+    w.on("GET", PROJECT, {"project_id": PID, "report_stale": True, "liked_ids": [{"id": bld("A")}], "is_temp": True})
+    w.on("POST", REPORT_IMAGE, {"image_data": "aGk=", "mime_type": "image/png"})
+    w.click("Finish & View Report →")
+    w.wait_calls("POST", REPORT_IMAGE, 1)
+    w.settle()
+    w.expect([swipe_call("A", "BC"), ("POST", REPORT, {"client_liked_count": 1}), ("GET", PROJECT, None),
+              ("POST", REPORT, {"regenerate": True, "client_liked_count": 1}), ("POST", REPORT_IMAGE, None)],
+             side=[("GET", RESULT, None)])
+    assert w.stored_project()["finalReport"]["persona_type"] == "Quiet Concrete"
+
+
 def second_swipe_while_saving_fast_path(w):
     w.started()
     held = Hold()
@@ -1160,6 +1181,7 @@ SCENARIOS = [
     ("7a completed session", completed_session),
     ("7b results URL while saving", finish_while_last_swipe_is_saving),
     ("7c Finish button while saving", finish_button_while_swipe_is_saving),
+    ("7d old stored report is made again", results_page_replaces_an_old_stored_report),
     ("8a second swipe while saving, fast", second_swipe_while_saving_fast_path),
     ("8b second swipe while saving, slow", second_swipe_while_saving_slow_path),
     ("8c reply lands while next card flies", reply_lands_while_the_next_card_flies),

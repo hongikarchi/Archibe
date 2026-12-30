@@ -1,6 +1,6 @@
 # Architect (Firm) Recommendation — make_web Handoff
 
-Source table: Neon `canonical_v2_architects` (loaded by
+Source table: `archi_data.canonical_v2_architects` (loaded by
 `tools/canonical_v2_architects_neon_loader.py`).
 
 ## Schema (essentials for recommendation)
@@ -81,7 +81,7 @@ LIMIT 10;
   `!= ALL(...)`.
 - **Geographic spread**: `array_length(countries, 1) > 1` for international firms.
 
-## Coverage (live Neon, c27 release, verified 2026-10-16)
+## Coverage (c27 release, verified 2026-10-16 on Neon, then the live database)
 
 - Architects in table: 14,216 (firms with ≥1 building in canonical_v2_buildings)
 - `is_recommendable = TRUE`: 4,348 (31%) — post material-noise reclassify (2026-06-12)

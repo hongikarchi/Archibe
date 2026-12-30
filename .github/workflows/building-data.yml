@@ -1,0 +1,58 @@
+name: Building data
+
+# Runs only when the pipeline or this file changes, so other pull requests do not wait for it.
+on:
+  pull_request:
+    branches: [main, develop]
+    paths: ['building-data/**', '.github/workflows/building-data.yml']
+  push:
+    branches: [main, develop]
+    paths: ['building-data/**', '.github/workflows/building-data.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Building data (pytest)
+    runs-on: ubuntu-latest
+    services:
+      # A throwaway database for tests/test_cover_swap.py. The password is made up.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_pass
+          POSTGRES_DB: ci_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        # From the repository root the module names clash with those of backend/ and tools/.
+        working-directory: building-data
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: |
+          # The way of ci.yml: uv sits outside the Python that runs the tests.
+          pip install --target "$RUNNER_TEMP/uv" uv==0.14.0
+          # The CPU build of torch: the runner has no graphics card, and the default build is several GB.
+          "$RUNNER_TEMP/uv/bin/uv" pip install --system --compile-bytecode --torch-backend cpu -r requirements.txt -r requirements-dev.txt
+
+      - name: pytest
+        # loadfile keeps a file on one process: the database tests of test_cover_swap.py share one schema.
+        timeout-minutes: 15
+        env:
+          COVER_SWAP_TEST_DSN: host=localhost port=5432 dbname=ci_db user=ci_user password=ci_pass
+        run: python -m pytest tests -n 4 --dist loadfile --tb=short -ra

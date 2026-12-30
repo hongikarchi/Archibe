@@ -5,7 +5,6 @@ import { resolveProjectBackendId } from '../utils/resolveProjectBackendId.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { getProject } from '../api/projects.ts'
 import { reportJobs } from '../hooks/useReportJobs.ts'
-import { countDistinctLikedCards } from '../utils/reportStale.ts'
 import ResultCards, { ResultsStage, ResultStateCard } from '../components/ResultCards.tsx'
 import type { SettlePhase } from '../utils/settleWait.ts'
 
@@ -52,7 +51,11 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
     const pendingLikes = getPendingLikeCards?.() || []
     Promise.resolve(awaitSwipesSettled?.())
       // A report may have landed while waiting: do not POST a second generation.
-      .then(() => (finalReportRef.current ? REPORT_ALREADY_PRESENT : reportJobs.generate(backendId, { clientLikedCount: countDistinctLikedCards([...(likedRef.current || []), ...pendingLikes]) })))
+      .then(() => (finalReportRef.current ? REPORT_ALREADY_PRESENT : reportJobs.firstReport(backendId, {
+        cards: [...(likedRef.current || []), ...pendingLikes],
+        getBoard: id => getProject(id, { throwOnError: true }),
+        getPendingLikes: () => getPendingLikeCards?.().length || 0,
+      })))
       .then(data => {
         if (data === REPORT_ALREADY_PRESENT) return
         if (data?.final_report) {
@@ -65,7 +68,8 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
                 }
               : p
           )))
-          onReportGenerated?.(project, data)
+          // It resets the like counter, which must stay when the report may be old.
+          if (!data.maybeStale) onReportGenerated?.(project, data)
         } else {
           console.error(`[reportPath:ResultsPage.repair] project=${backendId} response had no final_report`)
           setReportRepairError(true)

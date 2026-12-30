@@ -62,13 +62,13 @@ Symptoms of a stale local schema: `column X does not exist` 500s, `app-test` "un
 ## 5. Tests and checks
 
 ```bash
-make test-local ARGS="-x -k liked_buildings"   # CI-shape pytest on real Postgres+pgvector; creates/drops test_<DB_NAME> as neondb_owner
+(cd backend && .venv/Scripts/python -m pytest -x -k liked_buildings)   # macOS: .venv/bin/python; needs no database or .env
 ./tools/back-validate.sh [app_label]           # flake8 → migrate-if-needed → pytest (what back-maker runs)
 ./tools/front-validate.sh                      # eslint + build
 ./tools/check-frontend.sh
 ```
 
-Plain `pytest` fails with `permission denied to create database` because `make_web_app` lacks CREATEDB — use `make test-local`. CI (`.github/workflows/ci.yml`) is the canonical gate: Python 3.12, pgvector/pg16, `makemigrations --check`, pytest, eslint, build.
+Which database the tests use, and how to run them on a PostgreSQL on this computer: `backend/AGENTS.md` § Tests and checks. CI (`.github/workflows/ci.yml`) is the canonical gate: Python 3.12, pgvector/pg16, `makemigrations --check`, pytest, eslint, build.
 
 ## 6. Branch workflow (summary — full rules in `AGENTS.md`/`CLAUDE.md` HARD RULES and `CONTRIBUTING.md`)
 

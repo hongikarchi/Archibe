@@ -2,7 +2,7 @@ import { useState, useRef } from 'react'
 import * as api from '../api/client.ts'
 import { reportImageJobs } from './useReportImageJob.ts'
 import { reportJobs } from './useReportJobs.ts'
-import { shouldRegenerateAfterSession, shouldFetchBoardBeforeReport, isReportKnownFresh, pickServerBoardName, countDistinctLikedCards, regenClientLikedCount } from '../utils/reportStale.ts'
+import { shouldRegenerateAfterSession, shouldFetchBoardBeforeReport, isReportKnownFresh, pickServerBoardName, regenClientLikedCount } from '../utils/reportStale.ts'
 import { createSwipeSettler } from '../utils/swipeSettle.ts'
 import { createSettleWait } from '../utils/settleWait.ts'
 
@@ -80,8 +80,8 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
     // Read before the board fetch: a like committing in between must still count.
     const pendingLikes = getPendingLikeCards().length
     try {
-      // The fetch's report_stale flag is authoritative; a brand-new temp board with
-      // no local report/image cannot own a server report, so it skips the fetch.
+      // The fetch's report_stale flag is authoritative; a brand-new temp board (not
+      // resumed, no local report/image) cannot own a server report, so it skips the fetch.
       const mustFetch = shouldFetchBoardBeforeReport(project)
       let fetchFailed = false
       const fetched = mustFetch ? await api.getProject(backendId, { throwOnError: true }).catch((err) => {
@@ -114,7 +114,12 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
           ? reportJobs.regenerate(backendId, {
               clientLikedCount: regenClientLikedCount({ cards: project.likedBuildings, extraLikes, board: fetched, pendingLikes }),
             })
-          : reportJobs.generate(backendId, { clientLikedCount: countDistinctLikedCards(project.likedBuildings, extraLikes) })
+          : reportJobs.firstReport(backendId, {
+              cards: project.likedBuildings,
+              extraLikes,
+              getBoard: id => api.getProject(id, { throwOnError: true }),
+              getPendingLikes: () => getPendingLikeCards().length,
+            })
         reportData = await run.catch((err) => {
           console.error(`[reportPath:ensureFreshReport.generate] project=${backendId} mode=${regen ? 'regen' : 'first'}`, err)
           return null
@@ -130,15 +135,16 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
         ...(finalReport ? { finalReport } : {}),
         ...(axisScores ? { axisScores } : {}),
         ...(!p.reportImage && existingImage ? { reportImage: existingImage, reportImageMime: fetched?.report_image_mime || p.reportImageMime } : {}),
-        // Counter only resets once the report is known fresh (a failed regeneration
-        // or a failed board fetch keeps the local fallback for legacy reports).
-        ...(isReportKnownFresh({ generating, generated: !!reportData, fetchFailed }) ? { likesSinceResume: 0 } : {}),
+        // Counter only resets once there is a report known to be fresh (a failed
+        // regeneration, board fetch or check keeps the local fallback).
+        ...(finalReport && isReportKnownFresh({ generating, generated: !!reportData && !reportData.maybeStale, fetchFailed }) ? { likesSinceResume: 0 } : {}),
       } : p))
       if (!reportData) return
       // The server renames the board to follow the new persona name (first
       // generation of a discovery_ draft, or regeneration of a never-renamed
       // board). Refresh the local name; non-blocking, a failed fetch leaves it.
-      api.getProject(backendId).then(fresh => {
+      // A stored report handed back as it is (`cached`) renamed nothing.
+      if (!reportData.cached) api.getProject(backendId).then(fresh => {
         const name = pickServerBoardName(fresh)
         if (!name) return
         setProjects(prev => prev.map(p => (p.id === localId && p.projectName !== name)

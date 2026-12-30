@@ -146,3 +146,57 @@ def test_refresh_returns_false_when_db_fully_used(m):
     assert sp.refresh_if_low(s, []) is False
     assert s.pool_ids == ['p0']
     assert 'off_tag' not in s.original_filters
+
+
+# -- refresh_if_low: cards kept out of the session never come back (#592) --------
+KEPT_OUT = {'reported', 'old', 'new', 'passed'}
+
+
+def kept_out_session():
+    s = session(['p0', 'p1'], ['p0'], extra={'exclude_ids': ['reported']})
+    s.project = SimpleNamespace(liked_ids=['old', {'id': 'new', 'intensity': 1.0}],
+                                disliked_ids=['passed', None])
+    return s
+
+
+def test_refresh_on_tag_keeps_excluded_and_board_ids_out(m):
+    s = kept_out_session()
+    m.matching.ranked_pool.side_effect = lambda tags, limit, exclude_ids: ranked(
+        *((b, 1.0) for b in sorted(KEPT_OUT | {'n1'}) if b not in exclude_ids))
+    assert sp.refresh_if_low(s, []) is True
+    assert s.pool_ids == ['p0', 'p1', 'n1']
+
+
+def test_refresh_off_tag_centroid_keeps_excluded_and_board_ids_out(m):
+    s = kept_out_session()
+    m.engine.compute_taste_centroids.return_value = ([np.ones(2)], np.ones(2))
+    m.engine.taste_ranked_page.side_effect = lambda centroid, used, limit, offset: [
+        {'canonical_bld_id': b} for b in sorted(KEPT_OUT | {'n1'}) if b not in used]
+    assert sp.refresh_if_low(s, [{'embedding': [0.1, 0.1], 'round': 1}]) is True
+    m.engine._random_pool.assert_not_called()
+    assert s.pool_ids == ['p0', 'p1', 'n1']
+    assert s.original_filters['exclude_ids'] == ['reported']      # kept for the next refill
+
+
+def test_refresh_diverse_keeps_excluded_and_board_ids_out(m):
+    s = kept_out_session()
+    m.engine._random_pool.return_value = sorted(KEPT_OUT | {'n1'})
+    assert sp.refresh_if_low(s, []) is True
+    assert s.pool_ids == ['p0', 'p1', 'n1']
+
+
+def test_refresh_returns_false_when_only_kept_out_ids_remain(m):
+    s = kept_out_session()
+    m.engine._random_pool.return_value = sorted(KEPT_OUT)
+    assert sp.refresh_if_low(s, [], force=True) is False
+    assert s.pool_ids == ['p0', 'p1']
+
+
+def test_refresh_old_session_without_list_unchanged(m):
+    s = session(['p0', 'p1'], ['p0'])
+    s.project = SimpleNamespace(liked_ids=[], disliked_ids=[])
+    m.matching.ranked_pool.return_value = ranked(('n1', 1.0))
+    assert sp.refresh_if_low(s, []) is True
+    assert m.matching.ranked_pool.call_args.kwargs['exclude_ids'] == ['p0', 'p1']
+    assert s.pool_ids == ['p0', 'p1', 'n1']
+    assert 'exclude_ids' not in s.original_filters

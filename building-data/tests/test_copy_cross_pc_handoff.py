@@ -22,7 +22,9 @@ def _sha256(data: bytes) -> str:
 
 
 def _windows_error(winerror: int) -> OSError:
-    return OSError(13, "simulated Windows lock", None, winerror)
+    error = OSError(13, "simulated Windows lock", None, winerror)
+    error.winerror = winerror  # Outside Windows OSError drops its fourth argument.
+    return error
 
 
 def _manifest(

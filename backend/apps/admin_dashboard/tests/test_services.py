@@ -3,20 +3,24 @@
 No real network: ``requests.get`` / ``requests.post`` inside providers.py are routed to a
 fake. Fake credentials are set via settings and asserted absent from bodies and logs.
 """
+import hashlib
 import json
+import re
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from django.core.cache import cache
 
-from apps.admin_dashboard import providers
+from apps.admin_dashboard import providers, views
 from apps.admin_dashboard.models import AdminAuditLog, ProviderNote
 from apps.admin_dashboard.testing import make_operator_client
 
 LIST_URL = '/api/v1/admin/dashboard/services/'
 NOTE_URL = '/api/v1/admin/dashboard/services/{}/note/'
-SLUGS = ['railway', 'vercel', 'neon', 'cloudflare', 'openai', 'gemini', 'huggingface', 'github']
+SLUGS = ['aws', 'vercel', 'neon', 'cloudflare', 'openai', 'gemini', 'huggingface', 'github']
 
 FAKE_OPENAI = 'sk-admin-FAKEOPENAIKEY1234'
 FAKE_CF_TOKEN = 'cf-FAKETOKEN-abcdef987654'
@@ -49,7 +53,7 @@ def _resp(json_data, status=200, bad_json=False):
 
 
 OK_STATUS = {'status': {'indicator': 'none', 'description': 'All Systems Operational'}}
-RAILWAY_OK = {'components': [{'name': 'API', 'status': 'OPERATIONAL'}]}
+AWS_FEED = 'health.aws.amazon.com/public/currentevents'
 
 
 class FakeNet:
@@ -71,9 +75,7 @@ class FakeNet:
                 if callable(value) and not isinstance(value, MagicMock):
                     return value(url, kwargs)
                 return value
-        if 'api.railwaystatus.com' in url:
-            return _resp(RAILWAY_OK)
-        if 'status.cloud.google.com' in url:
+        if AWS_FEED in url or 'status.cloud.google.com' in url:
             return _resp([])
         if '/api/v2/status.json' in url:
             return _resp(OK_STATUS)
@@ -169,7 +171,7 @@ class TestServicesList:
             assert s['dashboard_url'].startswith('https://')
         svc = _by_slug(body)
         assert svc['cloudflare']['name'] == 'Cloudflare R2'
-        assert svc['railway']['status']['indicator'] == 'none'
+        assert svc['aws']['status']['indicator'] == 'none'
         assert svc['vercel']['status'] == {
             'indicator': 'none', 'description': 'All Systems Operational',
             'source': 'https://www.vercel-status.com',
@@ -179,7 +181,7 @@ class TestServicesList:
         assert svc['neon']['status']['source'] == 'https://neonstatus.com'
         assert svc['gemini']['status']['indicator'] == 'none'
         # link-only providers: usage null; usage-capable but no creds: configured false
-        for slug in ('railway', 'vercel', 'neon', 'gemini', 'huggingface', 'github'):
+        for slug in ('aws', 'vercel', 'neon', 'gemini', 'huggingface', 'github'):
             assert svc[slug]['usage'] is None
         for slug in ('openai', 'cloudflare'):
             assert svc[slug]['usage'] == {'configured': False, 'items': [], 'cost': None, 'error': None}
@@ -238,10 +240,10 @@ class TestServicesList:
         assert svc['github']['status']['indicator'] == 'unknown'
         assert svc['github']['status']['source'] == 'https://www.githubstatus.com'
         assert svc['vercel']['status']['indicator'] == 'none'
-        assert svc['railway']['status']['indicator'] == 'none'
+        assert svc['aws']['status']['indicator'] == 'none'
 
     @pytest.mark.parametrize('slug,needle', [
-        ('railway', 'api.railwaystatus.com'),
+        ('aws', AWS_FEED),
         ('gemini', 'status.cloud.google.com'),
         ('huggingface', 'status.huggingface.co'),
         ('cloudflare', 'www.cloudflarestatus.com'),
@@ -312,6 +314,28 @@ class TestServicesList:
         admin_client.get(LIST_URL)
         assert len(net.calls) == n2  # refresh re-set the cache
 
+    def test_second_refresh_within_the_interval_is_served_from_cache(self, admin_client, net):
+        first = admin_client.get(LIST_URL + '?refresh=1')
+        n = len(net.calls)
+        again = admin_client.get(LIST_URL + '?refresh=1')
+        assert again.status_code == 200 and again.json() == first.json()
+        assert len(net.calls) == n
+        cache.delete(views._SERVICES_REFRESH_KEY)  # the interval is over
+        admin_client.get(LIST_URL + '?refresh=1')
+        assert len(net.calls) == 2 * n
+
+    def test_refresh_interval_outlasts_a_fetch(self):
+        # One key is both the interval and the lock, so it must not run out during a fetch.
+        assert views._SERVICES_REFRESH_INTERVAL == 30 > providers.OVERALL_TIMEOUT
+
+    def test_refresh_while_another_runs(self, admin_client, net):
+        cache.add(views._SERVICES_REFRESH_KEY, 1, 30)  # another admin's refresh has begun
+        assert admin_client.get(LIST_URL + '?refresh=1').status_code == 200
+        n = len(net.calls)
+        assert n > 0  # nothing cached yet: fetched as a plain GET would
+        assert admin_client.get(LIST_URL + '?refresh=1').status_code == 200
+        assert len(net.calls) == n
+
     def test_no_credentials_in_body_or_logs(self, admin_client, net, creds, caplog):
         net.set('whoami-v2', _resp({'name': 'archi'}))
         net.set('api.cloudflare.com/client/v4/accounts', _resp({'result': [{'id': FAKE_CF_ACCOUNT, 'name': 'Org'}]}))
@@ -357,39 +381,84 @@ class TestServicesList:
 
 # -- derivations ----------------------------------------------------------------
 
-class TestRailwayDerivation:
+class TestAwsDerivation:
 
-    def test_all_operational(self):
-        out = providers.derive_railway_status({'components': [
-            {'name': 'a', 'status': 'OPERATIONAL'}, {'name': 'b', 'status': 'OPERATIONAL'}]})
+    def _event(self, region, status='3', service='ec2', **extra):
+        return {'arn': f'arn:aws:health:{region}::event/X/Y/Z', 'status': status, 'service': service, **extra}
+
+    def test_no_events_none(self):
+        out = providers.derive_aws_status([])
+        assert out['indicator'] == 'none'
+        assert out['source'] == 'https://health.aws.amazon.com/health/status'
+
+    def test_elsewhere_only_is_none(self):
+        out = providers.derive_aws_status([
+            self._event('me-central-1'), self._event('us-east-1'), self._event('global', service='iam'),
+            self._event('eu-west-1', impacted_services={'cloudfront': {}})])
         assert out['indicator'] == 'none'
 
-    def test_worst_leaf_in_nested_groups(self):
-        out = providers.derive_railway_status({'components': [
-            {'name': 'A', 'status': 'OPERATIONAL'},
-            {'name': 'Group', 'type': 'group', 'status': 'OPERATIONAL', 'children': [
-                {'name': 'c1', 'status': 'OPERATIONAL'},
-                {'name': 'c2', 'status': 'DEGRADED_PERFORMANCE'},
-                {'name': 'inner', 'type': 'group', 'children': [{'name': 'c3', 'status': 'MAJOR_OUTAGE'}]},
-            ]},
-        ]})
-        assert out['indicator'] == 'major'
-        assert out['source'] == 'https://status.railway.com'
+    def test_seoul_counts_only_its_own(self):
+        out = providers.derive_aws_status([self._event('ap-northeast-2', '2'), self._event('me-central-1')])
+        assert out['indicator'] == 'minor'
+        assert out['description'].startswith('1 open event(s)')
 
     @pytest.mark.parametrize('raw,expected', [
-        ('OPERATIONAL', 'none'), ('DEGRADED_PERFORMANCE', 'minor'), ('PARTIAL_OUTAGE', 'minor'),
-        ('UNDER_MAINTENANCE', 'minor'), ('MAJOR_OUTAGE', 'major'), ('OUTAGE', 'major'),
+        ('0', 'none'), ('1', 'minor'), ('2', 'minor'), ('3', 'major'), (3, 'major'),
+        ('9', 'unknown'), (None, 'unknown'), ({}, 'unknown'),
     ])
     def test_status_mapping(self, raw, expected):
-        assert providers.derive_railway_status([{'status': raw}])['indicator'] == expected
+        assert providers.derive_aws_status([self._event('ap-northeast-2', raw)])['indicator'] == expected
 
-    def test_unknown_leaves_ignored_when_known_exist(self):
-        out = providers.derive_railway_status([{'status': 'WEIRD'}, {'status': 'DEGRADED'}])
-        assert out['indicator'] == 'minor'
+    def test_worst_known_status_wins(self):
+        out = providers.derive_aws_status([self._event('ap-northeast-2', s) for s in ('1', '9', '3', '0')])
+        assert out['indicator'] == 'major'
+        assert out['description'].startswith('3 open event(s)')
 
-    @pytest.mark.parametrize('payload', [{}, [], None, 'str', {'components': []}, [{'status': 'WEIRD'}]])
-    def test_defensive_shapes_unknown(self, payload):
-        assert providers.derive_railway_status(payload)['indicator'] == 'unknown'
+    @pytest.mark.parametrize('event', [
+        {'arn': 'arn:aws:health:global::event/CLOUDFRONT/Y/Z', 'status': '3'},
+        {'arn': 'arn:aws:health:::event/X/Y/Z', 'status': '3', 'service_name': 'Amazon CloudFront'},
+        {'arn': 'arn:aws:health:us-east-1::event/X/Y/Z', 'status': '3', 'impacted_services': {'cloudfront': {}}},
+        {'status': '3', 'summary': 'CloudFront errors'},
+    ])
+    def test_cloudfront_counts(self, event):
+        assert providers.derive_aws_status([event])['indicator'] == 'major'
+
+    @pytest.mark.parametrize('event', [{}, {'arn': None}, {'arn': 'weird', 'status': '3'}])
+    def test_event_without_readable_region_is_unknown(self, event):
+        assert providers.derive_aws_status([event])['indicator'] == 'unknown'
+
+    @pytest.mark.parametrize('payload', [{}, None, 'str', ['str'], [None]])
+    def test_bad_shape_raises(self, payload):
+        with pytest.raises(ValueError):
+            providers.derive_aws_status(payload)
+
+
+class TestAwsFeedBody:
+    """The feed's real bytes, through a real requests.Response."""
+
+    def _serve(self, net, content, content_type='application/json;charset=utf-16'):
+        resp = requests.Response()
+        resp.status_code = 200
+        resp._content = content
+        resp.headers['Content-Type'] = content_type
+        resp.encoding = requests.utils.get_encoding_from_headers(resp.headers)
+        net.set(AWS_FEED, resp)
+
+    def _indicator(self):
+        aws = next(p for p in providers.PROVIDERS if p['slug'] == 'aws')
+        return providers._fetch_one(aws)['status']['indicator']
+
+    @pytest.mark.parametrize('content_type', ['application/json;charset=utf-16', 'application/octet-stream'])
+    def test_utf16_with_byte_order_mark(self, net, content_type):
+        events = [{'arn': 'arn:aws:health:ap-northeast-2::event/X/Y/Z', 'status': '3', 'region_name': '서울'}]
+        body = json.dumps(events, ensure_ascii=False).encode('utf-16-be')
+        self._serve(net, b'\xfe\xff' + body, content_type)
+        assert self._indicator() == 'major'
+
+    @pytest.mark.parametrize('content', [b'', b'\xfe\xff\x00[\x00{', b'<html>sorry</html>'])
+    def test_broken_body_is_unknown(self, net, content):
+        self._serve(net, content)
+        assert self._indicator() == 'unknown'
 
 
 class TestGeminiDerivation:
@@ -498,13 +567,14 @@ class TestCloudflareUsage:
         net.set('api.openai.com', requests.Timeout())
         usage = _by_slug(admin_client.get(LIST_URL).json())['cloudflare']['usage']
         assert usage['configured'] is True and usage['error'] is None
-        items = {i['label']: i for i in usage['items']}
-        assert items['images 저장량'] == {'label': 'images 저장량', 'value': 3.5, 'unit': 'GB'}
-        assert items['images 객체 수']['value'] == 120
-        assert items['works 저장량']['value'] == 0.5
-        assert items['works 객체 수']['value'] == 7
-        assert items['Class A 요청']['value'] == 2_500_000
-        assert items['Class B 요청']['value'] == 12_900_000  # Get + unknown; Delete excluded
+        assert usage['items'] == [
+            {'key': 'storage', 'bucket': 'images', 'value': 3.5, 'unit': 'GB'},
+            {'key': 'objects', 'bucket': 'images', 'value': 120},
+            {'key': 'storage', 'bucket': 'works', 'value': 0.5, 'unit': 'GB'},
+            {'key': 'objects', 'bucket': 'works', 'value': 7},
+            {'key': 'class_a', 'value': 2_500_000},
+            {'key': 'class_b', 'value': 12_900_000},  # Get + unknown; Delete excluded
+        ]
         # storage 4 GB (free) ; A: 1.5M over -> 6.75 ; B: 2.9M over -> 1.044 => 7.79
         assert usage['cost'] == {'amount': 7.79, 'currency': 'USD', 'estimated': True}
 
@@ -541,6 +611,20 @@ class TestCloudflareUsage:
         assert usage['configured'] is True and usage['error'] == 'ValueError' and usage['cost'] is None
 
 
+class TestUsageWords:
+    """The server sends keys; the page must have words for each, in both languages."""
+
+    def test_every_key_has_words(self):
+        root = Path(__file__).resolve().parents[4]
+        words = (root / 'frontend/src/i18n/locales.ts').read_text(encoding='utf-8')
+        source = Path(providers.__file__).read_text(encoding='utf-8')
+        keys = set(re.findall(r"\{'key': '(\w+)'", source))
+        assert keys == {'month_cost', 'storage', 'objects', 'class_a', 'class_b'}
+        blocks = re.findall(r'\n        items: \{\n(.*?)\n        \},', words, re.S)
+        blocks = [set(re.findall(r'^ +(\w+): ', b, re.M)) for b in blocks if 'month_cost' in b]
+        assert blocks == [keys, keys]  # ko, en
+
+
 # -- OpenAI -----------------------------------------------------------------------------
 
 def _openai_page(values, has_more=False, next_page=None, currency='usd'):
@@ -566,7 +650,7 @@ class TestOpenAIUsage:
         net.set('api.openai.com', lambda url, kw: _resp(pages[(kw.get('params') or {}).get('page')]))
         usage = _by_slug(admin_client.get(LIST_URL).json())['openai']['usage']
         assert usage['cost'] == {'amount': 7.75, 'currency': 'USD', 'estimated': False}
-        assert usage['items'] == [{'label': '이번 달 비용', 'value': 7.75, 'unit': 'USD'}]
+        assert usage['items'] == [{'key': 'month_cost', 'value': 7.75, 'unit': 'USD'}]
         assert usage['configured'] is True and usage['error'] is None
         calls = [c for c in net.calls if 'api.openai.com' in c[1]]
         assert len(calls) == 3
@@ -619,6 +703,10 @@ class TestOpenAIUsage:
 
 # -- PATCH note ------------------------------------------------------------------------------
 
+def _logged(text):
+    return {'length': len(text), 'sha256': hashlib.sha256(text.encode()).hexdigest()[:12]}
+
+
 @pytest.mark.django_db
 class TestProviderNote:
 
@@ -665,8 +753,9 @@ class TestProviderNote:
         rows = list(AdminAuditLog.objects.filter(action='provider_note.update').order_by('id'))
         assert len(rows) == 2
         assert rows[0].target_type == 'provider' and rows[0].target_id == 'vercel'
-        assert rows[0].payload == {'old': '', 'new': 'team@acme.com'}
-        assert rows[1].payload == {'old': 'team@acme.com', 'new': 'new@acme.com'}
+        assert rows[0].payload == {'old': _logged(''), 'new': _logged('team@acme.com')}
+        assert rows[1].payload == {'old': _logged('team@acme.com'), 'new': _logged('new@acme.com')}
+        assert 'acme' not in json.dumps([r.payload for r in rows])
         assert rows[0].actor.email == 'admin@example.com'
 
         note = ProviderNote.objects.get(provider='vercel')
@@ -677,7 +766,7 @@ class TestProviderNote:
         resp = admin_client.patch(NOTE_URL.format('github'), {'login_note': '   '}, format='json')
         assert resp.status_code == 200 and resp.json()['login_note'] == ''
         last = AdminAuditLog.objects.filter(action='provider_note.update').order_by('-id').first()
-        assert last.payload == {'old': 'abc', 'new': ''}
+        assert last.payload == {'old': _logged('abc'), 'new': _logged('')}
 
     def test_note_survives_refresh(self, admin_client, net):
         admin_client.patch(NOTE_URL.format('neon'), {'login_note': 'n'}, format='json')

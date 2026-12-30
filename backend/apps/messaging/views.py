@@ -111,12 +111,11 @@ class ConversationListView(MessagingView):
             raise Http404()
         if peer.pk == me.pk:
             return Response({'detail': 'self_conversation'}, status=status.HTTP_400_BAD_REQUEST)
-        if (
-            not social_services.is_following(me, peer)
-            or services.is_blocked_between(me, peer)
-        ):
+        conv, created = None, False
+        if social_services.is_following(me, peer):
+            conv, created = services.open_conversation(me, peer)
+        if conv is None:
             return Response({'detail': 'not_allowed'}, status=status.HTTP_403_FORBIDDEN)
-        conv, created = services.open_conversation(me, peer)
         return Response(
             {'id': conv.id, 'other': user_summary(peer), 'closed': False},
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
@@ -269,6 +268,7 @@ class BlockView(MessagingView):
         if target.pk == me.pk:
             return Response({'detail': 'self_block'}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
+            services.lock_pair(me, target)
             Block.objects.get_or_create(blocker=me, blocked=target)
             lo, hi = services.pair(me, target)
             Conversation.objects.filter(

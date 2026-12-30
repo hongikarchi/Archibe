@@ -2,7 +2,7 @@
  * UploadWorkPage — /upload
  *
  * Portfolio work upload flow:
- *   1. Select images → convert to WebP via canvas (modern browsers auto-apply
+ *   1. Select images → convert to WebP (or JPEG) via canvas (modern browsers auto-apply
  *      EXIF orientation when decoding <img>, so no manual EXIF handling is
  *      needed — see convertToWebP())
  *   2. Fill metadata form (title, program, location, year)
@@ -16,6 +16,8 @@ import { useCallback, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ImageEditModal from './uploadWork/ImageEditModal.tsx'
 import { presignFiles, uploadToR2, finalizeWork } from '../api/works.ts'
+import { VerifyRequiredError } from '../api/projects.ts'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
@@ -31,13 +33,6 @@ const MAX_WORK_IMAGES = 10
 
 // Individual file size limit: 10 MB (matches backend presign limit)
 const MAX_FILE_BYTES = 10 * 1024 * 1024
-
-// convertToWebP() always emits image/webp — this single constant is sent as
-// content_type in the presign request AND set as the Content-Type header on
-// the R2 PUT. Both MUST match exactly (R2 signs Content-Type into the URL and
-// rejects a mismatched PUT), so it's declared once here rather than
-// hardcoded in two places.
-const UPLOAD_CONTENT_TYPE = 'image/webp'
 
 // Backend PROGRAM_CHOICES keys (value sent to API) — display labels are
 // resolved via t(`uploadWork.programs.${value}`), see locales.js. Ordered to
@@ -64,6 +59,7 @@ const PROGRAM_VALUES = [
 
 export default function UploadWorkPage({ onLogout }) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/user/me')
   const fileInputRef = useRef(null)
   const { t } = useTranslation()
 
@@ -242,7 +238,8 @@ export default function UploadWorkPage({ onLogout }) {
       const presignResults = await presignFiles(
         coverFirst.map(fi => ({
           filename: fi.file.name,
-          content_type: UPLOAD_CONTENT_TYPE,
+          // Must equal the type given to uploadToR2: it is part of the signed URL.
+          content_type: fi.currentBlob.type,
           file_size: fi.currentBlob.size,
         }))
       )
@@ -252,7 +249,7 @@ export default function UploadWorkPage({ onLogout }) {
         await uploadToR2(
           presignResults[i],
           coverFirst[i].currentBlob,
-          UPLOAD_CONTENT_TYPE,
+          coverFirst[i].currentBlob.type,
           (p) => setProgress(Math.round((i * 100 + p) / coverFirst.length))
         )
       }
@@ -266,6 +263,7 @@ export default function UploadWorkPage({ onLogout }) {
         location_country: formData.location_country.trim() || undefined,
         project_year: formData.project_year ? parseInt(formData.project_year, 10) : undefined,
         r2_keys: presignResults.map(r => r.key),
+        cover_r2_key: presignResults[0].key, // coverFirst puts the cover first
         is_copyright_confirmed: true,
       }
       await finalizeWork(payload)
@@ -273,7 +271,7 @@ export default function UploadWorkPage({ onLogout }) {
       setUploadState('processing')
     } catch (err) {
       setUploadState('error')
-      setErrorMsg(err.message || t('uploadWork.error.uploadFailed'))
+      setErrorMsg((!(err instanceof VerifyRequiredError) && err.message) || t('uploadWork.error.uploadFailed'))
     }
   }
 
@@ -304,7 +302,7 @@ export default function UploadWorkPage({ onLogout }) {
   return (
     <div className={s.page}>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} label={t('uploadWork.header.backAria')} />} />
+      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />} />
 
       {/* ── Success modal overlay ──────────────────────────────────────── */}
       {uploadState === 'processing' && (

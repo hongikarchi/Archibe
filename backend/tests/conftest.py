@@ -1,7 +1,7 @@
 """
 conftest.py — global test fixtures for backend/tests/.
 
-canonical_v2_buildings is owned by Make DB and never present in test_neondb
+canonical_v2_buildings is owned by Make DB and never present in the test database
 (Django never migrates it — see CLAUDE.md hard rules).  Any test that drives
 the session-create or swipe endpoint will call engine.get_buildings_by_ids,
 which queries canonical_v2_buildings.  The autouse mock below keeps every test

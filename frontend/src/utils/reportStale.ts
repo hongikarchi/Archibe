@@ -32,10 +32,14 @@ export function shouldRegenerateAfterSession({ hadReport, newLikes = 0, reportSt
  * first generation and regeneration. A fresh temp board that has neither a local
  * report nor image cannot own a server report, so it skips the fetch (and its
  * first generation is not delayed). Any other board might have been resumed.
+ * A temp board is resumed when it was opened from the server (its local id is the
+ * server's) or holds likes the session counter does not: a fresh one counts every like.
  */
 export function shouldFetchBoardBeforeReport(project?: any): boolean {
   if (!project) return false
-  return !(project.isTemp === true && !project.finalReport && !project.reportImage)
+  if (project.isTemp !== true || project.finalReport || project.reportImage) return true
+  const openedFromServer = !!project.backendId && project.id === project.backendId
+  return openedFromServer || (project.likedBuildings?.length || 0) !== (project.likesSinceResume || 0)
 }
 
 /**

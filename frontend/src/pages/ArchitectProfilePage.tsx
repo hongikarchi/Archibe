@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { getArchitectProfile, followArchitect, unfollowArchitect } from '../api/architects.ts'
 import styles from './ArchitectProfilePage.module.css'
 import r from './boardReport/boardReport.module.css'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import PageShell from '../components/PageShell.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
@@ -28,6 +29,7 @@ const ICON_PROPS: SVGProps<SVGSVGElement> = {
 export default function ArchitectProfilePage({ onLogout }) {
   const { architectId } = useParams()
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const { t } = useTranslation()
   // undefined = loading, null = not found, object = loaded
   const [profile, setProfile] = useState(undefined)
@@ -107,7 +109,7 @@ export default function ArchitectProfilePage({ onLogout }) {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} label={t('architect.back')} />} />
+          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('architect.back')} />} />
           <PageLogoHeader padding="20px 16px 0" />
         </>
       }

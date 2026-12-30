@@ -10,8 +10,8 @@ Path-scoped conventions live next to the code they govern: `backend/AGENTS.md`,
 
 ## What this repo is
 
-React frontend + Django backend. The building corpus comes from a sibling repo
-(Make DB) via a read-only PostgreSQL database. The running code is the source of
+React frontend + Django backend. The building corpus comes from
+`building-data/` (Make DB) via a read-only PostgreSQL database. The running code is the source of
 truth for architecture and API surface — derive it by reading the code.
 
 | Need | Read |
@@ -71,8 +71,8 @@ save the work on a new `feature/*` branch first. Never stage on a protected bran
 ## Working and publishing
 
 - Implement on a feature branch; review the diff and run the checks that match
-  the change (`tools/back-validate.sh`, `tools/front-validate.sh`, `make test-local`)
-  before committing. Never commit secrets (`.env*`, keys, tokens).
+  the change (`tools/back-validate.sh`, `tools/front-validate.sh`; backend tests:
+  `backend/AGENTS.md`) before committing. Never commit secrets (`.env*`, keys, tokens).
 - Commit messages: conventional-commit prefix (`feat|fix|refactor|chore|docs|test|security|perf(scope): …`),
   terse body, trailer kept exact. Korean subject text is fine.
 - **Publish gate.** After a commit the default is STOP. Push / PR open / merge need
@@ -142,7 +142,7 @@ tactical code → foundational correctness over polish.
 
 | Category | Location | Writer |
 |---|---|---|
-| Backlog, in-progress, done | GitHub Issues (+ a Project board once the admin adds the `project` token scope); history before 2026-10-07 in `docs/archive/task-done-2026-04-to-10.md` | the session via `gh`; PR `Closes #N` |
+| Backlog, in-progress, done | GitHub Issues (view-only board: https://github.com/users/hongikarchi/projects/1, rule in `Task.md`); history before 2026-10-07 in `docs/archive/task-done-2026-04-to-10.md` | the session via `gh`; PR `Closes #N` |
 | Algorithm reference (design intent) | `docs/algorithm.md` | admin / algorithm collaborator via PR; sessions append dated notes |
 | Hyperparameter table (generated) | `docs/algorithm-hyperparameters.md` via `tools/gen-hyperparams.py` | never hand-edited |
 | Execution plans (branches, delegation, PR sequence) | `.claude/plans/*.md` (Claude), archived on ship per its README | the session |
@@ -178,7 +178,7 @@ Google login = auth-code flow (`VITE_GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`)
   operator step: `make migrate-local`, production per the deploy runbook). Detail:
   `backend/AGENTS.md`.
 - **Both OSes**: Windows and macOS are supported. Run commands through `make`
-  (`make dev`, `make backend`, `make frontend`, `make test-local`); never hand-type
+  (`make dev`, `make backend`, `make frontend`); never hand-type
   `python3` (a Store stub on Windows).
 - **Language**: internal reasoning, docs, commits and PR text in English; replies
   to the user and user-facing copy in Korean unless asked otherwise.

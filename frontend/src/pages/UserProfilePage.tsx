@@ -1,10 +1,11 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import styles from './UserProfilePage.module.css'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { getUserProfile, getArchitectProfile } from '../api/client.ts'
 import { updateProject, deleteProject } from '../api/projects.ts'
-import { getMyWorks, getUserWorks } from '../api/works.ts'
+import { getMyWorks, getUserWorks, workStatus } from '../api/works.ts'
 import { purgeChatCache } from '../utils/appHelpers.ts'
 import { getUserSavedStudios } from '../api/architects.ts'
 import { getLikedBoards } from '../api/social.ts'
@@ -56,6 +57,7 @@ function formatBoardDate(iso) {
 export default function UserProfilePage({ onLogout }) {
   const { userId: routeUserId } = useParams()
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const [searchParams] = useSearchParams()
   const location = useLocation()
   // TabBar profile tap while already here stamps location.state.profileRefresh;
@@ -533,7 +535,7 @@ export default function UserProfilePage({ onLogout }) {
           keeps both as direct children of the left rail. !isMe: single back circle in `leading`. */}
       <PageTopControls
         onLogout={onLogout}
-        leading={isMe ? undefined : <PageBackButton inline onClick={() => navigate(-1)} />}
+        leading={isMe ? undefined : <PageBackButton inline onClick={goBack} />}
         trailing={isMe ? (
           <>
           <FloatingIconButton
@@ -573,7 +575,9 @@ export default function UserProfilePage({ onLogout }) {
         ) : undefined}
       />
 
-      <PageLogoHeader padding="20px 16px 0" />
+      <div className={isMe ? styles.ownLogo : undefined}>
+        <PageLogoHeader padding="20px 16px 0" />
+      </div>
 
       {/* Unified responsive container (max-width 1100) */}
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '32px 20px 40px' }}>
@@ -682,6 +686,7 @@ export default function UserProfilePage({ onLogout }) {
                 <FollowCta
                   userId={effectiveUserId}
                   name={userHandle(user)}
+                  avatarUrl={user?.avatar_url}
                   buttonClassName={styles.personalityCtaPrimary}
                   hidden={blockedPeer}
                 />
@@ -713,6 +718,7 @@ export default function UserProfilePage({ onLogout }) {
                 <FollowCta
                   userId={effectiveUserId}
                   name={userHandle(user)}
+                  avatarUrl={user?.avatar_url}
                   buttonClassName={styles.personalityCtaPrimary}
                   hidden={blockedPeer}
                 />
@@ -729,6 +735,7 @@ export default function UserProfilePage({ onLogout }) {
                 <FollowCta
                   userId={effectiveUserId}
                   name={userHandle(user)}
+                  avatarUrl={user?.avatar_url}
                   buttonClassName={styles.personalityCtaPrimary}
                   hidden={blockedPeer}
                 />
@@ -1066,7 +1073,7 @@ export default function UserProfilePage({ onLogout }) {
                       </span>
                     )}
                     onClick={isMe ? () => setSelectedWorkId(work.upload_id) : undefined}
-                    topRight={isMe && !work.is_publishable && (
+                    topRight={isMe && workStatus(work) !== 'published' && (
                       <span style={{
                         display: 'inline-block',
                         padding: '2px 8px',
@@ -1076,7 +1083,7 @@ export default function UserProfilePage({ onLogout }) {
                         fontSize: 'var(--fs-caption)',
                         fontWeight: 'var(--fw-semibold)',
                       }}>
-                        {work.gate_reason ? t('workDetail.status.rejected') : t('workDetail.status.processing')}
+                        {workStatus(work) === 'rejected' ? t('workDetail.status.rejected') : t('workDetail.status.processing')}
                       </span>
                     )}
                   />

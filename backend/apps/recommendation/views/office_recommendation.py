@@ -65,21 +65,21 @@ def _serialize_building_card(row, include_extra=False):
     """
     if include_extra:
         (
-            canonical_bld_id, name, cover_image_url_default,
+            canonical_bld_id, name, cover_url,
             architect_names, architect_canonical_ids,
             location_country, location_city, project_year, program,
             year_kind,
         ) = row
     else:
         (
-            canonical_bld_id, name, cover_image_url_default,
+            canonical_bld_id, name, cover_url,
             architect_names, architect_canonical_ids,
             location_country, project_year,
         ) = row
 
     card = {
         'canonical_bld_id': canonical_bld_id,
-        'image_url': cover_image_url_default or '',
+        'image_url': cover_url or '',
         'name_en': name or '',
         'location_country': location_country or '',
         'project_year': project_year,
@@ -162,7 +162,8 @@ class RecommendedArchitectsView(APIView):
                 # Step 2: fetch up to 5 OTHER buildings by this architect.
                 cur.execute(
                     """
-                    SELECT canonical_bld_id, name, cover_image_url_default,
+                    SELECT canonical_bld_id, name,
+                           COALESCE(NULLIF(display_cover_url, ''), cover_image_url_default),
                            architect_names, architect_canonical_ids,
                            location_country, project_year
                     FROM canonical_v2_buildings
@@ -236,7 +237,8 @@ class ArchitectDetailView(APIView):
         with connections['buildings'].cursor() as cur:
             cur.execute(
                 """
-                SELECT canonical_bld_id, name, cover_image_url_default,
+                SELECT canonical_bld_id, name,
+                       COALESCE(NULLIF(display_cover_url, ''), cover_image_url_default),
                        architect_names, architect_canonical_ids,
                        location_country, location_city, project_year, program,
                        year_kind

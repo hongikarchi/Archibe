@@ -10,6 +10,7 @@ import BuildingTile from './boardDetail/BuildingTile.tsx'
 import tileStyles from './boardDetail/BuildingTile.module.css'
 import BoardCover from './boardDetail/BoardCover.tsx'
 import EditActionBar from './boardDetail/EditActionBar.tsx'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
@@ -38,6 +39,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // loads only the owner-only session result. Standalone use still works.
 export default function BoardDetailPage({ boardData, onResume, onLogout }) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const { t, language } = useTranslation()
   const rawBoardId = useParams().boardId
   const boardId = UUID_RE.test(String(rawBoardId || '')) ? rawBoardId : null
@@ -150,7 +152,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} label={t('board.back')} />} />
+          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />} />
           <PageLogoHeader />
         </>
       }

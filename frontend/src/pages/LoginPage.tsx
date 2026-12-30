@@ -18,16 +18,17 @@ import GoogleLoginButton from '../components/GoogleLoginButton.tsx'
 import KakaoLoginButton from '../components/KakaoLoginButton.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PasswordInput from '../components/PasswordInput.tsx'
-import { hasGoogleLogin, idLoginErrorKey, shouldPromptGoogleLink } from '../utils/loginFlow.ts'
+import { hasGoogleLogin, idLoginErrorKey, shouldPromptGoogleLink, socialLoginErrorKey } from '../utils/loginFlow.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { paperFaceStyle, inkGhostStyle, inkPrimaryStyle, paperInputStyle, baseLabelStyle } from '../components/cardLanguage.ts'
 
 export default function LoginPage({ onLogin }) {
   const { t } = useTranslation()
   const location = useLocation()
+  const callbackErrorKey = location.state?.errorKey // set by KakaoCallbackPage
 
   const [loading, setLoading] = useState(null)
-  const [error, setError]     = useState<{ key?: string; params?: Record<string, unknown>; text?: string } | null>(location.state?.error === 'kakao' ? { key: 'login.kakaoFailed' } : null)
+  const [error, setError]     = useState<{ key?: string; params?: Record<string, unknown>; text?: string } | null>(callbackErrorKey ? { key: callbackErrorKey } : null)
 
   const [showIdForm, setShowIdForm] = useState(false)
   const [handle, setHandle]     = useState('')
@@ -44,8 +45,9 @@ export default function LoginPage({ onLogin }) {
       const user = await api.socialLogin('google', { code: codeResponse.code })
       onLogin(user)
     } catch (err) {
+      const key = socialLoginErrorKey(err)
       const detail = err?.data?.detail || err?.message || 'Unknown error'
-      setError({ key: 'login.error.googleFailed', params: { detail } })
+      setError(key ? { key } : { key: 'login.error.googleFailed', params: { detail } })
     } finally {
       setLoading(null)
     }

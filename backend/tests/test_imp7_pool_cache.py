@@ -14,7 +14,7 @@ Tests for:
   prefetch_strategy, db_call_count, pool_escalation_fired, pool_signature_hash
 
 No real DB queries against architecture_vectors -- connection.cursor is mocked.
-DB tests use in-memory SQLite via conftest.py.
+DB tests use the test database (tests/database.py).
 """
 import numpy as np
 import pytest

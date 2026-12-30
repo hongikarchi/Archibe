@@ -98,7 +98,7 @@ export default function NotificationsScreen() {
       width="narrow"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
+        <PageTopControls leading={<PageBackButton inline onClick={goBack} />} refreshDisabled={pendingSave.size > 0} />
       </>}
       contentStyle={{ padding: '24px 20px' }}
     >

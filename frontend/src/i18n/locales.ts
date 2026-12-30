@@ -15,6 +15,10 @@ export const locales = {
       profileUnread: '프로필, 안 읽은 알림 {n}건',
       messagesUnread: '메시지, 안 읽음 {n}건',
     },
+    topbar: {
+      refresh:        '새로고침',
+      refreshConfirm: '저장하지 않은 내용이 사라져요. 새로고침할까요?',
+    },
     discovery: {
       loading: '취향 탐색 중…',
       tasteAnalyzing: 'Taste 분석 중…',
@@ -1191,6 +1195,10 @@ export const locales = {
       profile:   'Profile',
       messagesUnread: 'Messages, {n} unread',
       profileUnread: 'Profile, {n} unread notifications',
+    },
+    topbar: {
+      refresh:        'Refresh',
+      refreshConfirm: 'Unsaved changes will be lost. Refresh?',
     },
     discovery: {
       loading: 'Exploring your taste…',

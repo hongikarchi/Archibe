@@ -152,7 +152,11 @@ export default function BoardDetailPage({ boardData, onResume }) {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />} />
+          <PageTopControls
+            leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />}
+            confirmRefresh={canSaveName || (isEditMode && selectedIds.size > 0)}
+            refreshDisabled={!!busy}
+          />
           <PageLogoHeader />
         </>
       }

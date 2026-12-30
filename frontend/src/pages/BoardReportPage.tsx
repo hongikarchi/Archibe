@@ -70,7 +70,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
 
   // localReport (auto-generated or regenerated) wins over the fetched board copy.
   const report = localReport || board?.final_report
-  const axisScores = localAxisScores || locationState?.axisScores || board?.axis_scores || null
+  const axisScores = localAxisScores || board?.axis_scores || locationState?.axisScores || null
   // Auto-generate condition, computed once and reused for both the effect
   // guard AND the render branch below — avoids the first-paint flash.
   // isOwner gate: viewing someone else's board must never trigger a write.
@@ -312,6 +312,9 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
     <>
     <PersonaReportPage
       state={state}
+      confirmRefresh={isOwner && edit.isEditMode && (canSaveName || edit.selectedIds.size > 0)}
+      // A remount would drop the page's hold on a generation / save in flight.
+      refreshDisabled={state === 'making' || regen.reportProps.regenerating || !!edit.busy}
       onBack={handleBack}
       backLabel={isOwner ? t('board.profile') : t('board.back')}
       onRetry={handleRetry}

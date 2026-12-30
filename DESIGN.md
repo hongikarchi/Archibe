@@ -212,8 +212,9 @@ arrows, modal close, photo-hero buttons) — decided 2026-09-26:
 - One shared component renders all of them; no page builds its own circle.
 - **Top bar exception (2026-12-30, user decision):** circles in the fixed top bar
   (`PageTopControls`) are 44px visual, icon 20px, stroke 1.8, no border,
-  `--color-surface-2` background. Layout: page control (refresh / back / settings)
-  left, Archibe wordmark centre, notification bell right. Theme and language are
+  `--color-surface-2` background. Left: back (detail pages), refresh (every page),
+  settings (own profile), in that order; search and swipe keep one button there
+  (new conversation / exit). Archibe wordmark centre, bell right. Theme and language are
   changed in Settings > Appearance and logout is in Settings; only login and
   onboarding, where Settings is not reachable, keep the theme and language pills.
 

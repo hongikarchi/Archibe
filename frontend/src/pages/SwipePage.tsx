@@ -358,6 +358,7 @@ export default function SwipePage({
         position: 'relative',
       }}>
         <PageTopControls
+          refresh={false}
           leading={
             <FloatingIconButton
               onClick={() => setShowExitConfirm(true)}
@@ -414,6 +415,7 @@ export default function SwipePage({
   return (
     <>
       <PageTopControls
+          refresh={false}
           leading={
             <FloatingIconButton
               onClick={() => setShowExitConfirm(true)}

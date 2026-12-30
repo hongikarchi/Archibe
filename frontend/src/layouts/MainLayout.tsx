@@ -1,10 +1,13 @@
-import { Suspense } from 'react'
+import { Fragment, Suspense, useCallback, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import TabBar from '../components/TabBar.tsx'
 import DebugOverlay from '../components/DebugOverlay.tsx'
 import RouteFallback from '../components/RouteFallback.tsx'
 import { SwipePage } from '../lazyPages.ts'
 import PageTopControls from '../components/PageTopControls.tsx'
+import { PageRefreshContext } from '../context/_pageRefreshContext.ts'
+import { refreshUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
+import { refreshUnreadMessages } from '../hooks/useUnreadMessages.ts'
 
 interface MainLayoutProps {
   userId?: string | number | null
@@ -44,17 +47,29 @@ export default function MainLayout({
 
   const isSwipe = pathname === '/swipe'
 
+  // Top-bar refresh: a new key remounts only the routed page, which refetches.
+  // URL, location.state, App state and the always-mounted SwipePage are kept.
+  const [refreshKey, setRefreshKey] = useState(0)
+  const refreshPage = useCallback(() => {
+    setRefreshKey(k => k + 1)
+    refreshUnreadNotifications({ force: true })
+    refreshUnreadMessages({ force: true })
+  }, [])
+
   // PageTopControls (the fixed top bar) is rendered per page; MainLayout only
   // renders it for its own inline "no active project" screen below, which has
   // no page component of its own.
 
   return (
+    <PageRefreshContext.Provider value={refreshPage}>
     <div style={{ height: '100vh', overflow: 'hidden' }}>
 
       {/* Home sub-routes — only visible when not on swipe */}
       <div style={{ display: !isSwipe ? 'block' : 'none' }}>
         <Suspense fallback={<RouteFallback />}>
-          <Outlet />
+          <Fragment key={refreshKey}>
+            <Outlet />
+          </Fragment>
         </Suspense>
       </div>
 
@@ -83,7 +98,7 @@ export default function MainLayout({
       {/* No active project on swipe tab */}
       {isSwipe && !activeProject && (
         <>
-          <PageTopControls />
+          <PageTopControls refresh={false} />
           <div style={{
             height: 'var(--page-height)', background: 'var(--color-bg)', display: 'flex',
             flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -125,5 +140,6 @@ export default function MainLayout({
 
       <TabBar />
     </div>
+    </PageRefreshContext.Provider>
   )
 }

@@ -109,7 +109,7 @@ export default function ArchitectProfilePage() {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls leading={<PageBackButton inline onClick={goBack} label={t('architect.back')} />} />
+          <PageTopControls refreshDisabled={followPending} leading={<PageBackButton inline onClick={goBack} label={t('architect.back')} />} />
           <PageLogoHeader padding="20px 16px 0" />
         </>
       }

@@ -288,6 +288,9 @@ export default function UploadWorkPage() {
 
   const isBusy = uploadState === 'converting' || uploadState === 'uploading' || uploadState === 'processing'
 
+  const hasInput = files.length > 0 || builtStatus !== 'built' || copyrightChecked
+    || Object.values(formData).some(v => v !== '')
+
   /* ── Success modal dismiss ───────────────────────────────────────────── */
   // The underlying form is hidden while uploadState === 'processing', so all
   // dismiss paths (confirm click, backdrop click, Escape — the last two now
@@ -302,7 +305,11 @@ export default function UploadWorkPage() {
   return (
     <div className={s.page}>
       <PageLogoHeader />
-      <PageTopControls leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />}
+        confirmRefresh={hasInput}
+        refreshDisabled={isBusy}
+      />
 
       {/* ── Success modal overlay ──────────────────────────────────────── */}
       {uploadState === 'processing' && (

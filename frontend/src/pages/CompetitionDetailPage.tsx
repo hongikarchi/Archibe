@@ -141,6 +141,7 @@ export default function CompetitionDetailPage() {
   const chrome = (
     <>
       <PageTopControls
+        refreshDisabled={pending}
         leading={(
           <PageBackButton
             inline

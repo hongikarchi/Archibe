@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import type { CSSProperties, ReactNode, SyntheticEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -6,15 +7,22 @@ import { useLanguage } from '../hooks/useLanguage.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { useUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
 import { discoveryNavigationGuard } from '../utils/discoveryGuard.ts'
+import { PageRefreshContext } from '../context/_pageRefreshContext.ts'
 import FloatingIconButton from './FloatingIconButton.tsx'
+import RefreshIcon from './RefreshIcon.tsx'
 import SegmentedControl from './SegmentedControl.tsx'
 import styles from './PageTopControls.module.css'
 
 /**
  * PageTopControls — the fixed top bar (DESIGN.md §3.2, "Top bar exception").
- * LEFT rail = the page's own control (`leading`: refresh / back / settings),
+ * LEFT rail = [`leading` (back), refresh, `trailing` (own-profile settings)],
  * the centre is left to PageLogoHeader's wordmark, RIGHT rail = notification
  * bell with unread badge (hidden on /notifications itself).
+ *
+ * Refresh is a soft one (MainLayout remounts the current route, no reload) and
+ * passes the Discovery leave guard. `refresh={false}` where the page's own left
+ * button already uses that icon. `confirmRefresh`: ask first (unsaved input).
+ * `refreshDisabled`: do nothing (save / upload / generation in flight).
  *
  * `showPreferences` (login and onboarding only, where Settings is not reachable
  * yet): theme pill left and language pill right, no bell. Theme pill is a
@@ -25,11 +33,19 @@ import styles from './PageTopControls.module.css'
  */
 interface PageTopControlsProps {
   leading?: ReactNode
+  trailing?: ReactNode
+  refresh?: boolean
+  confirmRefresh?: boolean
+  refreshDisabled?: boolean
   showPreferences?: boolean
   band?: boolean
 }
 
-export default function PageTopControls({ leading = null, showPreferences = false, band = false }: PageTopControlsProps) {
+export default function PageTopControls({
+  leading = null, trailing = null, refresh = true, confirmRefresh = false, refreshDisabled = false,
+  showPreferences = false, band = false,
+}: PageTopControlsProps) {
+  const pageRefresh = useContext(PageRefreshContext)
   const { theme, setTheme } = useTheme()
   const { language, setLanguage } = useLanguage()
   const { t } = useTranslation()
@@ -53,6 +69,18 @@ export default function PageTopControls({ leading = null, showPreferences = fals
     }
   }
 
+  function handleRefreshClick() {
+    const proceed = () => {
+      if (confirmRefresh && !window.confirm(t('topbar.refreshConfirm'))) return
+      pageRefresh?.()
+    }
+    if (discoveryNavigationGuard.check) {
+      discoveryNavigationGuard.check('refresh', proceed)
+    } else {
+      proceed()
+    }
+  }
+
   return (
     <>
       {/* Opt-in backing band (`band`): pages whose content scrolls under the
@@ -67,6 +95,17 @@ export default function PageTopControls({ leading = null, showPreferences = fals
         style={showPreferences ? pillLeftRailStyle : leftRailStyle}
       >
         {leading}
+        {!showPreferences && refresh && pageRefresh && (
+          <FloatingIconButton
+            onClick={handleRefreshClick}
+            title={t('topbar.refresh')}
+            ariaLabel={t('topbar.refresh')}
+            disabled={refreshDisabled}
+          >
+            <RefreshIcon />
+          </FloatingIconButton>
+        )}
+        {trailing}
 
       {showPreferences && (
         <SegmentedControl

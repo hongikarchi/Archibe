@@ -191,7 +191,8 @@ export default function AssessmentPage() {
   if (showResult && result) {
     return (
       <div className={styles.page}>
-        <PageTopControls leading={<PageBackButton inline onClick={() => navigate('/user/me')} label={t('assessmentPage.goToProfile')} />} />
+        {/* The finished run's draft is gone: a remount would restart at question 1. */}
+        <PageTopControls refresh={false} leading={<PageBackButton inline onClick={() => navigate('/user/me')} label={t('assessmentPage.goToProfile')} />} />
         <PageLogoHeader padding="0 0 6px" marginBottom={8} />
 
         <div className={styles.resultBody}>
@@ -232,7 +233,7 @@ export default function AssessmentPage() {
   // Assessment screen
   return (
     <div className={styles.page}>
-      <PageTopControls leading={<PageBackButton inline onClick={goBack} label={t('assessmentPage.goBack')} />} />
+      <PageTopControls refreshDisabled={busy || submitting} leading={<PageBackButton inline onClick={goBack} label={t('assessmentPage.goBack')} />} />
 
       {/* Header — Arch|ibe logo + "Tuning taste"-style progress row, matching
           SwipePage's top region (PageLogoHeader -> info row -> 4px track). */}

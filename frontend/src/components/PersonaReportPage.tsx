@@ -557,6 +557,7 @@ export function ReportSkeleton({ label }: { label?: string }) {
  * Props (plus every PersonaReportBody prop, used when state === 'ready'):
  *   state     'fetching' | 'making' | 'genFail' | 'loadFail' | 'noReport' | 'unavailable' | 'ready'
  *             (loadFail = board fetch failed for a non-403/404 reason; onRetry re-fetches)
+ *   confirmRefresh / refreshDisabled - passed to the top bar's refresh button
  *   onBack    () => void   - top-left back button + "뒤로가기" in the state screens
  *   backLabel string|undefined - label for the back button on the ready page
  *   onRetry   () => void   - retry button on the generation-failure / load-failure cards
@@ -567,6 +568,8 @@ export type PersonaReportState = 'fetching' | 'making' | 'genFail' | 'loadFail' 
 
 export interface PersonaReportPageProps extends PersonaReportBodyProps {
   state?: PersonaReportState
+  confirmRefresh?: boolean
+  refreshDisabled?: boolean
   onBack?: () => void
   backLabel?: string
   onRetry?: () => void
@@ -574,7 +577,7 @@ export interface PersonaReportPageProps extends PersonaReportBodyProps {
   makingLabelKey?: string
 }
 
-export default function PersonaReportPage({ state = 'ready', onBack, backLabel, onRetry, onProfile, makingLabelKey, ...bodyProps }: PersonaReportPageProps) {
+export default function PersonaReportPage({ state = 'ready', confirmRefresh, refreshDisabled, onBack, backLabel, onRetry, onProfile, makingLabelKey, ...bodyProps }: PersonaReportPageProps) {
   const { t } = useTranslation()
 
   let content: ReactNode
@@ -630,6 +633,8 @@ export default function PersonaReportPage({ state = 'ready', onBack, backLabel, 
     <div className={s.page}>
       <PageLogoHeader />
       <PageTopControls
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
         leading={<PageBackButton inline onClick={onBack} label={state === 'ready' ? backLabel : undefined} />}
       />
       <div className={s.column}>{content}</div>

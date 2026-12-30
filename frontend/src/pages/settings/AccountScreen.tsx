@@ -233,7 +233,10 @@ export default function AccountScreen() {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome />}
+      chrome={<ScreenChrome
+        confirmRefresh={isDirty || !!(currentPassword || newPassword || confirmPassword)}
+        refreshDisabled={saving || savingPassword || discoverySaving || verifyLoading}
+      />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('account.title')}</PageTitle>
@@ -556,12 +559,16 @@ export default function AccountScreen() {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome() {
+function ScreenChrome({ confirmRefresh, refreshDisabled }: { confirmRefresh: boolean; refreshDisabled: boolean }) {
   const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} />}
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
+      />
     </>
   )
 }

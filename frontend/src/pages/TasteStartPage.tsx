@@ -302,6 +302,7 @@ export default function TasteStartPage({ onStartTaste, showToast, reentry = null
           content scrolls, and nothing passes under the fixed top bar. */}
       <PageLogoHeader padding="20px 16px 16px" />
       <PageTopControls
+        refresh={false}
         leading={
           <PageBackButton
             inline

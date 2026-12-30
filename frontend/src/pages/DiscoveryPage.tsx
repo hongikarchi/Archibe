@@ -625,7 +625,7 @@ export default function DiscoveryPage({ showToast }) {
       padding: `20px 16px calc(var(--tabbar-clearance) + ${showFinishCta ? 52 : 0}px)`,
     }}>
 
-      <PageTopControls />
+      <PageTopControls refreshDisabled={promoteLoading || leaveModalPromoting} />
 
       <TutorialPopup visible={showTutorial} onClose={handleTutorialClose} />
 

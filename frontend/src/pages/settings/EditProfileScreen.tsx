@@ -34,6 +34,9 @@ export default function EditProfileScreen() {
   const [saveSuccess, setSaveSuccess] = useState(false)
 
   const hasPatch = patch !== null
+  // What the last successful save wrote; `me` itself is not refetched.
+  const [savedFields, setSavedFields] = useState<ProfileEditPatch | null>(null)
+  const hasUnsavedEdits = hasPatch && editedFields(patch, { ...me, ...savedFields })
 
   useEffect(() => {
     let cancelled = false
@@ -72,6 +75,7 @@ export default function EditProfileScreen() {
       if ('onboarding_role' in patch) payload.onboarding_role = patch.onboarding_role
       if ('role' in patch) payload.role = patch.role
       await updateMyProfile(payload)
+      setSavedFields(prev => ({ ...prev, ...payload }))
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 3000)
       // Optionally navigate back to profile after save
@@ -86,7 +90,7 @@ export default function EditProfileScreen() {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome />}
+      chrome={<ScreenChrome confirmRefresh={hasUnsavedEdits} refreshDisabled={saving} />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('profileEdit.title')}</PageTitle>
@@ -167,12 +171,25 @@ export default function EditProfileScreen() {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome() {
+/** True when the form differs from what is stored. */
+function editedFields(patch: ProfileEditPatch, stored) {
+  const links = dict => ['instagram', 'email', 'website'].map(k => (dict?.[k] || '').trim()).join('\n')
+  return (patch.affiliation || '') !== (stored.affiliation || '')
+    || (patch.bio || '') !== (stored.bio || '')
+    || links(patch.external_links) !== links(stored.external_links)
+    || ('onboarding_role' in patch && patch.onboarding_role !== (stored.onboarding_role || ''))
+}
+
+function ScreenChrome({ confirmRefresh, refreshDisabled }: { confirmRefresh: boolean; refreshDisabled: boolean }) {
   const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} />}
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
+      />
     </>
   )
 }

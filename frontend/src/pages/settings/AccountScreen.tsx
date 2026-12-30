@@ -52,11 +52,7 @@ const READONLY_VALUE_STYLE = {
   padding: '10px 0',
 }
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function AccountScreen({ onLogout }: ScreenProps) {
+export default function AccountScreen() {
   const { t } = useTranslation()
 
   const [me, setMe] = useState(null)
@@ -237,7 +233,10 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome onLogout={onLogout} />}
+      chrome={<ScreenChrome
+        confirmRefresh={isDirty || !!(currentPassword || newPassword || confirmPassword)}
+        refreshDisabled={saving || savingPassword || discoverySaving || verifyLoading}
+      />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('account.title')}</PageTitle>
@@ -560,12 +559,16 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome({ onLogout }: { onLogout?: () => void }) {
+function ScreenChrome({ confirmRefresh, refreshDisabled }: { confirmRefresh: boolean; refreshDisabled: boolean }) {
   const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} />}
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
+      />
     </>
   )
 }

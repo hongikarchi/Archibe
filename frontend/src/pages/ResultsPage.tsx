@@ -13,7 +13,7 @@ const REPORT_ALREADY_PRESENT = Symbol('report-already-present')
 // /result/:sessionId — 3 swipeable result cards (FULL-REPORT-UI-1 WP3, #445).
 // Liked buildings + recommendations live on the shared report page
 // (/board/:id), reached through the closing card's CTA.
-export default function ResultsPage({ projects, setProjects, onReportGenerated, awaitSwipesSettled, settleWait, getPendingLikeCards, onLogout, onRequestSave }) {
+export default function ResultsPage({ projects, setProjects, onReportGenerated, awaitSwipesSettled, settleWait, getPendingLikeCards, onRequestSave }) {
   const navigate = useNavigate()
   const { sessionId } = useParams()
   const { t } = useTranslation()
@@ -190,7 +190,7 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
   }
 
   return (
-    <ResultsStage onLogout={onLogout} onBack={() => navigate('/')}>
+    <ResultsStage onBack={() => navigate('/')}>
       {content}
     </ResultsStage>
   )

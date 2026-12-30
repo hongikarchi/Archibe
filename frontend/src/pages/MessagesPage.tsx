@@ -28,7 +28,7 @@ import styles from './MessagesPage.module.css'
  * Flag OFF -> renders nothing (and makes no request); the tab is hidden too.
  * Once the flags are known and messaging is OFF, redirects home (#493).
  */
-export default function MessagesPage({ onLogout }) {
+export default function MessagesPage() {
   const { t } = useTranslation()
   const enabled = useMessagingEnabled()
   const featureLoaded = useMessagingFeatureLoaded()
@@ -43,6 +43,7 @@ export default function MessagesPage({ onLogout }) {
   const [loadState, setLoadState] = useState('loading') // 'loading' | 'ready' | 'error'
   const [conversations, setConversations] = useState([])
 
+  const [composer, setComposer] = useState({ dirty: false, sending: false })
   const mountedRef = useRef(true)
   const wasInConversationRef = useRef(false)
 
@@ -112,7 +113,8 @@ export default function MessagesPage({ onLogout }) {
   return (
     <div className={styles.page}>
       <PageTopControls
-        onLogout={onLogout}
+        confirmRefresh={composer.dirty}
+        refreshDisabled={composer.sending}
         leading={active
           ? <PageBackButton inline label={t('messaging.back')} onClick={() => navigate('/messages')} />
           : undefined}
@@ -136,6 +138,7 @@ export default function MessagesPage({ onLogout }) {
           <ConversationView
             key={active.id}
             conversation={active}
+            onComposerChange={setComposer}
             onOpenProfile={userId => navigate(`/user/${userId}`)}
           />
         </div>

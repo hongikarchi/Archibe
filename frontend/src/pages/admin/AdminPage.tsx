@@ -24,11 +24,7 @@ import ServicesSection from './ServicesSection.tsx'
 import ContestsSection from './ContestsSection.tsx'
 import styles from './AdminPage.module.css'
 
-interface AdminPageProps {
-  onLogout?: () => void
-}
-
-export default function AdminPage({ onLogout }: AdminPageProps) {
+export default function AdminPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const version = useAdminSection(getAdminVersion)
@@ -41,7 +37,7 @@ export default function AdminPage({ onLogout }: AdminPageProps) {
       width="wide"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline label={t('admin.back')} onClick={() => navigate('/settings')} />} />
+        <PageTopControls leading={<PageBackButton inline label={t('admin.back')} onClick={() => navigate('/settings')} />} />
       </>}
       contentStyle={{ padding: '24px 20px' }}
     >

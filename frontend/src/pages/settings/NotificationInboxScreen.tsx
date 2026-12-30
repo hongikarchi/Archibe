@@ -114,11 +114,7 @@ function RowSkeleton() {
   )
 }
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function NotificationInboxScreen({ onLogout }: ScreenProps) {
+export default function NotificationInboxScreen() {
   const navigate = useNavigate()
   const goBack = useGoBack('/user/me')
   const { t, language } = useTranslation()
@@ -200,7 +196,7 @@ export default function NotificationInboxScreen({ onLogout }: ScreenProps) {
       width="narrow"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+        <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
       </>}
       contentStyle={{ padding: '8px 12px 24px' }}
     >

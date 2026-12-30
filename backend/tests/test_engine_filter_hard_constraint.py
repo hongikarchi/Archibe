@@ -22,7 +22,7 @@ def _cursor_returning(rows):
 
 
 def _connection_with_cursor(cursor):
-    """Mock engine.connection object."""
+    """Mock engine_db.connection object."""
     conn = MagicMock()
     conn.cursor.return_value = cursor
     return conn
@@ -38,6 +38,7 @@ def test_required_slate_field_emits_hard_where():
     Verifies by inspecting the SQL passed to cursor.execute.
     """
     from apps.recommendation import engine
+    from apps.recommendation import engine_db
 
     captured_sql = []
     captured_params = []
@@ -58,7 +59,7 @@ def test_required_slate_field_emits_hard_where():
 
     filters = {'style': 'Modern', 'program': 'Museum'}
 
-    with patch.object(engine, 'connection', mock_conn):
+    with patch.object(engine_db, 'connection', mock_conn):
         engine.create_bounded_pool(filters, target=10)
 
     assert captured_sql, 'No SQL executed'
@@ -133,6 +134,7 @@ def test_tier2_relaxation_drops_location_country_hard_where():
     This is correct relaxation behaviour: Bolivia-like records are allowed at Tier 2.
     """
     from apps.recommendation import engine
+    from apps.recommendation import engine_db, engine_pools
 
     captured_sql = []
     call_count = [0]
@@ -159,8 +161,8 @@ def test_tier2_relaxation_drops_location_country_hard_where():
     # Filters with both location_country (required-slate) and style (required-slate)
     filters = {'location_country': 'Japan', 'style': 'Modern'}
 
-    with patch.object(engine, 'connection', mock_conn), \
-         patch.object(engine, 'cache') as mock_cache:
+    with patch.object(engine_db, 'connection', mock_conn), \
+         patch.object(engine_pools, 'cache') as mock_cache:
         mock_cache.get.return_value = None  # no tier-1 pool cache
         pool_ids, pool_scores, tier = engine.create_pool_with_relaxation(
             filters, ['location_country', 'style'], seed_ids=None,
@@ -191,6 +193,7 @@ def test_optional_field_year_min_stays_soft():
     WHERE clause, only as a CASE WHEN score term.
     """
     from apps.recommendation import engine
+    from apps.recommendation import engine_db
 
     captured_sql = []
 
@@ -210,7 +213,7 @@ def test_optional_field_year_min_stays_soft():
     # year_min only — no required-slate fields
     filters = {'year_min': 2010}
 
-    with patch.object(engine, 'connection', mock_conn):
+    with patch.object(engine_db, 'connection', mock_conn):
         engine.create_bounded_pool(filters, target=10)
 
     assert captured_sql, 'No SQL executed'

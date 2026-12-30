@@ -103,9 +103,9 @@ class TestGetDiverseRandomNoOrderByRandom:
         conn = MagicMock()
         conn.cursor.side_effect = [cur1, cur2]
 
-        with patch('apps.recommendation.engine.connection', conn), \
-             patch('apps.recommendation.engine._get_available_columns', return_value=_ALL_COLS), \
-             patch('apps.recommendation.engine.random.sample',
+        with patch('apps.recommendation.engine_db.connection', conn), \
+             patch('apps.recommendation.engine_db._get_available_columns', return_value=_ALL_COLS), \
+             patch('apps.recommendation.engine_search.random.sample',
                    return_value=['bld_001', 'bld_002', 'bld_003']):
             get_diverse_random(n=2, filters=None)
 
@@ -141,9 +141,9 @@ class TestGetDiverseRandomNoOrderByRandom:
             rows_pk_order,        # second cursor: full row fetch
         )
 
-        with patch('apps.recommendation.engine.connection', mock_conn), \
-             patch('apps.recommendation.engine._get_available_columns', return_value=_ALL_COLS), \
-             patch('apps.recommendation.engine.random.sample',
+        with patch('apps.recommendation.engine_db.connection', mock_conn), \
+             patch('apps.recommendation.engine_db._get_available_columns', return_value=_ALL_COLS), \
+             patch('apps.recommendation.engine_search.random.sample',
                    return_value=sample_order) as mock_sample:
             result = get_diverse_random(n=3, filters=None)
 
@@ -175,8 +175,8 @@ class TestGetDiverseRandomNoOrderByRandom:
         conn = MagicMock()
         conn.cursor.return_value = cur1
 
-        with patch('apps.recommendation.engine.connection', conn), \
-             patch('apps.recommendation.engine._get_available_columns', return_value=_ALL_COLS):
+        with patch('apps.recommendation.engine_db.connection', conn), \
+             patch('apps.recommendation.engine_db._get_available_columns', return_value=_ALL_COLS):
             result = get_diverse_random(n=5, filters=None)
 
         assert result == [], f'Expected empty list, got {result}'
@@ -216,8 +216,8 @@ def test_vectorised_greedy_matches_old_loop(seed, count, n):
     ids = [f'bld_{i:03d}' for i in range(count)]
     rows = [_build_full_row(b)[:-1] + (json.dumps(v),) for b, v in zip(ids, vecs)]
     conn = _make_cursor_sequence([(b,) for b in ids], rows)
-    with patch('apps.recommendation.engine.connection', conn), \
-         patch('apps.recommendation.engine._get_available_columns', return_value=_ALL_COLS), \
-         patch('apps.recommendation.engine.random.sample', return_value=ids):
+    with patch('apps.recommendation.engine_db.connection', conn), \
+         patch('apps.recommendation.engine_db._get_available_columns', return_value=_ALL_COLS), \
+         patch('apps.recommendation.engine_search.random.sample', return_value=ids):
         result = get_diverse_random(n=n, filters=None)
     assert [c['canonical_bld_id'] for c in result] == [ids[i] for i in _old_greedy(vecs, n)]

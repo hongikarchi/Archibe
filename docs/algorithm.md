@@ -78,6 +78,8 @@ _(Updated 2026-06-04 BACK-RECOMMEND-4: `compute_user_taste_vector` now also inge
 
 _(Updated 2026-12-30 fb52239: #545 D3 — the Discovery feed centroids (`caches.get_or_build_discovery_centroids`) keep the 50 newest likes across the 10 newest boards (newest board first, newest like first within a board) and pass them oldest -> newest, so the newest like carries the most recency weight. Before, the oldest boards' likes filled the cap and were weighted most.)_
 
+_(Updated 2026-12-30 #545 T5: `compute_user_taste_vector` was removed; it had no caller after #546. The notes above that name it are history. `engine.py` is now split into `engine_db`, `engine_buildings`, `engine_search`, `engine_pools`, `engine_embeddings` and `engine_taste`, behind the same `engine` names.)_
+
 _(Updated 2026-07-13 92237d8: `compute_user_taste_vector` Project queryset now filters `is_temp=False` (FULL-ONBOARDING-2) — unsaved temp boards no longer contribute liked_ids to the cross-project taste vector; discovery feed row fetches apply the same exclusion. Data-scope filter only, no formula/weight change.)_
 
 _(Updated 2026-04-25 a9305e4: `farthest_point_from_pool()` (engine.py:421-455) corrected from inverted max-max accumulator to true Gonzalez max-min sampling per Spec v1.1 §11.1 IMP-1. Pre-fix code silently picked near-duplicates of exposed items. Bundled with NumPy batch matmul vectorization (~22ms → ~1ms per call, 20-50× speedup). Topic 11's 2-approximation bound and Section 4 C-3 Better layer 3's "first 3-5 diverse seeds" now actually deliver diverse selection.)_

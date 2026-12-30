@@ -8,7 +8,7 @@ seed injection, so the Discovery preference vector and the liked seeds were
 ignored. engine.create_taste_seeded_pool now builds the pool from pgvector HNSW
 neighbours of the preference vector, MMR-diversified.
 
-No real DB: engine.connection is mocked. The regression tests prove the regular
+No real DB: engine_db.connection is mocked. The regression tests prove the regular
 (empty-filter, no v_initial) path is unchanged.
 """
 from unittest.mock import MagicMock, patch
@@ -18,8 +18,9 @@ import pytest
 from django.conf import settings
 
 from apps.recommendation import engine
+from apps.recommendation import engine_embeddings, engine_pools
 from apps.recommendation.services import session_service  # noqa: F401  (import order: avoids swipe_service circular import in the autouse conftest patch)
-from apps.recommendation.engine import (
+from apps.recommendation.engine_pools import (
     _mmr_downsample,
     create_bounded_pool,
     create_pool_with_relaxation,
@@ -39,7 +40,7 @@ def _emb_text(vec):
 
 
 def _make_cursor(rows):
-    """Mock of engine._fetch_rows_binary (the only DB call of the pool build)."""
+    """Mock of engine_db._fetch_rows_binary (the only DB call of the pool build)."""
     return MagicMock(return_value=rows)
 
 
@@ -75,7 +76,7 @@ def _fake_random_pool(n):
 def _clean_caches(monkeypatch):
     engine.clear_pool_embedding_cache()
     # Exploration slice draws from the cached random-id list: never hit a DB here.
-    monkeypatch.setattr(engine, '_random_pool', _fake_random_pool)
+    monkeypatch.setattr(engine_pools, '_random_pool', _fake_random_pool)
     yield
     engine.clear_pool_embedding_cache()
 
@@ -98,13 +99,13 @@ class TestTasteSeededPoolQuery:
             return out
 
         cursor = MagicMock(side_effect=fake_fetch)
-        with patch('apps.recommendation.engine._fetch_rows_binary', cursor):
+        with patch('apps.recommendation.engine_db._fetch_rows_binary', cursor):
             result = create_taste_seeded_pool(_pref(), **kw)
         return result, cursor
 
     def test_issues_hnsw_order_by_query_not_random_pool(self, monkeypatch):
         monkeypatch.setitem(settings.RECOMMENDATION, 'taste_pool_random_fraction', 0.0)
-        with patch('apps.recommendation.engine._random_pool') as rand:
+        with patch('apps.recommendation.engine_pools._random_pool') as rand:
             (pool_ids, scores), cursor = self._run(
                 _rows(60), seed_ids=[], exclude_ids=[], target=20,
             )
@@ -132,7 +133,7 @@ class TestTasteSeededPoolQuery:
         assert not set(taken) & set(pool_ids)
 
     def test_random_slice_shortfall_filled_with_neighbours(self, monkeypatch):
-        monkeypatch.setattr(engine, '_random_pool', lambda n: [])
+        monkeypatch.setattr(engine_pools, '_random_pool', lambda n: [])
         (pool_ids, _), _ = self._run(
             _rows(200), seed_ids=[], exclude_ids=[], target=50,
         )
@@ -178,9 +179,9 @@ class TestTasteSeededPoolQuery:
         (pool_ids, _), cursor = self._run(rows + rnd, seed_ids=[], exclude_ids=[], target=50)
         rnd_in_pool = [b for b in pool_ids if b.startswith('rnd_')]
         assert len(rnd_in_pool) == 10 and cursor.call_count == 1
-        assert all(b in engine._building_embedding_cache for b in pool_ids)
+        assert all(b in engine_embeddings._building_embedding_cache for b in pool_ids)
         # full cache hit: no further embeddings SQL for the whole pool
-        with patch('apps.recommendation.engine.connection') as conn:
+        with patch('apps.recommendation.engine_db.connection') as conn:
             out = engine.get_pool_embeddings(pool_ids)
         conn.cursor.assert_not_called()
         assert set(out) == set(pool_ids)
@@ -218,11 +219,11 @@ class TestTasteSeededPoolQuery:
     def test_neighbour_embeddings_populate_cache(self):
         (pool_ids, _), _ = self._run(_rows(40), seed_ids=[], exclude_ids=[], target=10)
         near = [b for b in pool_ids if b.startswith('bld_')]
-        assert near and all(bid in engine._building_embedding_cache for bid in near)
+        assert near and all(bid in engine_embeddings._building_embedding_cache for bid in near)
 
     def test_sql_failure_propagates_for_caller_fallback(self):
         cursor = MagicMock(side_effect=RuntimeError('db down'))
-        with patch('apps.recommendation.engine._fetch_rows_binary', cursor):
+        with patch('apps.recommendation.engine_db._fetch_rows_binary', cursor):
             with pytest.raises(RuntimeError):
                 create_taste_seeded_pool(_pref(), [], target=10)
 
@@ -242,7 +243,7 @@ class TestDiversityStep:
         # Top-30 nearest are near-duplicates; the tail is spread out.
         rows = _rows(90, clustered_head=30)
         cursor = _make_cursor(rows)
-        with patch('apps.recommendation.engine._fetch_rows_binary', cursor):
+        with patch('apps.recommendation.engine_db._fetch_rows_binary', cursor):
             pool_ids, _ = create_taste_seeded_pool(
                 _pref(), [], exclude_ids=[], target=30,
             )
@@ -278,9 +279,9 @@ class TestDiversityStep:
 class TestRegularPathUnchanged:
 
     def test_empty_filters_no_v_initial_still_uses_random_pool(self):
-        with patch('apps.recommendation.engine._random_pool', return_value=['b1', 'b2']) as rand, \
-             patch('apps.recommendation.engine.create_taste_seeded_pool') as taste, \
-             patch('apps.recommendation.engine.connection') as conn:
+        with patch('apps.recommendation.engine_pools._random_pool', return_value=['b1', 'b2']) as rand, \
+             patch('apps.recommendation.engine_pools.create_taste_seeded_pool') as taste, \
+             patch('apps.recommendation.engine_db.connection') as conn:
             pool_ids, scores = create_bounded_pool({}, None, None, target=10)
         rand.assert_called_once_with(10)
         taste.assert_not_called()
@@ -290,9 +291,9 @@ class TestRegularPathUnchanged:
     def test_relaxation_with_empty_filters_still_random_even_with_v_initial(self):
         """create_pool_with_relaxation with empty filters returns the random pool
         (promote no longer relies on this)."""
-        with patch('apps.recommendation.engine._random_pool', return_value=['b1']) as rand, \
-             patch('apps.recommendation.engine.create_taste_seeded_pool') as taste, \
-             patch('apps.recommendation.engine.cache') as fake_cache:
+        with patch('apps.recommendation.engine_pools._random_pool', return_value=['b1']) as rand, \
+             patch('apps.recommendation.engine_pools.create_taste_seeded_pool') as taste, \
+             patch('apps.recommendation.engine_pools.cache') as fake_cache:
             fake_cache.get.return_value = None
             ids, scores, tier = create_pool_with_relaxation(
                 {}, [], ['s1'], target=10, v_initial=_pref(),

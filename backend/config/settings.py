@@ -648,7 +648,7 @@ if OPENAI_IMAGE_QUALITY not in _OPENAI_IMAGE_QUALITY_ALLOWED:
 # answers as it does when the provider is down.
 PAID_CALLS_PER_DAY = {
     'tags':  int(os.getenv('PAID_TAG_CALLS_PER_DAY', '5000')),    # taste-start tag recognition
-    'text':  int(os.getenv('PAID_TEXT_CALLS_PER_DAY', '1000')),   # reports, board names, reranking
+    'text':  int(os.getenv('PAID_TEXT_CALLS_PER_DAY', '1000')),   # reports, board names
     'image': int(os.getenv('PAID_IMAGE_CALLS_PER_DAY', '300')),   # report pictures
     'works': int(os.getenv('PAID_WORKS_CALLS_PER_DAY', '300')),   # reading uploaded works
 }

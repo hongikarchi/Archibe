@@ -26,7 +26,7 @@ from django.db import connections as _connections
 # services.event_log.emit_event), so import the module object directly.
 from .. import event_log  # noqa: F401  -- patched in tests
 
-# _dictfetchall is called internally by generation.py via _svc._dictfetchall
+# _dictfetchall is called internally by report_text.py via _svc._dictfetchall
 from ..engine import _dictfetchall  # noqa: F401
 
 # ---------------------------------------------------------------------------
@@ -35,10 +35,10 @@ from ..engine import _dictfetchall  # noqa: F401
 from ._gemini import _get_client, _retry_gemini_call  # noqa: F401
 from ._gemini import generate_content_with_fallback, _is_model_unavailable  # noqa: F401
 from ._gemini import _GEMINI_MAX_RETRIES, _GEMINI_RETRY_DELAY  # noqa: F401
-# BACK-LLM-PROVIDER-1: always-Gemini client for the image path (generation.py
+# BACK-LLM-PROVIDER-1: always-Gemini client for the image path (report_image.py
 # _gen_native) -- must stay accessible via the _svc facade for late-binding.
 from ._gemini import _get_gemini_client  # noqa: F401
-# BACK-LLM-PROVIDER-2: always-OpenAI client for the image path (generation.py
+# BACK-LLM-PROVIDER-2: always-OpenAI client for the image path (report_image.py
 # _gen_native) when settings.LLM_IMAGE_PROVIDER='openai' -- same late-binding
 # facade requirement as _get_gemini_client above.
 from ._gemini import _get_openai_client  # noqa: F401
@@ -49,17 +49,20 @@ from ._gemini import _get_openai_client  # noqa: F401
 from .vocab import get_axis_vocab, _VOCAB_SNAPSHOT  # noqa: F401
 
 # ---------------------------------------------------------------------------
-# generation: persona report + persona image + board name
+# report_text / report_image / board_name: persona report, persona image,
+# board name
 # ---------------------------------------------------------------------------
-from .generation import (  # noqa: F401
+from .report_text import generate_persona_report  # noqa: F401
+from .report_image import (  # noqa: F401
+    generate_persona_image,
+    build_image_report_from_facts,
+)
+from .board_name import (  # noqa: F401
     _NAME_FILTER_PRIORITY,
     _sanitise_board_name,
     _deterministic_board_name,
     _dedup_board_name,
     _gemini_board_name_raw,
-    generate_persona_report,
-    generate_persona_image,
-    build_image_report_from_facts,
     generate_taste_board_name,
 )
 

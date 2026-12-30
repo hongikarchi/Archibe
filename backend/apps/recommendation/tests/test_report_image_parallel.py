@@ -41,7 +41,7 @@ def _row(bid, **overrides):
 
 def _patch_rows(rows):
     return patch(
-        'apps.recommendation.services.generation._fetch_taste_rows', return_value=rows,
+        'apps.recommendation.services.report_image._fetch_taste_rows', return_value=rows,
     )
 
 
@@ -126,7 +126,7 @@ class TestBuildImageReportFromFacts:
             return None, None, 'm'
 
         with patch.object(services, '_get_client', return_value=MagicMock()), \
-             patch('apps.recommendation.services.generation._gen_native', side_effect=fake_gen):
+             patch('apps.recommendation.services.report_image._gen_native', side_effect=fake_gen):
             services.generate_persona_image(report)
         assert 'brutalist style' in captured['prompt']
         assert 'museum typology' in captured['prompt']

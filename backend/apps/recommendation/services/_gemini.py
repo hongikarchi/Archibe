@@ -3,7 +3,7 @@ _gemini.py -- Low-level Gemini API client wrapper and retry logic.
 
 BACK-LLM-PROVIDER-1: provider dispatch (gemini | openai) behind settings.LLM_PROVIDER,
 for A/B testing the text-parse path via tools/db_qc.py. Image generation
-(generation.py _gen_native) previously was pinned to Gemini regardless of
+(report_image.py _gen_native) previously was pinned to Gemini regardless of
 LLM_PROVIDER via _get_gemini_client() -- see that function's docstring.
 
 BACK-LLM-PROVIDER-2: image generation now has its OWN independent switch,
@@ -41,7 +41,7 @@ _client_init_lock = _Lock()
 _client = None
 
 # BACK-LLM-PROVIDER-1: separate singleton for the always-Gemini client used by
-# the image path (generation.py _gen_native), independent of LLM_PROVIDER/_client.
+# the image path (report_image.py _gen_native), independent of LLM_PROVIDER/_client.
 _gemini_client = None
 
 # BACK-LLM-PROVIDER-2: separate singleton for the always-OpenAI client used by
@@ -144,7 +144,7 @@ def _get_client():
 def _get_gemini_client():
     """Always-Gemini client, independent of settings.LLM_PROVIDER.
 
-    BACK-LLM-PROVIDER-1: the image-generation path (generation.py _gen_native)
+    BACK-LLM-PROVIDER-1: the image-generation path (report_image.py _gen_native)
     calls client.models.generate_content directly -- an OpenAI client has no
     such attribute, so that path must never receive the provider-switched
     client from _get_client() when LLM_PROVIDER='openai'. This function is the
@@ -256,7 +256,7 @@ class _NormalizedResponse:
     """BACK-LLM-PROVIDER-1: wraps an OpenAI ChatCompletion to match the small
     surface of a google-genai GenerateContentResponse that callers actually
     read (grepped against every usage_metadata/.text access in
-    generation.py):
+    report_text.py / board_name.py):
 
       .text                                -> choices[0].message.content
       .usage_metadata.prompt_token_count       -> usage.prompt_tokens
@@ -296,7 +296,7 @@ def _translate_contents_to_messages(contents, config):
     into an OpenAI chat `messages` list.
 
     Accepts:
-      - a plain string (single user turn -- the shape generation.py passes)
+      - a plain string (single user turn -- the shape report_text.py/board_name.py pass)
       - a list of google.genai types.Content (a multi-turn history),
         each with .role ('user'|'model') and .parts[*].text
 

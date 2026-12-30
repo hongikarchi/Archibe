@@ -57,7 +57,7 @@ const PROGRAM_VALUES = [
 
 /* ── Component ──────────────────────────────────────────────────────────── */
 
-export default function UploadWorkPage({ onLogout }) {
+export default function UploadWorkPage() {
   const navigate = useNavigate()
   const goBack = useGoBack('/user/me')
   const fileInputRef = useRef(null)
@@ -302,7 +302,7 @@ export default function UploadWorkPage({ onLogout }) {
   return (
     <div className={s.page}>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />} />
+      <PageTopControls leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />} />
 
       {/* ── Success modal overlay ──────────────────────────────────────── */}
       {uploadState === 'processing' && (

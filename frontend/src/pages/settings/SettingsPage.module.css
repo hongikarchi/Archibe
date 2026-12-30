@@ -47,6 +47,12 @@
   outline-offset: -2px;
 }
 
+/* Logout row: same .row chrome, destructive label, no chevron. */
+.logoutRow {
+  color: var(--color-destructive);
+  font-weight: 500;
+}
+
 .rowLabel {
   flex: 1;
   font-weight: 500;

@@ -22,11 +22,7 @@ import styles from './NotificationsScreen.module.css'
 
 const CATEGORY_KEYS = ['social', 'content', 'security', 'recommend', 'marketing']
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function NotificationsScreen({ onLogout }: ScreenProps) {
+export default function NotificationsScreen() {
   const goBack = useGoBack('/settings')
   const { t } = useTranslation()
   const [prefs, setPrefs] = useState(null)   // null = not loaded yet
@@ -102,7 +98,7 @@ export default function NotificationsScreen({ onLogout }: ScreenProps) {
       width="narrow"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+        <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
       </>}
       contentStyle={{ padding: '24px 20px' }}
     >

@@ -21,11 +21,7 @@ import PageShell from '../../components/PageShell.tsx'
 import PageTitle from '../../components/PageTitle.tsx'
 import btnStyles from '../../components/Button.module.css'
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function EditProfileScreen({ onLogout }: ScreenProps) {
+export default function EditProfileScreen() {
   const { t } = useTranslation()
 
   const [me, setMe] = useState(null)
@@ -90,7 +86,7 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome onLogout={onLogout} />}
+      chrome={<ScreenChrome />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('profileEdit.title')}</PageTitle>
@@ -171,12 +167,12 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome({ onLogout }: { onLogout?: () => void }) {
+function ScreenChrome() {
   const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+      <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
     </>
   )
 }

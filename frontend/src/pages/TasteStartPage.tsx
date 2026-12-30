@@ -5,6 +5,7 @@ import { useTranslation } from '../i18n/index.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
+import RefreshIcon from '../components/RefreshIcon.tsx'
 import { stepIndex, isTypingTarget, buildStartDeck } from '../utils/tasteStart.ts'
 import Round from './tasteStart/Round.tsx'
 import Composer from './tasteStart/Composer.tsx'
@@ -14,7 +15,7 @@ import { loadRounds } from './tasteStart/shared.ts'
 
 const MAX_EXCLUDE = 100
 
-export default function TasteStartPage({ onStartTaste, onLogout, showToast, reentry = null }) {
+export default function TasteStartPage({ onStartTaste, showToast, reentry = null }) {
   const { t, language } = useTranslation()
   const userId = sessionStorage.getItem('archithon_user') || 'anon'
   const storageKey = `archithon_taste_${userId}_new`
@@ -85,9 +86,9 @@ export default function TasteStartPage({ onStartTaste, onLogout, showToast, reen
       const el = sc?.querySelector(`#taste-round-${latest.id}`)
       if (!sc || !el) return
       const scTop = sc.getBoundingClientRect().top
-      // Prefer the round top just below the fixed top controls (top 16 + 28 = 44, +20 air)
+      // Prefer the round top just below the wordmark header (16px air)
       // so the user's query bubble stays visible ...
-      let target = el.getBoundingClientRect().top - scTop + sc.scrollTop - 64
+      let target = el.getBoundingClientRect().top - scTop + sc.scrollTop - 16
       // ... but never at the cost of the primary CTA sliding under the fixed composer.
       const cta = el.querySelector('[data-taste-cta]')
       const composerTop = composerRef.current?.getBoundingClientRect().top
@@ -297,20 +298,16 @@ export default function TasteStartPage({ onStartTaste, onLogout, showToast, reen
       height: 'var(--page-height)', overflow: 'hidden', background: 'var(--color-bg)',
       display: 'flex', flexDirection: 'column',
     }}>
+      {/* In flow above both scroll areas: the wordmark stays at the top while
+          content scrolls, and nothing passes under the fixed top bar. */}
+      <PageLogoHeader padding="20px 16px 16px" />
       <PageTopControls
-        band
-        onLogout={onLogout}
         leading={
           <PageBackButton
             inline
             onClick={handleNewConversation}
             label={t('search.newConversation')}
-            icon={
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="1 4 1 10 7 10" />
-                <path d="M3.51 15a9 9 0 1 0 .49-4.5" />
-              </svg>
-            }
+            icon={<RefreshIcon />}
           />
         }
       />
@@ -319,13 +316,12 @@ export default function TasteStartPage({ onStartTaste, onLogout, showToast, reen
         <div style={{
           flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column',
           alignItems: 'center',
-          paddingTop: reentry ? 56 : 24, paddingLeft: 16, paddingRight: 16, paddingBottom: 'var(--tabbar-clearance)',
+          paddingLeft: 16, paddingRight: 16, paddingBottom: 'var(--tabbar-clearance)',
         }}>
           {/* margin:auto centers when there is room and, unlike justify-content:center,
               never clips the top when the banner makes the column taller than the screen. */}
           <div style={{ width: '100%', maxWidth: 420, margin: 'auto 0' }}>
             {reentry && <div style={{ marginBottom: 20 }}>{reentry}</div>}
-            <PageLogoHeader padding="0" marginBottom={20} />
             <h2 style={{
               fontSize: 30, fontWeight: 500, lineHeight: 1.25, margin: '0 0 24px',
               textAlign: 'center', letterSpacing: '-0.01em', color: 'var(--color-text)',
@@ -348,7 +344,6 @@ export default function TasteStartPage({ onStartTaste, onLogout, showToast, reen
             paddingBottom: `calc(var(--tabbar-clearance) + ${composerH}px)`,
           }}>
             <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 36 }}>
-              <PageLogoHeader padding="60px 16px 6px" />
               {rounds.map(r => (
                 <Round
                   key={r.id} round={r} isLatest={pending === null && r.id === latest?.id} language={language} t={t}

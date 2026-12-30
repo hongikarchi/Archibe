@@ -8,7 +8,6 @@ import PageTopControls from '../components/PageTopControls.tsx'
 
 interface MainLayoutProps {
   userId?: string | number | null
-  onLogout: () => void
   activeProject?: { projectName?: string; sessionId?: string | null; [key: string]: unknown } | null
   activeProjectId?: string | number | null
   currentCard?: unknown
@@ -31,7 +30,7 @@ interface MainLayoutProps {
 }
 
 export default function MainLayout({
-  userId, onLogout,
+  userId,
   activeProject, activeProjectId,
   currentCard, cardResetToken, sessionProgress, isSessionCompleted, isSwipeLoading, isResultLoading,
   keepExploringChosen,
@@ -45,16 +44,9 @@ export default function MainLayout({
 
   const isSwipe = pathname === '/swipe'
 
-  // PageTopControls (shared language/theme/logout cluster) is now rendered
-  // per-page — see components/PageTopControls.jsx docblock + canvas-design-
-  // port.md. MainLayout no longer owns a top-right cluster shown across every
-  // route; every page under this layout that needs it renders
-  // <PageTopControls onLogout=.../> directly (DiscoveryPage, SwipePage,
-  // AssessmentPage, PeopleDiscoveryPage, and the other PageLogoHeader pages
-  // that had no colliding top-right chrome). The one exception MainLayout
-  // still owns directly is its own inline "no active project" screen below
-  // (isSwipe && !activeProject) — that screen has no page component of its
-  // own to render the cluster, so MainLayout renders it there.
+  // PageTopControls (the fixed top bar) is rendered per page; MainLayout only
+  // renders it for its own inline "no active project" screen below, which has
+  // no page component of its own.
 
   return (
     <div style={{ height: '100vh', overflow: 'hidden' }}>
@@ -71,7 +63,6 @@ export default function MainLayout({
         <Suspense fallback={isSwipe && activeProject ? <RouteFallback /> : null}>
         <SwipePage
           key={activeProjectId}
-          onLogout={onLogout}
           currentCard={currentCard}
           cardResetToken={cardResetToken}
           progress={sessionProgress}
@@ -92,7 +83,7 @@ export default function MainLayout({
       {/* No active project on swipe tab */}
       {isSwipe && !activeProject && (
         <>
-          <PageTopControls onLogout={onLogout} />
+          <PageTopControls />
           <div style={{
             height: 'var(--page-height)', background: 'var(--color-bg)', display: 'flex',
             flexDirection: 'column', alignItems: 'center', justifyContent: 'center',

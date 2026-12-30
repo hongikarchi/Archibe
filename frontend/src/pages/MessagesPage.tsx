@@ -28,7 +28,7 @@ import styles from './MessagesPage.module.css'
  * Flag OFF -> renders nothing (and makes no request); the tab is hidden too.
  * Once the flags are known and messaging is OFF, redirects home (#493).
  */
-export default function MessagesPage({ onLogout }) {
+export default function MessagesPage() {
   const { t } = useTranslation()
   const enabled = useMessagingEnabled()
   const featureLoaded = useMessagingFeatureLoaded()
@@ -112,7 +112,6 @@ export default function MessagesPage({ onLogout }) {
   return (
     <div className={styles.page}>
       <PageTopControls
-        onLogout={onLogout}
         leading={active
           ? <PageBackButton inline label={t('messaging.back')} onClick={() => navigate('/messages')} />
           : undefined}

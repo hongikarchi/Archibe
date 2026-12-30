@@ -65,7 +65,7 @@ function ensureShakeStyle() {
   document.head.appendChild(el)
 }
 
-export default function DiscoveryPage({ showToast, onLogout }) {
+export default function DiscoveryPage({ showToast }) {
   const navigate = useNavigate()
   const { t } = useTranslation()
   const { width: CARD_WIDTH, height: CARD_HEIGHT } = useCardSize()
@@ -229,7 +229,7 @@ export default function DiscoveryPage({ showToast, onLogout }) {
   useEffect(() => {
     discoveryNavigationGuard.check = (action, proceed) => {
       // Promote call in flight: swallow the attempt (no modal, no proceed) so a
-      // tab/logout click does nothing and a second promote can never start.
+      // tab/bell click does nothing and a second promote can never start.
       if (promoteBlockRef.current === 'loading') return
       if (draftLikeCountRef.current < 1) {
         proceed()
@@ -625,7 +625,7 @@ export default function DiscoveryPage({ showToast, onLogout }) {
       padding: `20px 16px calc(var(--tabbar-clearance) + ${showFinishCta ? 52 : 0}px)`,
     }}>
 
-      <PageTopControls onLogout={onLogout} />
+      <PageTopControls />
 
       <TutorialPopup visible={showTutorial} onClose={handleTutorialClose} />
 

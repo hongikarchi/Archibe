@@ -37,7 +37,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // `boardData` (optional): the useBoard() result already loaded by BoardRoute
 // (with fetchResult:false); when given, this page skips its own board fetch and
 // loads only the owner-only session result. Standalone use still works.
-export default function BoardDetailPage({ boardData, onResume, onLogout }) {
+export default function BoardDetailPage({ boardData, onResume }) {
   const navigate = useNavigate()
   const goBack = useGoBack('/')
   const { t, language } = useTranslation()
@@ -152,7 +152,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />} />
+          <PageTopControls leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />} />
           <PageLogoHeader />
         </>
       }

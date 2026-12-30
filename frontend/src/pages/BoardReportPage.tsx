@@ -38,7 +38,7 @@ function cardId(card) {
   return card?.image_id || card?.canonical_bld_id || card?.building_id || ''
 }
 
-export default function BoardReportPage({ boardId, boardData, onResume, onLogout }) {
+export default function BoardReportPage({ boardId, boardData, onResume }) {
   const navigate = useNavigate()
   const goBack = useGoBack('/people')
   const location = useLocation()
@@ -312,7 +312,6 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
     <>
     <PersonaReportPage
       state={state}
-      onLogout={onLogout}
       onBack={handleBack}
       backLabel={isOwner ? t('board.profile') : t('board.back')}
       onRetry={handleRetry}

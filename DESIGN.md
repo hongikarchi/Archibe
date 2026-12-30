@@ -210,6 +210,12 @@ arrows, modal close, photo-hero buttons) — decided 2026-09-26:
 - Hit area `--icon-btn-hit` 44px — an invisible expanded target around the
   28px circle, so the small visual still meets the 44px mobile target.
 - One shared component renders all of them; no page builds its own circle.
+- **Top bar exception (2026-12-30, user decision):** circles in the fixed top bar
+  (`PageTopControls`) are 44px visual, icon 20px, stroke 1.8, no border,
+  `--color-surface-2` background. Layout: page control (refresh / back / settings)
+  left, Archibe wordmark centre, notification bell right. Theme and language are
+  changed in Settings > Appearance and logout is in Settings; only login and
+  onboarding, where Settings is not reachable, keep the theme and language pills.
 
 ### 3.3 TabBar Height (conditional)
 ```yaml
@@ -857,7 +863,7 @@ Type color tints:
 | TabBar | **floating glass capsule (Instagram iOS), icon + small label, active = pill + filled icon** (2026-09-26, labels 2026-10-06) | §3.3 ✅ |
 | Persona report UI | **result cards (3) → report page (single shared component), reveal motion, neutral empty/failure states** (2026-10-22) | §3.5a, `docs/decisions/2026-10-22-persona-report-redesign.md` ✅ |
 | Border Radius | **tokenized by role: photos lg 20 · UI md 12 · inner sm 8 · sheet xl 24 · chips pill** (2026-09-26) | §3.1 ✅ |
-| Floating circle button | **28px visual / 44px hit area / 16px icon stroke 2, one shared component** (2026-09-26) | §3.2 ✅ |
+| Floating circle button | **28px visual / 44px hit area / 16px icon stroke 2, one shared component** (2026-09-26); top bar 44px / 20px icon (2026-12-30) | §3.2 ✅ |
 | Modal backdrop | **`--color-scrim-modal` 0.4; 0.65 family = photo overlay only** (2026-09-26) | §1.4 ✅ |
 | Touch Target | **mobile 44px / desktop 32px+** | §3.2 ✅ |
 | Vibe Keywords | **Glassmorphic · Fluid · Gesture-friendly (hint only)** | §4 ✅ |

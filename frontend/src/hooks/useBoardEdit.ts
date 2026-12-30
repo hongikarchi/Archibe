@@ -40,7 +40,8 @@ export function useBoardEdit({ boardId, board, isOwner, getFallbackTitle, showTo
   const [visibilityOverride, setVisibilityOverride] = useState(null)
   const lastMsgTimerRef = useRef(null)
   const aliveRef = useRef(true)
-  const visPendingRef = useRef(false)
+  const visPendingRef = useRef(false)   // lock; the state below is for rendering
+  const [visibilityPending, setVisibilityPending] = useState(false)
   useEffect(() => {
     aliveRef.current = true
     return () => { aliveRef.current = false; clearTimeout(lastMsgTimerRef.current) }
@@ -161,6 +162,7 @@ export function useBoardEdit({ boardId, board, isOwner, getFallbackTitle, showTo
   async function handleToggleVisibility(next) {
     if (!isOwner || visPendingRef.current) return
     visPendingRef.current = true
+    setVisibilityPending(true)
     const prev = visibility
     setVisibilityOverride(next)
     try {
@@ -175,6 +177,7 @@ export function useBoardEdit({ boardId, board, isOwner, getFallbackTitle, showTo
       }
     } finally {
       visPendingRef.current = false
+      if (aliveRef.current) setVisibilityPending(false)
     }
   }
 
@@ -191,7 +194,7 @@ export function useBoardEdit({ boardId, board, isOwner, getFallbackTitle, showTo
   return {
     localName, nameDraft, setNameDraft, isEditMode, selectedIds, busy,
     deletedLikedIds, lastMsgOn, likedIdList,
-    localBuildings, visibility,
+    localBuildings, visibility, visibilityPending,
     enterEditMode, exitEditMode, saveEdits,
     handleToggleBuildingSelect, handleToggleVisibility, handleDeleteBoard,
   }

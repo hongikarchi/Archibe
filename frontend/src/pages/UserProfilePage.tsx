@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import type { CSSProperties } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import styles from './UserProfilePage.module.css'
 import { useGoBack } from '../hooks/useGoBack.ts'
@@ -51,6 +52,19 @@ function formatBoardDate(iso) {
   } catch {
     return ''
   }
+}
+
+// Loading / error screens: top bar in place, message centred below it.
+const statePageStyle: CSSProperties = {
+  height: 'var(--page-height)',
+  background: 'var(--color-bg)',
+  display: 'flex', flexDirection: 'column',
+  paddingBottom: 'var(--tabbar-clearance)',
+}
+const stateBodyStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex', alignItems: 'center', justifyContent: 'center',
+  color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)',
 }
 
 export default function UserProfilePage() {
@@ -485,44 +499,11 @@ export default function UserProfilePage() {
     exitSelectMode()
   }, [bulkPending, selectedBoards, boards, boardsTotalCount, exitSelectMode])
 
-  if (loading) {
-    return (
-      <div style={{
-        height: 'var(--page-height)',
-        background: 'var(--color-bg)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)',
-        paddingBottom: 'var(--tabbar-clearance)',
-      }}>
-        {t('profileB3.loadingProfile')}
-      </div>
-    )
-  }
-
-  if (error || !user) {
-    return (
-      <div style={{
-        height: 'var(--page-height)',
-        background: 'var(--color-bg)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)',
-        paddingBottom: 'var(--tabbar-clearance)',
-      }}>
-        {error === 'load'
-          ? <EmptyState title={t('profile.loadError')} actionLabel={t('profile.retry')} onAction={() => setRetryKey(k => k + 1)} />
-          : t('profileB3.profileNotFound')}
-      </div>
-    )
-  }
-
-  return (
-    <div ref={scrollRef} style={{
-      height: 'var(--page-height)',
-      overflowY: 'auto',
-      background: 'var(--color-bg)',
-      paddingBottom: 'var(--tabbar-clearance)'
-    }}>
-      {/* Top bar left: own profile = [refresh][settings], others = [back][refresh]. */}
+  // Shared with the loading / error returns: logout lives behind Settings, so
+  // the top bar must be there even when the profile is not.
+  // Top bar left: own profile = [refresh][settings], others = [back][refresh].
+  const topBar = (
+    <>
       <PageTopControls
         refreshDisabled={bulkPending || avatarUploading}
         leading={isMe ? undefined : <PageBackButton inline onClick={goBack} />}
@@ -539,8 +520,42 @@ export default function UserProfilePage() {
           </FloatingIconButton>
         ) : undefined}
       />
-
       <PageLogoHeader padding="20px 16px 0" />
+    </>
+  )
+
+  if (loading) {
+    return (
+      <div style={statePageStyle}>
+        {topBar}
+        <div style={stateBodyStyle}>
+          {t('profileB3.loadingProfile')}
+        </div>
+      </div>
+    )
+  }
+
+  if (error || !user) {
+    return (
+      <div style={statePageStyle}>
+        {topBar}
+        <div style={stateBodyStyle}>
+          {error === 'load'
+            ? <EmptyState title={t('profile.loadError')} actionLabel={t('profile.retry')} onAction={() => setRetryKey(k => k + 1)} />
+            : t('profileB3.profileNotFound')}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div ref={scrollRef} style={{
+      height: 'var(--page-height)',
+      overflowY: 'auto',
+      background: 'var(--color-bg)',
+      paddingBottom: 'var(--tabbar-clearance)'
+    }}>
+      {topBar}
 
       {/* Unified responsive container (max-width 1100) */}
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '32px 20px 40px' }}>

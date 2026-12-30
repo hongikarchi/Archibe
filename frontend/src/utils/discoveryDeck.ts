@@ -55,6 +55,23 @@ export function isTriggerCard(card) {
   return card?.canonical_bld_id === TRIGGER_CARD_ID || card?.__trigger === true
 }
 
+// Removes the swiped card by id, not by position: a swipe can finish after the
+// deck was replaced (top-bar refresh) and must not eat a new card.
+export function withoutCard(deck, card) {
+  const id = getCardId(card)
+  return deck.filter(c => getCardId(c) !== id)
+}
+
+// Top-bar refresh: the current cards are excluded from the next feed, and an
+// unanswered trigger card carries over to the front of it.
+export function planDeckRefresh(deck) {
+  return { exclude: deck, trigger: deck.find(isTriggerCard) ?? null }
+}
+
+export function refreshedDeck(cards, trigger) {
+  return trigger ? [trigger, ...cards] : cards
+}
+
 // Helper: wipe all Discovery draft sessionStorage keys and return cleared defaults.
 // Called on tab re-entry (SPA remount) to force a fresh draft start.
 export function clearDiscoverySession() {

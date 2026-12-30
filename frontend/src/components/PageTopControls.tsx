@@ -20,7 +20,8 @@ import styles from './PageTopControls.module.css'
  * bell with unread badge (hidden on /notifications itself).
  *
  * Refresh is a soft one (MainLayout remounts the current route, no reload) and
- * passes the Discovery leave guard. `refresh={false}` where the page's own left
+ * passes the Discovery leave guard. `onRefresh` replaces both: the page
+ * reloads its own data in place (Discovery keeps its draft). `refresh={false}` where the page's own left
  * button already uses that icon. `confirmRefresh`: ask first (unsaved input).
  * `refreshDisabled`: do nothing (save / upload / generation in flight).
  *
@@ -35,6 +36,7 @@ interface PageTopControlsProps {
   leading?: ReactNode
   trailing?: ReactNode
   refresh?: boolean
+  onRefresh?: () => void
   confirmRefresh?: boolean
   refreshDisabled?: boolean
   showPreferences?: boolean
@@ -42,7 +44,7 @@ interface PageTopControlsProps {
 }
 
 export default function PageTopControls({
-  leading = null, trailing = null, refresh = true, confirmRefresh = false, refreshDisabled = false,
+  leading = null, trailing = null, refresh = true, onRefresh, confirmRefresh = false, refreshDisabled = false,
   showPreferences = false, band = false,
 }: PageTopControlsProps) {
   const pageRefresh = useContext(PageRefreshContext)
@@ -70,6 +72,10 @@ export default function PageTopControls({
   }
 
   function handleRefreshClick() {
+    if (onRefresh) {
+      onRefresh()
+      return
+    }
     const proceed = () => {
       if (confirmRefresh && !window.confirm(t('topbar.refreshConfirm'))) return
       pageRefresh?.()
@@ -95,7 +101,7 @@ export default function PageTopControls({
         style={showPreferences ? pillLeftRailStyle : leftRailStyle}
       >
         {leading}
-        {!showPreferences && refresh && pageRefresh && (
+        {!showPreferences && refresh && (onRefresh || pageRefresh) && (
           <FloatingIconButton
             onClick={handleRefreshClick}
             title={t('topbar.refresh')}

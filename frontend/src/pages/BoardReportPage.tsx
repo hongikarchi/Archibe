@@ -314,7 +314,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       state={state}
       confirmRefresh={isOwner && edit.isEditMode && (canSaveName || edit.selectedIds.size > 0)}
       // A remount would drop the page's hold on a generation / save in flight.
-      refreshDisabled={state === 'making' || regen.reportProps.regenerating || !!edit.busy}
+      refreshDisabled={state === 'making' || regen.reportProps.regenerating || !!edit.busy || edit.visibilityPending}
       onBack={handleBack}
       backLabel={isOwner ? t('board.profile') : t('board.back')}
       onRetry={handleRetry}

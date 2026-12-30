@@ -15,7 +15,11 @@
 .controls > button::before {
   inset: 0;
 }
-.controls > button:hover {
+.controls > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.controls > button:hover:not(:disabled) {
   background: var(--color-surface-3);
 }
 .controls > button > svg {

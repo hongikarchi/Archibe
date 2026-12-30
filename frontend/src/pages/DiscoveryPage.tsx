@@ -28,7 +28,10 @@ import { createDraftFeedbackQueue } from '../utils/draftFeedbackQueue.ts'
 import {
   DECK_CACHE_KEY, DRAFT_ID_KEY, DRAFT_LIKES_KEY, CONTINUE_AFTER_TRIGGER_KEY, TRIGGER_CARD_ID,
   waitForCardImage, loadDeckCache, loadSeenIds, saveSeenIds, getCardId, isTriggerCard, clearDiscoverySession,
+  planDeckRefresh, refreshedDeck, withoutCard,
 } from '../utils/discoveryDeck.ts'
+import { refreshUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
+import { refreshUnreadMessages } from '../hooks/useUnreadMessages.ts'
 
 // Module-level flag: false on full page reload (module not yet loaded), true after
 // the first mount within the same SPA session. Used to detect tab re-entry vs first
@@ -75,6 +78,8 @@ export default function DiscoveryPage({ showToast }) {
   const cardRef = useRef(null)
   // triggerShownRef: true once the trigger card has been injected this session
   const triggerShownRef = useRef(false)
+  // Unanswered trigger card held while a refresh fetches the next deck.
+  const keptTriggerRef = useRef(null)
   // seenIdsRef: tracks cards seen this session for shake animation on re-appearance
   const seenIdsRef = useRef(loadSeenIds())
   // shakeCardId: the card id currently being shaken
@@ -270,7 +275,7 @@ export default function DiscoveryPage({ showToast }) {
         return next
       })
     }
-  }, [draftId, draftLikeCount])
+  }, [draftId, draftLikeCount, deck.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Shake animation: when top card has already been seen (re-appearance), shake it
   useEffect(() => {
@@ -304,15 +309,22 @@ export default function DiscoveryPage({ showToast }) {
       if (!result?.cards.length) result = await fetchDiscoveryFeed(bufferIds)
       if (!isActiveRef.current || requestId !== requestIdRef.current) return
 
-      setDeck(prev => (reset ? result.cards : [...prev, ...result.cards]))
+      if (reset) {
+        const trigger = keptTriggerRef.current
+        keptTriggerRef.current = null
+        setDeck(refreshedDeck(result.cards, trigger))
+      } else {
+        setDeck(prev => [...prev, ...result.cards])
+      }
     } catch (err) {
       if (!isActiveRef.current || requestId !== requestIdRef.current) return
       setError(err?.message || "Couldn't load Discovery. Tap to retry.")
     } finally {
-      if (isActiveRef.current && requestId === requestIdRef.current) {
-        setLoading(false)
+      // A superseded request must not release the newer one's lock.
+      if (requestId === requestIdRef.current) {
+        fetchingRef.current = false
+        if (isActiveRef.current) setLoading(false)
       }
-      fetchingRef.current = false
     }
   }, [])
 
@@ -359,8 +371,25 @@ export default function DiscoveryPage({ showToast }) {
   const topCard = deck[0] || null
   const topCardId = getCardId(topCard)
 
-  function advance() {
-    setDeck(prev => prev.slice(1))
+  function advance(card) {
+    setDeck(prev => withoutCard(prev, card))
+  }
+
+  // Top-bar refresh: new cards only. The draft board, like count, seen ids and
+  // feedback queue stay (no remount, no leave modal, no promote).
+  const refreshBlocked = promoteLoading || leaveModalPromoting || promoteBlocking || capReached
+  function handleRefresh() {
+    // An empty deck that is already fetching is the refresh asked for (double tap).
+    if (refreshBlocked || (deck.length === 0 && fetchingRef.current)) return
+    const { exclude, trigger } = planDeckRefresh(deck)
+    keptTriggerRef.current = trigger ?? keptTriggerRef.current
+    sessionStorage.removeItem(DECK_CACHE_KEY)
+    resetTriggerLean()
+    setDeck([])
+    fetchingRef.current = false // supersede a prefetch in flight
+    fetchPage(exclude, true)
+    refreshUnreadNotifications({ force: true })
+    refreshUnreadMessages({ force: true })
   }
 
   // -- Swipe handlers --
@@ -387,10 +416,11 @@ export default function DiscoveryPage({ showToast }) {
       }
 
       const card = topCard
-      advance()
+      advance(card)
 
       // -- Trigger card handling --
       if (isTriggerCard(card)) {
+        keptTriggerRef.current = null // answered: a pending refresh must not bring it back
         if (action === 'like') {
           // RIGHT swipe → promote to Taste (기존 동작 유지)
           handlePromoteToTaste({ blockUi: true })
@@ -625,7 +655,7 @@ export default function DiscoveryPage({ showToast }) {
       padding: `20px 16px calc(var(--tabbar-clearance) + ${showFinishCta ? 52 : 0}px)`,
     }}>
 
-      <PageTopControls refreshDisabled={promoteLoading || leaveModalPromoting} />
+      <PageTopControls onRefresh={handleRefresh} refreshDisabled={refreshBlocked} />
 
       <TutorialPopup visible={showTutorial} onClose={handleTutorialClose} />
 

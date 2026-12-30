@@ -3,8 +3,9 @@
  *
  * When DiscoveryPage is mounted with draftLikeCount >= 1, it sets `check` to a
  * function that either shows the modal (and defers the callback) or calls the
- * callback immediately. TabBar and PageTopControls (bell) import this object to
- * intercept navigation.
+ * callback immediately. TabBar and PageTopControls (bell, and refresh on pages
+ * without their own `onRefresh`) import this object to intercept navigation.
+ * Discovery's own refresh stays on the page and does not go through it.
  *
  * check(action: string, proceed: () => void):
  *   - action: human-readable destination label (kept for debugging)

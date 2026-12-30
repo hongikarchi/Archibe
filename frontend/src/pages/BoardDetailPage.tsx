@@ -71,7 +71,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
   } = useBoardReaction(board)
   // Owner edit state + handlers (shared with the merged report page).
   const {
-    localName, nameDraft, setNameDraft, isEditMode, selectedIds, busy, lastMsgOn,
+    localName, nameDraft, setNameDraft, isEditMode, selectedIds, busy, lastMsgOn, visibilityPending,
     localBuildings, visibility,
     enterEditMode, exitEditMode, saveEdits,
     handleToggleBuildingSelect, handleToggleVisibility, handleDeleteBoard,
@@ -155,7 +155,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
           <PageTopControls
             leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />}
             confirmRefresh={canSaveName || (isEditMode && selectedIds.size > 0)}
-            refreshDisabled={!!busy}
+            refreshDisabled={!!busy || visibilityPending}
           />
           <PageLogoHeader />
         </>

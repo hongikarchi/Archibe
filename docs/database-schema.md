@@ -100,15 +100,6 @@ scanning until `LIMIT` rows are found instead of stopping at `hnsw.ef_search`
 endpoint (PgBouncer transaction mode) may reject or ignore the `options` startup
 parameter (connection failures, or the scan silently off) -- keep the direct endpoint.
 
-## `building_taste_vectors` (prepared, not loaded anywhere yet)
-
-`canonical_bld_id TEXT PRIMARY KEY` (foreign key to `canonical_v2_buildings`, `ON DELETE CASCADE`) and
-`taste_vector VECTOR(448) NOT NULL`, with an HNSW cosine index. Text and photographs (384 numbers) and the city (64)
-of a building in one vector of length 1, made and loaded by Make DB (`building-data/tools/reco_taste_vectors.py`). Read only by `build_predicted_cards`
-(result page and board recommendations) and only with `RESULT_TASTE_VECTORS_ENABLED=true`; otherwise, or when the
-table is missing, those rank by `embedding`. A building without a row is never recommended while the setting is on, so
-load it again after every building load. Measurement: `docs/research/2026-12-27-recommendation-baseline.md`.
-
 ## Image resolution semantics
 
 The frontend renders one cover image per card. `_row_to_card()` resolves the

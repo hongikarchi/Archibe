@@ -1,5 +1,4 @@
 import numpy as np
-import pytest
 
 from tools import reco_taste_vectors as R
 
@@ -34,9 +33,3 @@ def test_buildings_of_one_country_are_less_alike_afterwards():
     x = R.centred(rng.normal(size=(400, 50)) + (country == "A")[:, None] * 0.5)[0]
     between = lambda v: float(v[:200].mean(0) @ v[:200].mean(0))  # noqa: E731
     assert between(R.less_place(x, country)[0]) < 0.4 * between(x)
-
-
-def test_writing_needs_the_second_flag(monkeypatch, tmp_path):
-    monkeypatch.setattr("sys.argv", ["x", "apply", "--vectors", str(tmp_path), "--dsn-env", "NOT_SET", "--apply"])
-    with pytest.raises(SystemExit, match="confirm-db-write"):
-        R.main()

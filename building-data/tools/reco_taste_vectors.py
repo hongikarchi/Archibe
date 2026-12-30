@@ -6,23 +6,16 @@ and its city.
          more than half of what the buildings of one country have in common taken away, scaled to length 1, joined in equal parts,
          reduced to 384 numbers; then a small code of 64 numbers for the city. Likes from one city share that code, so a
          person who likes a city gets it; with likes from several cities it thins out. Local files only, no paid calls.
-  apply  load the built file into public.building_taste_vectors. DRY-RUN BY DEFAULT (rolls back).
 
-`embedding` stays as it is: the swipe phase has thresholds tuned to it. Only the result page and the board recommendations
-read the new table, and only with RESULT_TASTE_VECTORS_ENABLED=true. Going back = that setting off, then DROP TABLE if wanted.
-A load fills a second table and swaps the names at the end, so readers never wait for it. A live building without a vector
-would silently never be recommended: the load then refuses (--allow-missing loads anyway). After a building load that
-deletes rows, load again: the foreign key deletes their vectors too.
+Used to measure a possible result-page ranking (tools/reco_eval.py). Not used by the app: the ranking was not
+adopted (2026-12-30, #545 / #559), so nothing loads these vectors into a database.
 Measurement: docs/research/2026-12-27-recommendation-baseline.md, tools/reco_eval.py.
 
   python tools/reco_taste_vectors.py build --data <data dir> --gallery <building_images.jsonl> --out <folder>
-  python tools/reco_taste_vectors.py apply --vectors <folder> --dsn-env DEV_DATABASE_URL [--apply --confirm-db-write]
 """
 import argparse
 import hashlib
-import io
 import json
-import os
 import re
 import sys
 import unicodedata
@@ -46,25 +39,6 @@ SAME_CITY = {"milan": "milano", "venice": "venezia", "lisbon": "lisboa", "turin"
              "seville": "sevilla", "geneve": "geneva", "praha": "prague", "antwerpen": "antwerp",
              "bruxelles": "brussels", "gent": "ghent", "den haag": "the hague", "padua": "padova"}
 JSON_COLUMNS = ("image_derived", "typology_tags", "material_visual", "architect_canonical_ids", "source_refs")
-TABLE = "public.building_taste_vectors"
-NEW = TABLE + "_new"
-CREATE_NEW = f"""
-CREATE TABLE {NEW} (
-    canonical_bld_id TEXT CONSTRAINT building_taste_vectors_new_pkey PRIMARY KEY
-                     CONSTRAINT building_taste_vectors_building_fkey
-                     REFERENCES public.canonical_v2_buildings(canonical_bld_id) ON DELETE CASCADE,
-    taste_vector     vector({DIM + CITY_DIM}) NOT NULL
-);
-GRANT SELECT ON {NEW} TO make_web;
-"""
-INDEX_NEW = f"CREATE INDEX building_taste_vectors_new_hnsw ON {NEW} USING hnsw (taste_vector vector_cosine_ops)"
-SWAP = f"""
-SET LOCAL lock_timeout = '5s';
-DROP TABLE IF EXISTS {TABLE};
-ALTER TABLE {NEW} RENAME TO building_taste_vectors;
-ALTER INDEX public.building_taste_vectors_new_pkey RENAME TO building_taste_vectors_pkey;
-ALTER INDEX public.building_taste_vectors_new_hnsw RENAME TO building_taste_vectors_hnsw;
-"""
 
 
 def live_buildings(data: Path) -> list[dict]:
@@ -194,52 +168,6 @@ def build(args) -> dict:
     return manifest
 
 
-def load(conn, ids, vectors, *, apply: bool, allow_missing: bool = False) -> dict:
-    """Fill a new table and swap it in, one transaction; roll back unless every check passes and apply is asked for."""
-    lines = "".join(f"{b}\t[{','.join('%.9g' % x for x in v)}]\n" for b, v in zip(ids, vectors))
-    result = {"mode": "apply" if apply else "dry-run", "vectors": len(ids), "committed": False}
-    try:
-        with conn.cursor() as cur:
-            cur.execute(CREATE_NEW)
-            cur.copy_expert(f"COPY {NEW} FROM STDIN", io.StringIO(lines))   # the foreign key refuses unknown buildings
-            cur.execute(f"SELECT count(*), count(*) FILTER (WHERE abs(vector_norm(taste_vector) - 1) < 1e-4) FROM {NEW}")
-            result["after"], result["length_one"] = cur.fetchone()
-            cur.execute("SELECT count(*) FROM public.canonical_v2_buildings b WHERE is_publishable AND NOT EXISTS "
-                        f"(SELECT 1 FROM {NEW} t WHERE t.canonical_bld_id = b.canonical_bld_id)")
-            result["live_without_vector"] = cur.fetchone()[0]
-            result["passed"] = (result["after"] == result["length_one"] == len(ids)
-                                and (allow_missing or not result["live_without_vector"]))
-            if result["passed"]:
-                cur.execute(INDEX_NEW)
-                cur.execute(f"ANALYZE {NEW}")
-                if apply:
-                    cur.execute(SWAP)
-                    conn.commit()
-                    result["committed"] = True
-    finally:
-        conn.rollback()
-    return result
-
-
-def apply_command(args) -> dict:
-    if args.apply and not args.confirm_db_write:
-        raise SystemExit("--apply needs --confirm-db-write")
-    import psycopg2
-
-    path = args.vectors / "taste_vectors.npz"
-    if sha256(path) != json.loads((args.vectors / "manifest.json").read_text(encoding="utf-8"))["sha256"]:
-        raise SystemExit("taste_vectors.npz is not the file its manifest describes")
-    dsn = os.environ.get(args.dsn_env)
-    if not dsn:
-        raise SystemExit(f"env var {args.dsn_env} is empty (value never printed)")
-    z = np.load(path)
-    conn = psycopg2.connect(dsn)
-    try:
-        return load(conn, z["ids"], z["taste"], apply=args.apply, allow_missing=args.allow_missing)
-    finally:
-        conn.close()
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(required=True)
@@ -249,17 +177,9 @@ def main() -> None:
     b.add_argument("--out", type=Path, required=True)
     b.add_argument("--model", default=TEXT_MODEL, help="model name or a local folder with the same model")
     b.set_defaults(run=build)
-    a = commands.add_parser("apply")
-    a.add_argument("--vectors", type=Path, required=True)
-    a.add_argument("--dsn-env", required=True)
-    a.add_argument("--apply", action="store_true")
-    a.add_argument("--confirm-db-write", action="store_true")
-    a.add_argument("--allow-missing", action="store_true", help="load although some live buildings have no vector")
-    a.set_defaults(run=apply_command)
     args = parser.parse_args()
     result = args.run(args)
     print(json.dumps(result, indent=1))
-    sys.exit(0 if result.get("passed", True) else 1)
 
 
 if __name__ == "__main__":

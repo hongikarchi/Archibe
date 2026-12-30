@@ -9,13 +9,10 @@ import math
 import numpy as np
 
 
-VECTOR_LENGTHS = {384, 448}  # canonical_v2_buildings.embedding, building_taste_vectors.taste_vector
-
-
 def _finite_unit_vector(raw_vec):
-    """Return a finite vector of a known length, normalized when possible."""
+    """Return a finite 384-dim vector, normalized when possible."""
     vec = np.asarray(raw_vec, dtype=np.float64)
-    if vec.ndim != 1 or len(vec) not in VECTOR_LENGTHS:
+    if vec.shape != (384,):
         return None
     if not np.isfinite(vec).all():
         return None

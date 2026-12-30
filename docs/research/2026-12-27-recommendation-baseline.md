@@ -3,6 +3,10 @@
 Question: a person likes a few buildings of one taste. How many of the 20 buildings the result page then shows are of
 that taste? Measured offline; no user data. The new ranking is in the code but off (`RESULT_TASTE_VECTORS_ENABLED`).
 
+**2026-12-30: not adopted.** The algorithm owner decided not to use the new ranking (#545, #559). What was merged is
+the yardstick and the vector build for measuring; the backend part, the setting and the database load were taken out
+before merging. "In the code" below describes the draft as it was measured.
+
 ## Yardstick
 
 - Judge: theme collections made by Divisare's editors ("concrete houses", "chapels", ...), not by our models.
@@ -109,6 +113,9 @@ one round trip comes on top; that was not measured.
 - The text vectors were computed again with the stored recipe, not read from the live database.
 
 ## In the code
+
+_Draft as measured (see the note at the top). Still in the repository: `reco_taste_vectors.py build` and
+`reco_eval.py`; the load and the backend lines below are not._
 
 - `building-data/tools/reco_taste_vectors.py`: builds one vector of 448 numbers per live building (36,673) from local files, no paid
   calls, and loads it into `building_taste_vectors` (dry run by default). `embedding` is not touched, because the swipe

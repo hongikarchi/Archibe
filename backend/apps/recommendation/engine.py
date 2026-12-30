@@ -1715,13 +1715,11 @@ def compute_taste_centroids(like_vectors, round_num, multimodal_floor=None):
 
 def get_top_k_mmr(
     like_vectors, exposed_ids, k=None, round_num=None,
-    multimodal_floor=None, taste=False,
+    multimodal_floor=None,
 ):
     """
     Get top-k results using MMR for final recommendations.
     Uses recency-weighted K-Means centroids when round_num is provided.
-    taste=True: like_vectors come from hydration.taste_like_vectors, and candidates are
-    compared by building_taste_vectors (text + photographs + city) instead of the text embedding.
     Returns list of ImageCard dicts.
     """
     if k is None:
@@ -1756,14 +1754,10 @@ def get_top_k_mmr(
     _required_cols = _CARD_SELECT_COLS
     _optional_cols = ()
     _cols = _build_select_columns(_required_cols, _optional_cols)
-    if taste:
-        vector, table = 'taste_vector', 'canonical_v2_buildings JOIN building_taste_vectors USING (canonical_bld_id)'
-    else:
-        vector, table = 'embedding', 'canonical_v2_buildings'
     with connection.cursor() as cur:
         cur.execute(
-            f'SELECT {_cols}, {vector}::text AS embedding FROM {table} {exclude_sql} '
-            f'ORDER BY {vector} <=> %s::vector LIMIT %s',
+            f'SELECT {_cols}, embedding::text FROM canonical_v2_buildings {exclude_sql} '
+            f'ORDER BY embedding <=> %s::vector LIMIT %s',
             params + [vec_str, k * 3],
         )
         rows = _dictfetchall(cur)
@@ -1797,7 +1791,7 @@ def get_top_k_mmr(
     # Relevance (multi-modal: max cosine over all centroids) is constant per
     # candidate -- compute once for the whole candidate matrix.
     relevance = (uvecs @ np.stack(centroids).T).max(axis=1)[inv]    # (n,)
-    penalty = RC['result_taste_mmr_penalty' if taste else 'mmr_penalty']
+    penalty = RC['mmr_penalty']
 
     # First pick: best relevance. Original scan started at best_relevance=-1 with
     # strict '>' (first index wins ties; index 0 if nothing beats -1).

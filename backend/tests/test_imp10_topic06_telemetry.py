@@ -2,15 +2,14 @@
 test_imp10_topic06_telemetry.py -- IMP-10 sub-task A + Spec v1.8 §6 Topic 06 telemetry.
 
 Tests cover:
-  - confidence_update 4 new fields (cluster_count_used, silhouette_score,
-    soft_relevance_used, n_likes_at_decision)
+  - confidence_update fields (cluster_count_used, silhouette_score,
+    n_likes_at_decision)
   - session_end aggregation (cluster_count_distribution, silhouette_score_p50)
   - backward-compat: AnalysisSession keeps the top-10 provenance columns (DB cleanup: #463)
 """
 import pytest
 import numpy as np
 from unittest.mock import patch
-from django.conf import settings
 
 from apps.recommendation import engine, event_log
 from apps.recommendation.engine import (
@@ -83,103 +82,33 @@ def _norm(v):
 # ---------------------------------------------------------------------------
 
 class TestComputeTasteCentroidsStats:
-    """Verify _last_clustering_stats is set correctly in all 4 execution paths."""
+    """Verify _last_clustering_stats is set correctly per execution path."""
 
     def setup_method(self):
         clear_centroid_cache()
 
     def test_path1_n_equals_1_stats(self):
-        """N=1 early return: k=1, silhouette=None, soft=False, n=1."""
+        """N=1 early return: k=1, silhouette=None, n=1."""
         likes = [_like_entry(0)]
         compute_taste_centroids(likes, round_num=1)
         stats = get_last_clustering_stats()
         assert stats is not None
         assert stats['cluster_count_used'] == 1
         assert stats['silhouette_score'] is None
-        assert stats['soft_relevance_used'] is False
         assert stats['n_likes_at_decision'] == 1
 
-    def test_path4_default_flag_off_stats(self):
-        """Flag OFF, N=4: default KMeans path, silhouette=None."""
-        assert settings.RECOMMENDATION.get('adaptive_k_clustering_enabled', False) is False
+    def test_path2_kmeans_stats(self):
+        """N=4: KMeans path, silhouette=None."""
         likes = [_like_entry(i) for i in range(4)]
         compute_taste_centroids(likes, round_num=4)
         stats = get_last_clustering_stats()
         assert stats is not None
-        assert stats['silhouette_score'] is None  # only on adaptive path
+        assert stats['silhouette_score'] is None
         assert stats['n_likes_at_decision'] == 4
         assert stats['cluster_count_used'] in (1, 2)
 
-    def test_path2_adaptive_k2_stats(self, monkeypatch):
-        """Adaptive ON, two-cluster data: k=2, silhouette is real float >= 0.15."""
-        monkeypatch.setitem(settings.RECOMMENDATION, 'adaptive_k_clustering_enabled', True)
-        monkeypatch.setitem(settings.RECOMMENDATION, 'min_likes_for_multimodal', 4)
-        clear_centroid_cache()
-        # Two well-separated poles
-        pole_a = _unit_vec(0)
-        pole_b = -pole_a
-        likes = []
-        rng_a = np.random.RandomState(7)
-        rng_b = np.random.RandomState(8)
-        for _ in range(4):
-            noise = rng_a.randn(384) * 0.05
-            v = pole_a + noise
-            likes.append({'embedding': (v / np.linalg.norm(v)).tolist(), 'round': 1})
-        for _ in range(4):
-            noise = rng_b.randn(384) * 0.05
-            v = pole_b + noise
-            likes.append({'embedding': (v / np.linalg.norm(v)).tolist(), 'round': 1})
-        compute_taste_centroids(likes, round_num=8)
-        stats = get_last_clustering_stats()
-        assert stats['cluster_count_used'] == 2
-        assert stats['silhouette_score'] is not None
-        assert stats['silhouette_score'] >= 0.15
-        assert stats['n_likes_at_decision'] == 8
-
-    def test_path3_adaptive_k1_tight_cluster_stats(self, monkeypatch):
-        """Adaptive ON, tight cluster (sil<0.15): degrades to k=1, silhouette < 0.15."""
-        monkeypatch.setitem(settings.RECOMMENDATION, 'adaptive_k_clustering_enabled', True)
-        monkeypatch.setitem(settings.RECOMMENDATION, 'min_likes_for_multimodal', 4)
-        clear_centroid_cache()
-        pole = _unit_vec(42)
-        likes = []
-        rng = np.random.RandomState(13)
-        for _ in range(8):
-            noise = rng.randn(384) * 0.005
-            v = pole + noise
-            likes.append({'embedding': (v / np.linalg.norm(v)).tolist(), 'round': 1})
-        compute_taste_centroids(likes, round_num=8)
-        stats = get_last_clustering_stats()
-        assert stats['cluster_count_used'] == 1
-        assert stats['silhouette_score'] is not None  # computed before decision
-        assert stats['n_likes_at_decision'] == 8
-
-    def test_soft_relevance_used_true_when_k2_and_flag(self, monkeypatch):
-        """soft_relevance_used=True when flag ON AND k=2."""
-        monkeypatch.setitem(settings.RECOMMENDATION, 'adaptive_k_clustering_enabled', True)
-        monkeypatch.setitem(settings.RECOMMENDATION, 'soft_relevance_enabled', True)
-        monkeypatch.setitem(settings.RECOMMENDATION, 'min_likes_for_multimodal', 4)
-        clear_centroid_cache()
-        pole_a = _unit_vec(0)
-        pole_b = -pole_a
-        likes = []
-        rng_a = np.random.RandomState(7)
-        rng_b = np.random.RandomState(8)
-        for _ in range(4):
-            noise = rng_a.randn(384) * 0.05
-            v = pole_a + noise
-            likes.append({'embedding': (v / np.linalg.norm(v)).tolist(), 'round': 1})
-        for _ in range(4):
-            noise = rng_b.randn(384) * 0.05
-            v = pole_b + noise
-            likes.append({'embedding': (v / np.linalg.norm(v)).tolist(), 'round': 1})
-        compute_taste_centroids(likes, round_num=8)
-        stats = get_last_clustering_stats()
-        assert stats['soft_relevance_used'] is True
-
-    def test_cache_hit_updates_stats(self, monkeypatch):
+    def test_cache_hit_updates_stats(self):
         """On cache hit, stats are re-set (not stale from previous request)."""
-        monkeypatch.setitem(settings.RECOMMENDATION, 'adaptive_k_clustering_enabled', False)
         clear_centroid_cache()
         likes = [_like_entry(i) for i in range(4)]
         # First call populates cache
@@ -189,7 +118,7 @@ class TestComputeTasteCentroidsStats:
         import apps.recommendation.engine as _eng
         _eng._last_clustering_stats = {
             'cluster_count_used': 99, 'silhouette_score': 99.9,
-            'soft_relevance_used': True, 'n_likes_at_decision': 99,
+            'n_likes_at_decision': 99,
         }
         # Second call with same input hits cache -- must restore correct stats
         compute_taste_centroids(likes, round_num=4)
@@ -204,7 +133,7 @@ class TestComputeTasteCentroidsStats:
 
 @pytest.mark.django_db
 class TestConfidenceUpdate4NewFields:
-    """Verify confidence_update event carries 4 new Topic 06 fields."""
+    """Verify confidence_update event carries the Topic 06 fields."""
 
     def _make_analyzing_session(self, user_profile, project):
         """Session in analyzing phase with enough convergence history to emit confidence_update."""
@@ -259,9 +188,8 @@ class TestConfidenceUpdate4NewFields:
         if event is not None:  # may not emit if convergence window not reached
             assert 'cluster_count_used' in event.payload
 
-    def test_confidence_update_silhouette_none_when_adaptive_off(self, auth_client, user_profile):
-        """adaptive_k_clustering_enabled=False -> silhouette_score=None in event."""
-        assert settings.RECOMMENDATION.get('adaptive_k_clustering_enabled', False) is False
+    def test_confidence_update_silhouette_is_none(self, auth_client, user_profile):
+        """silhouette_score=None in event."""
         project = Project.objects.create(user=user_profile, name='Test')
         session = self._make_analyzing_session(user_profile, project)
 

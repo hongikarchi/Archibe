@@ -1,65 +1,12 @@
 """
 test_back_recommend_4.py — BACK-RECOMMEND-4: Discovery-mode likes feed into
-taste vector + exclude-set + cache eviction.
+the Discovery exclude-set.
 
 Coverage:
-  (1) Discovery-only profile → taste vector non-None  (cold→warm path)
   (2) exclude-set includes a liked_building_id in DiscoveryFeedView
-
-Discriminating setup for (1): profile has ZERO Project.liked_ids so the vector
-is non-None ONLY because of liked_building_ids — not a pre-existing Project path.
 """
-import numpy as np
 import pytest
 from unittest.mock import patch
-
-
-# ---------------------------------------------------------------------------
-# (1) Discovery-only profile → taste vector non-None
-# ---------------------------------------------------------------------------
-
-@pytest.mark.django_db
-def test_discovery_only_profile_yields_taste_vector(user_profile):
-    """A profile with zero Project likes but non-empty liked_building_ids
-    must return a non-None taste vector (proves the Discovery path is wired in).
-    """
-    from apps.recommendation.engine import compute_user_taste_vector
-
-    # ZERO Project liked_ids — profile is cold via that path
-    assert user_profile.liked_building_ids == [] or not user_profile.liked_building_ids
-
-    # Add a Discovery like directly on the profile
-    user_profile.liked_building_ids = ['bld_000001']
-    user_profile.save(update_fields=['liked_building_ids'])
-
-    fake_embedding = np.ones(384, dtype=np.float64)
-    with patch(
-        'apps.recommendation.engine.get_pool_embeddings',
-        return_value={'bld_000001': fake_embedding},
-    ):
-        vec = compute_user_taste_vector(user_profile)
-
-    assert vec is not None, (
-        "Expected non-None taste vector for Discovery-only profile; "
-        "liked_building_ids not being injected into all_likes."
-    )
-    assert vec.shape == (384,)
-
-
-@pytest.mark.django_db
-def test_zero_liked_building_ids_still_returns_none(user_profile):
-    """Baseline: a truly cold profile (no Project likes, no Discovery likes)
-    must still return None. Guards against accidentally caching a zero vector.
-    """
-    from apps.recommendation.engine import compute_user_taste_vector
-
-    user_profile.liked_building_ids = []
-    user_profile.save(update_fields=['liked_building_ids'])
-
-    with patch('apps.recommendation.engine.get_pool_embeddings', return_value={}):
-        vec = compute_user_taste_vector(user_profile)
-
-    assert vec is None
 
 
 # ---------------------------------------------------------------------------

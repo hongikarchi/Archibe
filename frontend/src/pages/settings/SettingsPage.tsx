@@ -47,7 +47,7 @@ export default function SettingsPage({ onLogout }: ScreenProps) {
           width="narrow"
           chrome={<>
             <PageLogoHeader />
-            <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+            <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
           </>}
           contentStyle={{ padding: '24px 20px' }}
         >
@@ -65,6 +65,13 @@ export default function SettingsPage({ onLogout }: ScreenProps) {
                 <span className={styles.rowChevron} aria-hidden="true">›</span>
               </button>
             ))}
+          </div>
+
+          {/* The only logout control in the app. */}
+          <div className={styles.listCard} style={{ marginTop: 16 }}>
+            <button type="button" onClick={() => onLogout?.()} className={`${styles.row} ${styles.logoutRow}`}>
+              {t('auth.logout')}
+            </button>
           </div>
 
           {/* Bottom padding for TabBar */}

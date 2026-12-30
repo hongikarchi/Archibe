@@ -10,8 +10,8 @@ Tests cover:
 import pytest
 from unittest.mock import patch, MagicMock
 
-import apps.recommendation.engine as engine_module
-from apps.recommendation.engine import (
+import apps.recommendation.engine_db as engine_module
+from apps.recommendation.engine_db import (
     _get_available_columns,
     _build_select_columns,
     clear_available_columns_cache,
@@ -77,7 +77,7 @@ class TestGetAvailableColumns:
     def test_probe_success_returns_frozenset(self):
         """Successful probe returns frozenset of column names."""
         cursor = _make_probe_cursor(_LEGACY_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = _get_available_columns()
         assert isinstance(result, frozenset)
@@ -87,13 +87,13 @@ class TestGetAvailableColumns:
     def test_probe_cached_after_first_call(self):
         """Second call does not hit the DB — returns cached value."""
         cursor = _make_probe_cursor(_LEGACY_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             first = _get_available_columns()
 
         # Second call with a different mock — if it's hit, the test would see new cols
         cursor2 = _make_probe_cursor(_PROD_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn2:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn2:
             mock_conn2.cursor.return_value = cursor2
             second = _get_available_columns()
             mock_conn2.cursor.assert_not_called()
@@ -107,7 +107,7 @@ class TestGetAvailableColumns:
         cursor.__exit__ = MagicMock(return_value=False)
         cursor.execute.side_effect = Exception('DB unreachable')
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = _get_available_columns()
         assert result is None
@@ -119,7 +119,7 @@ class TestGetAvailableColumns:
         cursor_bad.__exit__ = MagicMock(return_value=False)
         cursor_bad.execute.side_effect = Exception('transient error')
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor_bad
             _get_available_columns()
 
@@ -128,7 +128,7 @@ class TestGetAvailableColumns:
 
         # Subsequent call with working DB should succeed and cache
         cursor_ok = _make_probe_cursor(_LEGACY_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn2:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn2:
             mock_conn2.cursor.return_value = cursor_ok
             result = _get_available_columns()
 
@@ -138,7 +138,7 @@ class TestGetAvailableColumns:
     def test_clear_available_columns_cache_resets_state(self):
         """clear_available_columns_cache sets _AVAILABLE_COLUMNS back to None."""
         cursor = _make_probe_cursor(_LEGACY_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             _get_available_columns()
 
@@ -160,7 +160,7 @@ class TestBuildSelectColumns:
     def test_optional_included_when_present_in_schema(self):
         """Optional columns present in probe result are included in SELECT list."""
         cursor = _make_probe_cursor(_PROD_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = _build_select_columns(_REQUIRED, _OPTIONAL)
 
@@ -172,7 +172,7 @@ class TestBuildSelectColumns:
     def test_optional_excluded_when_absent_from_schema(self):
         """Optional columns absent from probe result are excluded from SELECT list."""
         cursor = _make_probe_cursor(_LEGACY_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = _build_select_columns(_REQUIRED, _OPTIONAL)
 
@@ -188,7 +188,7 @@ class TestBuildSelectColumns:
         cursor.__exit__ = MagicMock(return_value=False)
         cursor.execute.side_effect = Exception('DB down')
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = _build_select_columns(_REQUIRED, _OPTIONAL)
 
@@ -202,7 +202,7 @@ class TestBuildSelectColumns:
         """Required columns are present regardless of probe result."""
         # With probe returning empty frozenset (edge: table has no columns?)
         cursor = _make_probe_cursor([])
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             # probe returns None because cols is falsy (empty frozenset is falsy)
             result = _build_select_columns(_REQUIRED, _OPTIONAL)
@@ -213,7 +213,7 @@ class TestBuildSelectColumns:
     def test_no_optional_always_returns_required(self):
         """When no optional columns provided, result is just the required list."""
         cursor = _make_probe_cursor(_LEGACY_COLS)
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = _build_select_columns(_REQUIRED)
 
@@ -272,7 +272,7 @@ class TestGetBuildingCardDevSchema:
                 return probe_cursor
             return card_cursor
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.side_effect = _cursor_factory
             result = get_building_card('B00001')
 
@@ -310,7 +310,7 @@ class TestGetBuildingCardDevSchema:
                 return probe_cursor
             return card_cursor
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.side_effect = _cursor_factory
             get_building_card('B00002')
 
@@ -348,7 +348,7 @@ class TestGetBuildingCardDevSchema:
                 return probe_cursor
             return card_cursor
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.side_effect = _cursor_factory
             result = get_building_card('B00003')
 

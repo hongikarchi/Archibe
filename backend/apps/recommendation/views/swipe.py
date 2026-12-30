@@ -65,10 +65,10 @@ def _async_prefetch_thread(
     may have been further mutated by the time the bg thread runs; prefetch
     should reflect the state at swipe-response-emit time.
 
-    Thread-safety note: engine._building_embedding_cache is shared across
+    Thread-safety note: engine_embeddings._building_embedding_cache is shared across
     threads; single dict ops are GIL-atomic and its compound mutations (insert +
-    FIFO evict) are serialised by engine._cache_lock. The embedding/clustering
-    telemetry stats are threading.local (engine._telemetry), so this bg thread
+    FIFO evict) are serialised by engine_db._cache_lock. The embedding/clustering
+    telemetry stats are threading.local (engine_db._telemetry), so this bg thread
     never overwrites the request thread's stats; the primary thread reads them
     before spawning anyway so the swipe event payload is already captured.
 

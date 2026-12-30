@@ -33,9 +33,11 @@ const STICK_THRESHOLD = 80
 interface ConversationViewProps {
   conversation: ConversationItem
   onOpenProfile?: (userId: number | string) => void
+  /** Reports a half-typed message / a send in flight (top-bar refresh guard). */
+  onComposerChange?: (state: { dirty: boolean, sending: boolean }) => void
 }
 
-export default function ConversationView({ conversation, onOpenProfile }: ConversationViewProps) {
+export default function ConversationView({ conversation, onOpenProfile, onComposerChange }: ConversationViewProps) {
   const { t, language } = useTranslation()
   const { id: conversationId, other } = conversation
   const otherName = userHandle(other) || t('messaging.unknownUser')
@@ -48,6 +50,12 @@ export default function ConversationView({ conversation, onOpenProfile }: Conver
   const [sendError, setSendError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [reportMessageId, setReportMessageId] = useState<number | null>(null)
+
+  const dirty = !closed && draft.trim() !== ''
+  useEffect(() => {
+    onComposerChange?.({ dirty, sending })
+    return () => onComposerChange?.({ dirty: false, sending: false })
+  }, [dirty, sending, onComposerChange])
 
   const listRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)

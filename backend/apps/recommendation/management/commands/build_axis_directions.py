@@ -6,8 +6,7 @@ FULL-PERSONA-SPECTRUM (2026-09-27): builds backend/fixtures/axis_directions.json
 bounds, derived from the sentence anchors in services/_axis_anchors.py.
 
 Two build-time steps. The HuggingFace feature-extraction endpoint (same model
-+ URL pattern as services/embeddings.py's HyDE path) is used ONLY here, at
-build time -- never per request:
+as the corpus embeddings) is used ONLY here, at build time -- never per request:
 
   1. Embed every axis's anchor sentences, L2-normalize each sentence
      embedding, then direction = normalize(mean(pos) - mean(neg)).
@@ -44,6 +43,9 @@ EMBED_DIM = 384
 LO_PERCENTILE = 5
 HI_PERCENTILE = 95
 DEFAULT_BATCH_SIZE = 1000
+# Same model as the corpus embeddings.
+HF_EMBED_MODEL = 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2'
+HF_EMBED_TIMEOUT_SECONDS = 5
 
 
 def _anchors_sha256():
@@ -78,9 +80,8 @@ class Command(BaseCommand):
         if not hf_token:
             raise CommandError('HF_TOKEN is not set -- cannot build axis directions.')
 
-        rc = settings.RECOMMENDATION
-        model = rc.get('hyde_hf_model', 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')
-        timeout = rc.get('hyde_hf_timeout_seconds', 5)
+        model = HF_EMBED_MODEL
+        timeout = HF_EMBED_TIMEOUT_SECONDS
         batch_size = max(100, int(options['batch_size']))
 
         directions = self._build_directions(hf_token, model, timeout)
@@ -190,10 +191,8 @@ class Command(BaseCommand):
 def _embed_sentence(text, hf_token, model, timeout):
     """Embed a single sentence via the HF feature-extraction endpoint.
 
-    Mirrors services/embeddings.py's request shape (same model/URL/headers),
-    but raises CommandError on any failure instead of returning None -- this
-    is a one-shot build script and must fail loudly rather than silently
-    degrade like the per-request HyDE path does.
+    Raises CommandError on any failure -- this is a one-shot build script and
+    must fail loudly rather than silently degrade.
     """
     url = f'https://router.huggingface.co/hf-inference/models/{model}/pipeline/feature-extraction'
     payload = json.dumps({'inputs': text}).encode('utf-8')

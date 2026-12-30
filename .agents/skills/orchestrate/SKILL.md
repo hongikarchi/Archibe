@@ -27,7 +27,7 @@ write the feature code yourself in place of the maker.
    checkout (HARD RULE 7).
 2. Read the GitHub Issue for the item (`gh issue list --label now`, `gh issue view <N>`); read the
    code you will touch — the running code is the source of truth.
-3. Algorithm work (`engine*.py`, `services/embeddings.py`, `services/rerank.py`,
+3. Algorithm work (`engine*.py`,
    hyperparameters) is owned by the algorithm collaborator — surface and decline
    unless the user assigns it.
 

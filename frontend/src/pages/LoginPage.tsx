@@ -113,7 +113,7 @@ export default function LoginPage({ onLogin }) {
 
   return (
     <div className={styles.page} style={pageStyle}>
-      <PageTopControls />
+      <PageTopControls showPreferences />
       <main style={mainStyle}>
         <section className={styles.cardIn} style={cardStyle} aria-label={t('login.google')}>
           <h1 style={titleStyle}>Arch<span style={{ color: 'var(--accent-1)' }}>ibe</span></h1>

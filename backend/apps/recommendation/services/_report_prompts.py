@@ -1,7 +1,7 @@
 """
 _report_prompts.py -- BACK-LLM-5: sole home of persona-report WORDING rules.
 
-Edit HERE (not generation.py) when the report's tone, sentence structure,
+Edit HERE (not report_text.py) when the report's tone, sentence structure,
 examples, or forbidden phrases need to change. Numeric thresholds that decide
 WHICH facts even reach the model live in settings.RECOMMENDATION
 (report_fact_* / report_dislike_* -- see taste_facts.py); this file only
@@ -15,14 +15,14 @@ must convey the SAME persona / facts / interpretation -- en is a faithful
 translation-equivalent of ko, never an independently-generated analysis.
 
 build_persona_prompt() returns the Gemini `system_instruction` string
-consumed by generation.generate_persona_report(). The caller supplies
+consumed by report_text.generate_persona_report(). The caller supplies
 taste_facts.compute_taste_facts() output as user content (JSON) -- the model
 INTERPRETS and PHRASES those facts, it does not invent them. `language` is
 accepted (and ignored) for backward compatibility with existing call sites /
 tests that still pass one -- the prompt always requests both languages now.
 """
 
-# Kept verbatim from the pre-BACK-LLM-5 _PERSONA_PROMPT (generation.py) -- the
+# Kept verbatim from the pre-BACK-LLM-5 _PERSONA_PROMPT -- the
 # enum vocabulary dominant_programs must be drawn from.
 PROGRAM_ENUM = (
     'Housing, Office, Museum, Education, Religion, Sports, Transport, '

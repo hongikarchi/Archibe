@@ -21,6 +21,7 @@ def test_get_building_thumbnails_minimal_columns():
     Uses a mock cursor so no real DB needed; verifies SQL content.
     """
     from apps.recommendation import engine
+    from apps.recommendation import engine_db
 
     thumb_rows = [
         {'canonical_bld_id': 'bld_001', 'image_url': 'https://cdn.example.com/a.jpg'},
@@ -32,8 +33,8 @@ def test_get_building_thumbnails_minimal_columns():
     mock_cursor.__exit__ = MagicMock(return_value=False)
 
     # Patch _dictfetchall so it returns our shaped dicts directly.
-    with patch.object(engine, '_dictfetchall', return_value=thumb_rows) as mock_dfa, \
-         patch.object(engine.connection, 'cursor', return_value=mock_cursor):
+    with patch.object(engine_db, '_dictfetchall', return_value=thumb_rows) as mock_dfa, \
+         patch.object(engine_db.connection, 'cursor', return_value=mock_cursor):
         result = engine.get_building_thumbnails(['bld_001', 'bld_002'])
 
     # _dictfetchall was called (DB was hit for cache misses)
@@ -60,7 +61,8 @@ def test_get_building_thumbnails_minimal_columns():
 def test_get_building_thumbnails_empty_input():
     """Empty input returns empty list without touching DB."""
     from apps.recommendation import engine
-    with patch.object(engine.connection, 'cursor') as mock_cursor:
+    from apps.recommendation import engine_db
+    with patch.object(engine_db.connection, 'cursor') as mock_cursor:
         result = engine.get_building_thumbnails([])
     assert result == []
     mock_cursor.assert_not_called()
@@ -69,12 +71,14 @@ def test_get_building_thumbnails_empty_input():
 def test_get_building_thumbnails_cache_hit():
     """Second call for the same ID is served from cache — no DB round trip."""
     from apps.recommendation import engine
+    from apps.recommendation import engine_buildings
+    from apps.recommendation import engine_db
 
     thumb = {'canonical_bld_id': 'bld_001', 'image_url': 'https://cdn.example.com/a.jpg'}
     # Pre-seed thumb cache
-    cache.set(f'{engine._THUMB_CACHE_KEY_PREFIX}bld_001', thumb, 300)
+    cache.set(f'{engine_buildings._THUMB_CACHE_KEY_PREFIX}bld_001', thumb, 300)
 
-    with patch.object(engine.connection, 'cursor') as mock_cursor:
+    with patch.object(engine_db.connection, 'cursor') as mock_cursor:
         result = engine.get_building_thumbnails(['bld_001'])
 
     # No DB cursor opened
@@ -87,13 +91,14 @@ def test_get_building_thumbnails_coalesce_priority():
     then cover_image_url_default, then covers_by_type->>'exterior'.
     """
     from apps.recommendation import engine
+    from apps.recommendation import engine_db
 
     mock_cursor = MagicMock()
     mock_cursor.__enter__ = lambda s: s
     mock_cursor.__exit__ = MagicMock(return_value=False)
 
-    with patch.object(engine, '_dictfetchall', return_value=[]), \
-         patch.object(engine.connection, 'cursor', return_value=mock_cursor):
+    with patch.object(engine_db, '_dictfetchall', return_value=[]), \
+         patch.object(engine_db.connection, 'cursor', return_value=mock_cursor):
         engine.get_building_thumbnails(['bld_999'])
 
     executed_sql = mock_cursor.execute.call_args[0][0]

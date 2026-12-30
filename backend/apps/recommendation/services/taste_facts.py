@@ -69,7 +69,7 @@ def _normalise(value):
 def extract_axis_values(row, axis):
     """Return the set of normalised values `row` carries for `axis`.
 
-    Public (no leading underscore) so generation.py can reuse the exact same
+    Public (no leading underscore) so report_text.py can reuse the exact same
     extraction logic when building liked-only tag frequencies for the
     `description` paragraph's interpretive summary -- keeps that count
     axis-for-axis consistent with the fact math here.

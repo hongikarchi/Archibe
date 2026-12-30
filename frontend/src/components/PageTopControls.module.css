@@ -1,22 +1,29 @@
 /*
- * PageTopControls.module.css — logout button hover.
- * Carries forward the .logoutBtn rule formerly in layouts/MainLayout.module.css
- * (removed in this change — MainLayout no longer owns its own top-right
- * cluster). FRONT-DESIGN-A1-HOVER: CSS :hover, not onMouseEnter/Leave style
- * mutation.
- *
- * UI-CONSISTENCY-B Phase 2a: the logout button now renders through the
- * shared FloatingIconButton (base color/hover = var(--color-text-dim) ->
- * var(--color-text), see FloatingIconButton.module.css). The red hover below
- * must win over that base rule; CSS-module injection order between two
- * different files is NOT guaranteed by import order, so this is scoped
- * `.controls .logoutBtn:hover` (2 classes + pseudo) rather than a bare
- * `.logoutBtn:hover` (1 class + pseudo) to win on specificity regardless of
- * load order — same scoping pattern as `.controls button:focus-visible`
- * below.
+ * PageTopControls.module.css — top-bar circle chrome (DESIGN.md §3.2, "Top bar
+ * exception"). Scoped to the rails' DIRECT children, so FloatingIconButton
+ * elsewhere in the app (and the preference pills, nested one level deeper) is
+ * unaffected. CSS-module injection order between files is not guaranteed, so
+ * every rule here out-specifies FloatingIconButton.module.css.
  */
-.controls .logoutBtn:hover {
-  color: var(--color-destructive);
+.controls > button {
+  --icon-btn-size: 44px;
+  --icon-size: 20px;
+  border: 0;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.controls > button::before {
+  inset: 0;
+}
+.controls > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.controls > button:hover:not(:disabled) {
+  background: var(--color-surface-3);
+}
+.controls > button > svg {
+  stroke-width: 1.8;
 }
 .controls button:focus-visible {
   outline: 2px solid var(--accent-1);

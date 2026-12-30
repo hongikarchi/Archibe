@@ -3,7 +3,7 @@
  * Authentication: social login, promote, dev login, logout.
  */
 
-import { callApi, clearTokens, setTokens, _fetchWithTimeout, BASE } from './core.ts'
+import { callApi, clearTokens, getToken, setTokens, holdSessionExpiry, _fetchWithTimeout, BASE } from './core.ts'
 
 /**
  * Exchange a provider auth code for a backend JWT.
@@ -20,11 +20,67 @@ export async function socialLogin(provider: string, body: Record<string, unknown
 
 /**
  * Complete first-login onboarding (authenticated).
- * payload: { handle, affiliation, onboarding_role, consent_accepted: true, consent_policy_version }
+ * payload: { handle, affiliation, onboarding_role, consent_accepted: true, age_confirmed: true, consent_policy_version }
  * Returns: updated user object (onboarding_required: false).
  */
 export async function completeOnboarding(payload) {
   return await callApi('POST', '/auth/onboarding/', payload)
+}
+
+/** Agree to the current terms (accounts made before them). Returns the updated user. */
+export async function acceptConsent(payload: { consent_accepted: boolean, age_confirmed: boolean, consent_policy_version: string }) {
+  return await callApi('POST', '/auth/consent/', payload)
+}
+
+const DELETE_TIMEOUT_MS = 30000
+
+/**
+ * Whether the server no longer knows this account: /auth/me/ answers 401 and the
+ * refresh token is refused too (a live account with an expired token passes).
+ * Plain fetches, so a network failure is never read as "deleted".
+ */
+async function accountIsGone(): Promise<boolean> {
+  try {
+    const me = await _fetchWithTimeout(`${BASE}/auth/me/`, { headers: { Authorization: `Bearer ${getToken()}` } })
+    if (me.status !== 401) return false
+    const refresh = localStorage.getItem('archithon_refresh')
+    const res = await _fetchWithTimeout(`${BASE}/auth/token/refresh/`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh }),
+    })
+    if (res.ok) {
+      const data = await res.json()
+      setTokens(data.access, data.refresh || refresh!)
+      return false
+    }
+    return res.status === 401
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Delete the account for good. The server answers 204; the caller clears local
+ * state. A lost answer (timeout, network) or a 401 is checked against the server
+ * before it counts as a failure.
+ */
+export async function deleteAccount(currentPassword?: string) {
+  const release = holdSessionExpiry()
+  let deleted = false
+  try {
+    await callApi('POST', '/auth/account/delete/', {
+      confirm: true,
+      ...(currentPassword ? { current_password: currentPassword } : {}),
+    }, true, DELETE_TIMEOUT_MS)
+    deleted = true
+  } catch (err: any) {
+    if (err?.status && err.status !== 401) throw err
+    deleted = await accountIsGone()
+    if (!deleted) throw err
+  } finally {
+    release(deleted)
+  }
 }
 
 /**

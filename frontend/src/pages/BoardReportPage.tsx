@@ -18,7 +18,7 @@ import { staleReason, countDistinctLiked } from '../utils/reportStale.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
-import { shareBoardLink } from '../utils/shareBoard.ts'
+import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
 
 /* ── BoardReportPage ────────────────────────────────────────────────────── */
 // The merged board page for boards WITH a persona report (chosen by BoardRoute at
@@ -200,8 +200,10 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
 
   function handleShare() {
     shareBoardLink({
-      title: (edit.localName || board?.name || t('board.defaultName')) + (localized?.persona_type ? ` · ${localized.persona_type}` : ''),
-      text: localized?.one_liner || edit.localName || '',
+      ...shareContent({
+        name: edit.localName || board?.name, defaultName: t('board.defaultName'),
+        personaType: localized?.persona_type, oneLiner: localized?.one_liner, aiMark: t('ai.shareMark'),
+      }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
     })

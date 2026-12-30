@@ -12,6 +12,8 @@ import { getMe, checkHandle, completeOnboarding } from '../api/auth.ts'
 import { getRoles } from '../api/meta.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
+import ConsentFields from '../components/ConsentFields.tsx'
+import { EMPTY_CONSENT, consentBody, consentErrorKey, isConsentComplete } from '../utils/consent.ts'
 import { ONBOARDING_ROLES, isIdFormatValid } from '../utils/loginFlow.ts'
 import { ONBOARDING_FLAG_KEY } from '../utils/onboardingFlag.ts'
 import { useTranslation } from '../i18n/index.ts'
@@ -38,7 +40,7 @@ export default function OnboardingPage() {
   const [checkReason, setCheckReason] = useState('')
   const [affiliation, setAffiliation] = useState('')
   const [role, setRole]               = useState('')
-  const [consent, setConsent]         = useState(false)
+  const [consent, setConsent]         = useState(EMPTY_CONSENT)
   const [roles, setRoles]             = useState(ONBOARDING_ROLES)
   const [submitting, setSubmitting]   = useState(false)
   const [error, setError]             = useState('')
@@ -109,7 +111,7 @@ export default function OnboardingPage() {
   const handle      = (value === '' ? suggestion : value).normalize('NFC')
   const isSuggested = handle === suggestion
   const handleValid = isSuggested ? !!suggestion : (isIdFormatValid(handle) && checkState === 'available')
-  const canSubmit   = !!role && consent && handleValid && !submitting
+  const canSubmit   = !!role && isConsentComplete(consent) && handleValid && !submitting
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -121,8 +123,7 @@ export default function OnboardingPage() {
         handle,
         affiliation: affiliation.trim().slice(0, 100),
         onboarding_role: role,
-        consent_accepted: true,
-        consent_policy_version: '1.0',
+        ...consentBody(consent),
       })
       sessionStorage.removeItem(ONBOARDING_FLAG_KEY)
       localStorage.setItem('archithon_show_tutorial', '1')
@@ -134,7 +135,8 @@ export default function OnboardingPage() {
         navigate('/search', { replace: true })
         return
       }
-      setError(d?.message || err?.message || t('onboarding.failed'))
+      const consentKey = consentErrorKey(err)
+      setError(consentKey ? t(consentKey) : (d?.message || err?.message || t('onboarding.failed')))
     } finally {
       setSubmitting(false)
     }
@@ -221,15 +223,7 @@ export default function OnboardingPage() {
             ))}
           </div>
 
-          <label style={consentStyle}>
-            <input
-              type="checkbox"
-              checked={consent}
-              onChange={e => setConsent(e.target.checked)}
-              disabled={submitting}
-            />
-            <span>{t('onboarding.consent')}</span>
-          </label>
+          <ConsentFields value={consent} onChange={setConsent} disabled={submitting} />
 
           <button type="submit" className={styles.cta} disabled={!canSubmit} style={inkPrimaryStyle(!canSubmit)}>
             {t('onboarding.submit')}
@@ -287,16 +281,6 @@ const subtitleStyle: CSSProperties = {
   color: 'var(--color-text-2)',
   fontSize: 14,
   fontWeight: 500,
-}
-
-const consentStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: 8,
-  marginTop: 6,
-  color: 'var(--color-text-2)',
-  fontSize: 13,
-  lineHeight: 1.45,
 }
 
 const errorStyle: CSSProperties = {

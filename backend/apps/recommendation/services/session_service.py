@@ -172,10 +172,8 @@ def _create_session_from_filters(request, profile, recent_cutoff, project, force
                 initial_batch = list(existing_session.initial_batch or [])
                 first_card = engine.get_building_card(initial_batch[0]) if initial_batch else None
                 logger.info(
-                    'Session create dedupe hit: returning existing session %s for user %s '
-                    '(name=%r raw_query=%r)',
-                    existing_session.session_id, profile.id, project_name,
-                    raw_query[:40] if raw_query else '',
+                    'Session create dedupe hit: returning existing session %s for user %s',
+                    existing_session.session_id, profile.id,
                 )
                 evict_projects_list(profile.id)
                 evict_user_profile_detail(profile.user.id)

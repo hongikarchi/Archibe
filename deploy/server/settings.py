@@ -190,6 +190,8 @@ def api_settings(strict):
         'R2_AVATAR_BUCKET': os.environ['AVATARS'], 'AVATAR_PUBLIC_BASE_URL': os.environ['PICTURES'],
         'R2_WORKS_BUCKET': os.environ['WORKS'], 'WORKS_PUBLIC_BASE_URL': os.environ['PICTURES'],
         'KAKAO_REDIRECT_URIS': os.environ['SITE'] + '/auth/kakao/callback',
+        # Only production owns the stored files: account deletion may remove them here.
+        'ACCOUNT_FILE_DELETION_ENABLED': 'True',
     })
     for name in [n for n, v in env.items() if is_open(v)]:
         if strict and name in OPTIONAL:

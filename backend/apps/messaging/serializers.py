@@ -21,12 +21,18 @@ class ReportCreateSerializer(serializers.Serializer):
 
 
 def user_summary(profile):
-    """Public summary of a UserProfile. `user_id` is the auth User id (API-wide id)."""
+    """Public summary of a UserProfile. `user_id` is the auth User id (API-wide id).
+
+    None (the account was deleted) gives an empty summary with deleted=True.
+    """
+    if profile is None:
+        return {'user_id': None, 'display_name': '', 'handle': None, 'avatar_url': '', 'deleted': True}
     return {
         'user_id': profile.user_id,
         'display_name': profile.display_name,
         'handle': profile.handle,
         'avatar_url': profile.avatar_url,
+        'deleted': False,
     }
 
 

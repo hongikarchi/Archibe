@@ -13,7 +13,7 @@ import EditActionBar from './boardDetail/EditActionBar.tsx'
 import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
-import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
+import { resolveCoverTitle, isNameDirty, isTitleFromPersona } from '../utils/boardCoverTitle.ts'
 import { safeImageMime } from '../utils/imageMime.ts'
 import s from './BoardDetailPage.module.css'
 import {
@@ -23,7 +23,7 @@ import {
   ReportScope, ReportSection, ReportHero, ReportHeading, RecommendationsSection, ArchitectsSection,
 } from '../components/PersonaReportPage.tsx'
 import Toast from '../components/Toast.tsx'
-import { shareBoardLink } from '../utils/shareBoard.ts'
+import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
 import PageShell from '../components/PageShell.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
@@ -111,8 +111,10 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
   function handleShare() {
     const report = localizeReport(board?.final_report, language)
     shareBoardLink({
-      title: (localName || board?.name || t('board.defaultName')) + (report?.persona_type ? ` · ${report.persona_type}` : ''),
-      text: report?.one_liner || localName || '',
+      ...shareContent({
+        name: localName || board?.name, defaultName: t('board.defaultName'),
+        personaType: report?.persona_type, oneLiner: report?.one_liner, aiMark: t('ai.shareMark'),
+      }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
     })
@@ -165,6 +167,8 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
           ) : (
             <BoardCover
               imageUrl={personaImage || coverImage}
+              aiImage={!!personaImage}
+              aiTitle={isTitleFromPersona({ boardName, personaType: report?.persona_type })}
               alt={coverTitle || t('board.coverAlt')}
               title={coverTitle}
             />

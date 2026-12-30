@@ -3,6 +3,7 @@ import { useReportImageJob } from '../hooks/useReportImageJob.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { safeImageMime } from '../utils/imageMime.ts'
 import s from './ReportReentryBanner.module.css'
+import AiLabel from './AiLabel.tsx'
 
 /*
  * ReportReentryBanner — Taste-tab card shown when a finished, unsaved report
@@ -31,7 +32,7 @@ export default function ReportReentryBanner({ project, onSave, onDelete }: Repor
         </div>
         <div className={s.text}>
           <p className={s.title}>{t('modalB3.reportBanner.body')}</p>
-          <p className={s.sub}>{t('modalB3.reportBanner.sub', { name })}</p>
+          <p className={s.sub}>{t('modalB3.reportBanner.sub', { name })} <AiLabel short /></p>
         </div>
       </div>
       <div className={s.actions}>

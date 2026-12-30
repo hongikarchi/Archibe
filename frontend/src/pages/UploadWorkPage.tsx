@@ -374,6 +374,10 @@ export default function UploadWorkPage({ onLogout }) {
               </div>
             )}
 
+            <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)', margin: '8px 0 0' }}>
+              {t('uploadWork.aiCheckNotice')}
+            </p>
+
             <input
               ref={fileInputRef}
               type="file"

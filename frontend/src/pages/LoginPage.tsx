@@ -9,9 +9,9 @@
  * Visual language: business-card ("paper card") — see components/cardLanguage.js.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import styles from './LoginPage.module.css'
 import * as api from '../api/client.ts'
 import GoogleLoginButton from '../components/GoogleLoginButton.tsx'
@@ -33,6 +33,10 @@ export default function LoginPage({ onLogin }) {
   const [showIdForm, setShowIdForm] = useState(false)
   const [handle, setHandle]     = useState('')
   const [password, setPassword] = useState('')
+
+  // Set by App right after an account deletion; shown once.
+  const [deleted] = useState(() => sessionStorage.getItem('archithon_account_deleted') === '1')
+  useEffect(() => { sessionStorage.removeItem('archithon_account_deleted') }, [])
 
   const googleConfigured = hasGoogleLogin(import.meta.env.VITE_GOOGLE_CLIENT_ID)
   const isBusy           = loading !== null
@@ -118,6 +122,7 @@ export default function LoginPage({ onLogin }) {
         <section className={styles.cardIn} style={cardStyle} aria-label={t('login.google')}>
           <h1 style={titleStyle}>Arch<span style={{ color: 'var(--accent-1)' }}>ibe</span></h1>
           <p style={taglineStyle}>{t('login.tagline')}</p>
+          {deleted && <p role="status" style={deletedStyle}>{t('accountDelete.done')}</p>}
 
           <div style={buttonColStyle}>
             {googleConfigured && (
@@ -196,6 +201,12 @@ export default function LoginPage({ onLogin }) {
         </section>
 
         {!showIdForm && errorLine}
+
+        <nav style={legalNavStyle}>
+          <Link to="/terms" style={legalLinkStyle}>{t('legal.terms')}</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/privacy" style={legalLinkStyle}>{t('legal.privacy')}</Link>
+        </nav>
       </main>
     </div>
   )
@@ -244,6 +255,27 @@ const taglineStyle: CSSProperties = {
   fontWeight: 500,
   lineHeight: 1.55,
   textAlign: 'center',
+}
+
+const deletedStyle: CSSProperties = {
+  ...taglineStyle,
+  color: 'var(--accent-1)',
+  fontSize: 'var(--fs-body)',
+}
+
+const legalNavStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  color: 'var(--color-text-muted)',
+  fontSize: 'var(--fs-caption)',
+}
+
+const legalLinkStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  minHeight: 44,
+  color: 'var(--color-text-muted)',
 }
 
 const buttonColStyle: CSSProperties = {

@@ -132,3 +132,13 @@ class TokenRefreshThrottle(AnonRateThrottle):
     """
     scope = 'token_refresh'
     rate = '120/min'
+
+
+class AccountDeleteThrottle(UserRateThrottle):
+    """5 account-deletion requests per hour per user.
+
+    Each call may check the current password, so this also bounds guessing it with
+    a stolen access token.
+    """
+    scope = 'account_delete'
+    rate = '5/hour'

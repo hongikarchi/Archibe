@@ -24,6 +24,7 @@ import PageShell from '../../components/PageShell.tsx'
 import PageTitle from '../../components/PageTitle.tsx'
 import PasswordInput from '../../components/PasswordInput.tsx'
 import Toggle from '../../components/Toggle.tsx'
+import DeleteAccountModal from '../../components/DeleteAccountModal.tsx'
 import btnStyles from '../../components/Button.module.css'
 import styles from './AccountScreen.module.css'
 
@@ -56,8 +57,9 @@ interface ScreenProps {
   onLogout?: () => void
 }
 
-export default function AccountScreen({ onLogout }: ScreenProps) {
+export default function AccountScreen({ onLogout, onAccountDeleted }: ScreenProps & { onAccountDeleted: () => void }) {
   const { t } = useTranslation()
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const [me, setMe] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -551,8 +553,16 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
           </section>
         )}
 
+        {/* Account deletion — last on the page on purpose */}
+        <section style={{ marginBottom: 32, textAlign: 'center' }}>
+          <button type="button" className={styles.deleteBtn} onClick={() => setDeleteOpen(true)}>
+            {t('accountDelete.open')}
+          </button>
+        </section>
+
         </>
       )}
+      {deleteOpen && <DeleteAccountModal onClose={() => setDeleteOpen(false)} onDeleted={onAccountDeleted} />}
       <div style={{ height: 24 }} />
     </PageShell>
   )

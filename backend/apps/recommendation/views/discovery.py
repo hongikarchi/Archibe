@@ -442,7 +442,7 @@ def _build_promote_pool(profile, draft, seed_ids, pref_vector):
     With a preference vector: HNSW nearest neighbours of the Discovery taste
     vector, MMR-diversified (engine.create_taste_seeded_pool).
     NOTE: create_pool_with_relaxation({}, [], seeds, v_initial=...) does NOT do
-    this — with empty filters and hyde_vinitial_enabled=False it returns a
+    this — with empty filters and no vector ranking it returns a
     uniformly random pool before seed injection, ignoring both v_initial and the
     seeds. It is kept only as the fallback (no preference vector, or the HNSW
     query failed).

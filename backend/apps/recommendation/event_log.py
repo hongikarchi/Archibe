@@ -126,7 +126,7 @@ def aggregate_session_clustering_stats(session_id):
     Returns safely-empty dict (distribution={}, p50=None) on:
       - session_id is None
       - no confidence_update events exist yet
-      - all events have silhouette_score=None (adaptive flag was off)
+      - all events have silhouette_score=None (current clustering never computes one)
       - any exception (function never raises)
 
     Called from SwipeView (session_end path) after action_card like.

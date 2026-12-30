@@ -140,15 +140,9 @@ def _max_cos(C, others, floor=None):
 
 
 def _relevance(C, ctx):
-    rc = _rc()
     centroids, _ = engine.compute_taste_centroids(
         ctx.like_vectors, ctx.current_round, multimodal_floor=ctx.multimodal_floor)
     sim = np.nan_to_num(C @ np.stack(centroids).T)   # (N, K)
-    if rc.get('soft_relevance_enabled', False) and len(centroids) > 1:
-        shifted = sim - sim.max(axis=1, keepdims=True)
-        w = np.exp(shifted)
-        w = w / w.sum(axis=1, keepdims=True)
-        return (sim * w).sum(axis=1)
     return sim.max(axis=1)
 
 
@@ -171,10 +165,6 @@ def _match_pick(candidates, emb, exposed_ids, ctx):
     red = _max_cos(C, exposed_valid)
 
     lam = float(rc.get('mmr_penalty', 0.3))
-    if rc.get('mmr_lambda_ramp_enabled', False):
-        n_ref = max(1, rc.get('mmr_lambda_ramp_n_ref', 10))
-        lam *= min(1.0, len(exposed_ids) / n_ref)
-
     if ctx.w_want > 0:
         tag_term = w_tag * tag_norm
     else:

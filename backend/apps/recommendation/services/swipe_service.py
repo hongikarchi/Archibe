@@ -797,7 +797,6 @@ def build_swipe_telemetry(
             action=action,
             cluster_count_used=_clustering_stats.get('cluster_count_used'),
             silhouette_score=_clustering_stats.get('silhouette_score'),
-            soft_relevance_used=_clustering_stats.get('soft_relevance_used', False),
             n_likes_at_decision=_clustering_stats.get('n_likes_at_decision'),
         )
 

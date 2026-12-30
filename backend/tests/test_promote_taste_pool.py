@@ -3,7 +3,7 @@ test_promote_taste_pool.py -- BACK-PROMOTE-1.
 
 promote-to-taste used to build its pool with
 create_pool_with_relaxation({}, [], seeds, v_initial=pref). With empty filters
-and hyde_vinitial_enabled=False that returned a uniformly random pool BEFORE
+that returned a uniformly random pool BEFORE
 seed injection, so the Discovery preference vector and the liked seeds were
 ignored. engine.create_taste_seeded_pool now builds the pool from pgvector HNSW
 neighbours of the preference vector, MMR-diversified.
@@ -277,9 +277,7 @@ class TestDiversityStep:
 
 class TestRegularPathUnchanged:
 
-    def test_empty_filters_no_v_initial_still_uses_random_pool(self, monkeypatch):
-        monkeypatch.setitem(settings.RECOMMENDATION, 'hybrid_retrieval_enabled', False)
-        monkeypatch.setitem(settings.RECOMMENDATION, 'hyde_vinitial_enabled', False)
+    def test_empty_filters_no_v_initial_still_uses_random_pool(self):
         with patch('apps.recommendation.engine._random_pool', return_value=['b1', 'b2']) as rand, \
              patch('apps.recommendation.engine.create_taste_seeded_pool') as taste, \
              patch('apps.recommendation.engine.connection') as conn:
@@ -289,12 +287,9 @@ class TestRegularPathUnchanged:
         conn.cursor.assert_not_called()      # no <=> SQL
         assert (pool_ids, scores) == (['b1', 'b2'], {})
 
-    def test_relaxation_with_empty_filters_still_random_even_with_v_initial(self, monkeypatch):
-        """The global hyde flag is untouched: with it OFF, create_pool_with_relaxation
-        keeps returning the random pool (promote no longer relies on this)."""
-        monkeypatch.setitem(settings.RECOMMENDATION, 'hyde_vinitial_enabled', False)
-        monkeypatch.setitem(settings.RECOMMENDATION, 'hybrid_retrieval_enabled', False)
-        assert settings.RECOMMENDATION['hyde_vinitial_enabled'] is False
+    def test_relaxation_with_empty_filters_still_random_even_with_v_initial(self):
+        """create_pool_with_relaxation with empty filters returns the random pool
+        (promote no longer relies on this)."""
         with patch('apps.recommendation.engine._random_pool', return_value=['b1']) as rand, \
              patch('apps.recommendation.engine.create_taste_seeded_pool') as taste, \
              patch('apps.recommendation.engine.cache') as fake_cache:
@@ -305,6 +300,3 @@ class TestRegularPathUnchanged:
         rand.assert_called()
         taste.assert_not_called()
         assert ids == ['b1'] and tier == 1
-
-    def test_global_hyde_flag_default_still_off(self):
-        assert settings.RECOMMENDATION.get('hyde_vinitial_enabled', False) is False

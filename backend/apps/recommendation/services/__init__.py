@@ -20,16 +20,13 @@ Import order matters: _gemini has no sibling deps, so load first.
 # These are imported as module-level names so mock.patch('...services.X') works.
 # Sub-modules access them via _svc.X (late-bound) so patches reach them.
 
-import urllib.request  # noqa: F401  -- test_hyde patches services.urllib.request.urlopen
-import urllib  # noqa: F401  -- needed so services.urllib attribute exists for patch resolution
-
 from django.db import connections as _connections
 
 # event_log is accessed as a module (tests patch services.event_log and
 # services.event_log.emit_event), so import the module object directly.
-from .. import event_log  # noqa: F401  -- patched in test_hyde, test_topic02, etc.
+from .. import event_log  # noqa: F401  -- patched in tests
 
-# _dictfetchall is called internally by generation.py and rerank.py via _svc._dictfetchall
+# _dictfetchall is called internally by generation.py via _svc._dictfetchall
 from ..engine import _dictfetchall  # noqa: F401
 
 # ---------------------------------------------------------------------------
@@ -52,11 +49,6 @@ from ._gemini import _get_openai_client  # noqa: F401
 from .vocab import get_axis_vocab, _VOCAB_SNAPSHOT  # noqa: F401
 
 # ---------------------------------------------------------------------------
-# embeddings: HF embedding for HyDE V_initial
-# ---------------------------------------------------------------------------
-from .embeddings import embed_visual_description  # noqa: F401
-
-# ---------------------------------------------------------------------------
 # generation: persona report + persona image + board name
 # ---------------------------------------------------------------------------
 from .generation import (  # noqa: F401
@@ -69,16 +61,6 @@ from .generation import (  # noqa: F401
     generate_persona_image,
     build_image_report_from_facts,
     generate_taste_board_name,
-)
-
-# ---------------------------------------------------------------------------
-# rerank: Topic 02 Gemini setwise rerank
-# ---------------------------------------------------------------------------
-from .rerank import (  # noqa: F401
-    _RERANK_SYSTEM_PROMPT,
-    _liked_summary_for_rerank,
-    rerank_candidates,
-    _validate_rerank_response,
 )
 
 # ---------------------------------------------------------------------------
@@ -99,7 +81,6 @@ class _BuildingsConnectionProxy:
         return getattr(_connections['buildings'], name)
 
 
-# patched in test_topic02
 connection = _BuildingsConnectionProxy()
 
 
@@ -112,10 +93,8 @@ __all__ = [
     'event_log',
     # Public functions + constants
     'get_axis_vocab',
-    'embed_visual_description',
     'generate_persona_report',
     'generate_persona_image',
     'build_image_report_from_facts',
     'generate_taste_board_name',
-    'rerank_candidates',
 ]

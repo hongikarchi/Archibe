@@ -83,7 +83,7 @@ def test_required_slate_field_emits_hard_where():
     )
 
     # ── Param-order assertion (F3 Fix 2) ────────────────────────────────────────
-    # Mode F SQL structure (no HyDE):
+    # Mode F SQL structure:
     #   SELECT … score_sql … FROM … WHERE is_publishable
     #   AND _slate_where_sql          ← _slate_params consumed here
     #   AND (score_sql) > 0           ← params consumed here (second copy)
@@ -240,99 +240,4 @@ def test_optional_field_year_min_stays_soft():
         f'All project_year refs should be inside CASE WHEN. '
         f'CASE WHEN count={case_when_count}, total={total_project_year_count}.\n'
         f'SQL: {final_sql}'
-    )
-
-
-# ── Test 4: Mode V (HyDE) param order is correct ────────────────────────────
-
-def test_mode_v_param_order_matches_sql_placeholder_order():
-    """
-    Mode V (HyDE blend): when slate + non-slate filters are mixed and v_initial
-    is supplied, the execute call must bind params in the same order as SQL
-    placeholders:
-      score_sql: params (cases), hyde_weight, vec_str
-      _slate_where_sql: _slate_params
-      where_sql: params (cases again), vec_str
-      LIMIT: target
-
-    Wrong order (_slate_params first) was the F3 bug: psycopg2 binds slate values
-    to score_sql placeholders → type mismatch / silent cross-contamination.
-
-    Requires patching engine.RC to set hyde_vinitial_enabled=True (default: False
-    in settings.py) so the Mode V branch is exercised.
-    """
-    from unittest.mock import patch as _patch, MagicMock as _MM
-    from apps.recommendation import engine
-
-    captured_params = []
-
-    mock_cur = _MM()
-    mock_cur.fetchall.return_value = [('bld_000004', 0.8)]
-    mock_cur.__enter__ = lambda s: s
-    mock_cur.__exit__ = _MM(return_value=False)
-
-    def capture_execute(sql, params=None):
-        captured_params.append(list(params) if params else [])
-
-    mock_cur.execute = capture_execute
-
-    mock_conn = _MM()
-    mock_conn.cursor.return_value = mock_cur
-
-    # style is a required-slate field → emits both a CASE WHEN param and a _slate_param.
-    # Use a dummy HyDE vector (384 floats of 0.0 — normalised to zero-vec, still valid for test).
-    dummy_vec = [0.0] * 384
-    filters = {'style': 'Brutalist'}
-
-    # RC override: enable Mode V (hyde_vinitial_enabled default is False in settings).
-    # Keep only the keys the Mode V path reads: hyde_vinitial_enabled, hyde_score_weight.
-    rc_override = dict(engine.RC)
-    rc_override['hyde_vinitial_enabled'] = True
-    rc_override['hyde_score_weight'] = 50.0
-
-    with _patch.object(engine, 'connection', mock_conn), \
-         _patch.object(engine, 'RC', rc_override):
-        engine.create_bounded_pool(filters, target=5, v_initial=dummy_vec)
-
-    assert captured_params, 'No params captured for Mode V execute'
-    p = captured_params[0]  # Mode V is tried first
-
-    # With filters={'style': 'Brutalist'} and v_initial supplied (Mode V path):
-    # _build_score_cases produces: params = ['%Brutalist%']
-    # _build_required_slate_where produces: _slate_params = ['%Brutalist%']
-    # hyde_weight = 50.0, vec_str = '[0.0, ...]'
-    # Full params list: ['%Brutalist%', 50.0, vec_str, '%Brutalist%', '%Brutalist%', vec_str, 5]
-    #   index 0: score_sql first case  → '%Brutalist%'
-    #   index 1: hyde_weight           → 50.0 (float)
-    #   index 2: vec_str (score cosine)→ string starting '['
-    #   index 3: _slate_param          → '%Brutalist%'
-    #   index 4: where_sql first case  → '%Brutalist%'
-    #   index 5: vec_str (where cosine)→ string starting '['
-    #   index -1 (6): LIMIT target     → 5
-    assert len(p) == 7, (
-        f'Expected 7 params for Mode V with 1 slate filter, got {len(p)}: {p}'
-    )
-    # Score CASE param comes before hyde_weight (a float, not a string)
-    assert p[0] == '%Brutalist%', (
-        f'params[0] should be score CASE value "%Brutalist%", got {p[0]!r}'
-    )
-    assert isinstance(p[1], float), (
-        f'params[1] should be hyde_weight (float), got {type(p[1])}: {p[1]!r}'
-    )
-    assert isinstance(p[2], str) and p[2].startswith('['), (
-        f'params[2] should be vec_str (string starting "["), got {p[2]!r}'
-    )
-    # _slate_param comes after hyde_weight/vec_str, before second copy of cases
-    assert p[3] == '%Brutalist%', (
-        f'params[3] should be _slate_param "%Brutalist%", got {p[3]!r}'
-    )
-    # where_sql case param
-    assert p[4] == '%Brutalist%', (
-        f'params[4] should be where_sql CASE value "%Brutalist%", got {p[4]!r}'
-    )
-    assert isinstance(p[5], str) and p[5].startswith('['), (
-        f'params[5] should be vec_str for where cosine (string starting "["), got {p[5]!r}'
-    )
-    assert p[-1] == 5, (
-        f'params[-1] should be LIMIT target=5, got {p[-1]!r}'
     )

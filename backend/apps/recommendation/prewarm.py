@@ -39,7 +39,7 @@ def _step_imports():
     (views -> engine -> sklearn/numpy, services)."""
     import importlib
     importlib.import_module(settings.ROOT_URLCONF)
-    importlib.import_module('apps.recommendation.engine')   # sklearn.cluster / silhouette
+    importlib.import_module('apps.recommendation.engine')   # sklearn.cluster
     importlib.import_module('apps.recommendation.views')
 
 

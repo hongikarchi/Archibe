@@ -8,7 +8,6 @@ Tests for:
 - L2 normalization at insertion time
 - FIFO eviction at _BUILDING_CACHE_MAX_SIZE
 - get_last_embedding_call_stats() correctness
-- precompute_pool_embeddings() warms cache
 - Session creation naturally warms cache (no new DB call on second get_pool_embeddings)
 - SwipeView emits new §6 fields: cache_hit, cache_source, cache_partial_miss_count,
   prefetch_strategy, db_call_count, pool_escalation_fired, pool_signature_hash
@@ -25,7 +24,6 @@ import apps.recommendation.engine as engine_module
 from apps.recommendation.engine import (
     get_pool_embeddings,
     get_last_embedding_call_stats,
-    precompute_pool_embeddings,
     clear_pool_embedding_cache,
 )
 
@@ -400,34 +398,6 @@ class TestCacheBoundFIFO:
                 get_pool_embeddings([bid])
 
         assert len(engine_module._building_embedding_cache) <= max_size
-
-
-# ---------------------------------------------------------------------------
-# TestPrecompute
-# ---------------------------------------------------------------------------
-
-class TestPrecompute:
-    """precompute_pool_embeddings warms cache for all pool IDs."""
-
-    def setup_method(self):
-        clear_pool_embedding_cache()
-
-    def test_precompute_calls_get_pool_embeddings(self):
-        """precompute_pool_embeddings delegates to get_pool_embeddings."""
-        ids = ['B00001', 'B00002']
-        cursor, _ = _make_cursor_for_ids({'B00001': 1, 'B00002': 2})
-
-        with patch('apps.recommendation.engine.connection') as mock_conn:
-            mock_conn.cursor.return_value = cursor
-            precompute_pool_embeddings(ids)
-
-        assert 'B00001' in engine_module._building_embedding_cache
-        assert 'B00002' in engine_module._building_embedding_cache
-
-    def test_precompute_empty_pool_no_error(self):
-        """precompute with empty pool is a no-op."""
-        precompute_pool_embeddings([])  # should not raise
-        precompute_pool_embeddings(None)  # None also safe
 
 
 # ---------------------------------------------------------------------------
@@ -901,9 +871,6 @@ class TestPoolEscalationFiredFlag:
 
 class TestSettingsFlags:
     """IMP-7 settings flags exist with expected defaults."""
-
-    def test_pool_precompute_enabled_default_false(self):
-        assert settings.RECOMMENDATION.get('pool_precompute_enabled') is False
 
     def test_pool_embedding_cache_max_size_default(self):
         assert settings.RECOMMENDATION.get('pool_embedding_cache_max_size') == 5000

@@ -1,6 +1,6 @@
 """PERF-ROUND2 item 3 -- module-level state is safe under gunicorn gthread.
 
-No DB: engine.connection / genai are faked. Tests widen thread interleaving via
+No DB: engine_db.connection / genai are faked. Tests widen thread interleaving via
 sys.setswitchinterval so check-then-act races surface reliably.
 """
 import sys
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 import apps.recommendation.views  # noqa: F401 -- import-order guard (services<->views cycle when run alone)
-from apps.recommendation import engine
+from apps.recommendation import engine, engine_db, engine_embeddings, engine_taste
 from apps.recommendation.services import _gemini
 
 DIM = 384
@@ -68,7 +68,7 @@ class _EmbConn:
 
 
 def _emb_fetch(sql, params):
-    with engine.connection.cursor() as cur:
+    with engine_db.connection.cursor() as cur:
         cur.execute(sql, params)
         return cur.fetchall()
 
@@ -76,9 +76,9 @@ def _emb_fetch(sql, params):
 def test_pool_embedding_cache_survives_concurrent_eviction(tight_switching):
     engine.clear_pool_embedding_cache()
     max_size = 40
-    with patch.object(engine, 'connection', _EmbConn()), \
-            patch.object(engine, '_fetch_rows_binary', _emb_fetch), \
-            patch.object(engine, '_BUILDING_CACHE_MAX_SIZE', max_size):
+    with patch.object(engine_db, 'connection', _EmbConn()), \
+            patch.object(engine_db, '_fetch_rows_binary', _emb_fetch), \
+            patch.object(engine_embeddings, '_BUILDING_CACHE_MAX_SIZE', max_size):
         def work(i):
             for j in range(30):
                 ids = [f'B{i:02d}-{j:03d}-{x:02d}' for x in range(15)]
@@ -91,7 +91,7 @@ def test_pool_embedding_cache_survives_concurrent_eviction(tight_switching):
 
         errors = _run_threads(work, 8)
     assert not errors, errors
-    assert len(engine._building_embedding_cache) <= max_size
+    assert len(engine_embeddings._building_embedding_cache) <= max_size
     engine.clear_pool_embedding_cache()
 
 
@@ -100,8 +100,8 @@ def test_embedding_call_stats_are_per_thread():
     barrier = threading.Barrier(4)
     seen = {}
 
-    with patch.object(engine, 'connection', _EmbConn()), \
-            patch.object(engine, '_fetch_rows_binary', _emb_fetch):
+    with patch.object(engine_db, 'connection', _EmbConn()), \
+            patch.object(engine_db, '_fetch_rows_binary', _emb_fetch):
         def work(i):
             engine.get_pool_embeddings([f'T{i}-{x}' for x in range(i + 1)])
             barrier.wait(timeout=10)      # every thread has called; stats must still be its own
@@ -141,7 +141,7 @@ def test_clustering_stats_are_per_thread_and_cache_clear_is_safe(tight_switching
     errors = _run_threads(work, 3)
     assert not errors, errors
     assert seen == {0: 1, 1: 2, 2: 3}
-    assert len(engine._centroid_cache) <= 21
+    assert len(engine_taste._centroid_cache) <= 21
     engine.clear_centroid_cache()
 
 

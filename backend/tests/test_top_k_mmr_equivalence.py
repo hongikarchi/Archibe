@@ -2,7 +2,7 @@
 PERF-ROUND2 item 2 -- vectorised get_top_k_mmr must select the SAME ids in the SAME
 order as the previous pure-Python per-pair np.dot MMR loop.
 
-No DB: engine.connection is replaced by a fake whose cursor returns synthetic rows
+No DB: engine_db.connection is replaced by a fake whose cursor returns synthetic rows
 (including the embedding::text column). The reference implementation below is the
 pre-optimisation loop, copied verbatim, and is run on the same rows.
 """
@@ -11,7 +11,7 @@ import pytest
 from unittest.mock import patch
 
 import apps.recommendation.views  # noqa: F401 -- import-order guard (services<->views cycle when run alone)
-from apps.recommendation import engine
+from apps.recommendation import engine, engine_db, engine_taste
 
 DIM = 384
 
@@ -96,10 +96,10 @@ def _reference_ids(rows, centroids, k, penalty):
 
 def _run_new(rows, k, centroids=None, like_vectors=None):
     like_vectors = like_vectors or [{'embedding': rows and [0.0] * DIM, 'round': 1}]
-    with patch.object(engine, 'connection', _Conn(rows)), \
-            patch.object(engine, '_get_available_columns', return_value=None):
+    with patch.object(engine_db, 'connection', _Conn(rows)), \
+            patch.object(engine_db, '_get_available_columns', return_value=None):
         if centroids is not None:
-            with patch.object(engine, 'compute_taste_centroids',
+            with patch.object(engine_taste, 'compute_taste_centroids',
                               return_value=(centroids, centroids[0])):
                 cards = engine.get_top_k_mmr(like_vectors, [], k=k, round_num=5)
         else:

@@ -17,7 +17,7 @@ def test_filter_path_runs_case_when_sql():
     cursor.__exit__ = MagicMock(return_value=False)
     cursor.fetchall.return_value = [('B00001', 0.9), ('B00002', 0.5)]
 
-    with patch('apps.recommendation.engine.connection') as mock_conn:
+    with patch('apps.recommendation.engine_db.connection') as mock_conn:
         mock_conn.cursor.return_value = cursor
         pool_ids, pool_scores = create_bounded_pool(
             {'program': 'Museum'}, ['program'], None, target=10,
@@ -33,8 +33,8 @@ def test_filter_path_runs_case_when_sql():
 
 def test_empty_tiers_fall_back_to_random_pool():
     """Tier 3 (random) is used when the filtered tiers return nothing."""
-    with patch('apps.recommendation.engine.create_bounded_pool', return_value=([], {})), \
-         patch('apps.recommendation.engine._random_pool', return_value=['B00001']) as mock_rand:
+    with patch('apps.recommendation.engine_pools.create_bounded_pool', return_value=([], {})), \
+         patch('apps.recommendation.engine_pools._random_pool', return_value=['B00001']) as mock_rand:
         pool_ids, _, tier = create_pool_with_relaxation({}, [], [], target=10)
 
     mock_rand.assert_called_once_with(10)

@@ -109,10 +109,10 @@ class TestGetTopKResultsNoPrefOrder:
             rows_pk_order,        # second cursor: full row fetch
         )
 
-        with patch('apps.recommendation.engine.connection', mock_conn), \
-             patch('apps.recommendation.engine._get_available_columns',
+        with patch('apps.recommendation.engine_db.connection', mock_conn), \
+             patch('apps.recommendation.engine_db._get_available_columns',
                    return_value=_ALL_COLS), \
-             patch('apps.recommendation.engine.random.sample',
+             patch('apps.recommendation.engine_buildings.random.sample',
                    return_value=sample_order) as mock_sample:
 
             result = get_top_k_results(
@@ -137,8 +137,8 @@ class TestGetTopKResultsNoPrefOrder:
             [],  # first cursor: no IDs
         )
 
-        with patch('apps.recommendation.engine.connection', mock_conn), \
-             patch('apps.recommendation.engine._get_available_columns',
+        with patch('apps.recommendation.engine_db.connection', mock_conn), \
+             patch('apps.recommendation.engine_db._get_available_columns',
                    return_value=_ALL_COLS):
             result = get_top_k_results(
                 pref_vector=None,

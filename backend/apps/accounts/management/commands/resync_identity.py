@@ -1,16 +1,14 @@
 """Dev-only: enforce the unified-ID rule (display_name == handle) on legacy rows.
 
-Dry-run by default; pass --apply to write. Refuses to run against the
-production DB host unless --allow-prod. Output: counts + profile ids only
-(never emails / names).
+Dry-run by default; pass --apply to write. Refuses to run outside a local
+DEBUG server on a development DB (``admin_dev_open``) unless --allow-prod.
+Output: counts + profile ids only (never emails / names).
 """
-from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.models import UserProfile
 from apps.accounts.identity import ensure_unified_identity
-
-_PROD_HOST_MARKER = 'ep-broad-hat'
+from apps.admin_dashboard import permissions
 
 
 class Command(BaseCommand):
@@ -23,18 +21,17 @@ class Command(BaseCommand):
         parser.add_argument('--apply', action='store_true',
                             help='Write changes (default: dry-run).')
         parser.add_argument('--allow-prod', action='store_true',
-                            help='DANGEROUS: allow running against the production host.')
+                            help='DANGEROUS: allow running against the production database.')
 
     def handle(self, *args, **options):
-        host = str(settings.DATABASES['default'].get('HOST', '') or '')
-        if _PROD_HOST_MARKER in host:
+        if not permissions.admin_dev_open():
             if not options['allow_prod']:
                 raise CommandError(
-                    'Refusing to run: DATABASES default HOST is the production '
-                    'database. This command is dev-only.'
+                    'Refusing to run: this is not a local DEBUG server on a '
+                    'development database. This command is dev-only.'
                 )
             self.stderr.write(self.style.ERROR(
-                '!!! WARNING: --allow-prod set; operating on the PRODUCTION database !!!'
+                '!!! WARNING: --allow-prod set; this may be the PRODUCTION database !!!'
             ))
 
         apply = options['apply']

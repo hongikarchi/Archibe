@@ -108,7 +108,7 @@ function SkeletonRows() {
   )
 }
 
-export default function CompetitionListPage({ onLogout }) {
+export default function CompetitionListPage() {
   const { t } = useTranslation()
   const now = useNow()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -222,7 +222,7 @@ export default function CompetitionListPage({ onLogout }) {
 
   return (
     <div className={styles.page}>
-      <PageTopControls onLogout={onLogout} />
+      <PageTopControls />
 
       {/* Header — tab root, no back button (matches PeopleDiscoveryPage) */}
       <header className={styles.header}>

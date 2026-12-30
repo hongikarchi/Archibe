@@ -32,5 +32,5 @@ def test_region_reaches_every_client(monkeypatch, env, region):
         assert [c.kwargs['region_name'] for c in client.call_args_list] == [region, region]
 
         # Signed locally by the real boto3: the region is part of the signature.
-        url = generate_presigned_put('works/1/x.webp', 'image/webp')['url']
+        url = generate_presigned_put('works/1/x.webp', 'image/webp', 1)['url']
     assert parse_qs(urlsplit(url).query)['X-Amz-Credential'][0].split('/')[2] == region

@@ -44,7 +44,7 @@ completed-work history up to 2026-10-07 is frozen in
 - `priority:medium` — uncategorised pending; needs review before promotion.
 - `priority:low` — explicitly deferred / skipped (`deferred` label too).
 
-Algorithm work (`engine*.py`, `services/embeddings.py`, hyperparameters) is owned by the
+Algorithm work (`engine*.py`, hyperparameters) is owned by the
 algorithm collaborator — label `area:algo`, do not pull it into a Claude/Codex session
 unless assigned. Design intent: `docs/algorithm.md`.
 

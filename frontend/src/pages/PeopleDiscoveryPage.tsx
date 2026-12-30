@@ -69,7 +69,7 @@ function SkeletonTile() {
   return <div className={`${styles.skeleton} skeleton-shimmer`} aria-hidden="true" />
 }
 
-export default function PeopleDiscoveryPage({ onLogout }) {
+export default function PeopleDiscoveryPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
 
@@ -357,7 +357,7 @@ export default function PeopleDiscoveryPage({ onLogout }) {
 
   return (
     <div className={styles.page}>
-      <PageTopControls onLogout={onLogout} />
+      <PageTopControls />
 
       {/* Header — tab root, no back button (see DiscoveryPage convention) */}
       <header className={styles.header}>

@@ -26,7 +26,7 @@ const ICON_PROPS: SVGProps<SVGSVGElement> = {
   strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
 }
 
-export default function ArchitectProfilePage({ onLogout }) {
+export default function ArchitectProfilePage() {
   const { architectId } = useParams()
   const navigate = useNavigate()
   const goBack = useGoBack('/')
@@ -109,7 +109,7 @@ export default function ArchitectProfilePage({ onLogout }) {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('architect.back')} />} />
+          <PageTopControls refreshDisabled={followPending} leading={<PageBackButton inline onClick={goBack} label={t('architect.back')} />} />
           <PageLogoHeader padding="20px 16px 0" />
         </>
       }

@@ -288,8 +288,10 @@ def get_or_build_discovery_centroids(profile):
 
     On cache miss:
       1. Gather like_vectors from the most-recent discovery_recent_boards_cap (10)
-         projects (DISCOVERY-PERF-1), capped further at 50 most-recent liked IDs
-         (mirrors compute_user_taste_vector's recent-50 approach).
+         projects (DISCOVERY-PERF-1), capped further at the 50 most recent liked
+         IDs: newer boards first, newest like first within a board. They are
+         passed oldest -> newest, so the newest like gets the highest round
+         (most recency weight). A building liked in two boards counts twice.
       2. Call engine.compute_taste_centroids(like_vectors, round_num=len(like_vectors)).
       3. Store centroids as list[list[float]] in cache.
 
@@ -313,12 +315,12 @@ def get_or_build_discovery_centroids(profile):
         .order_by('-created_at')[:cap]
         .values('liked_ids')
     )
-    all_liked_ids = []
-    for p in projects:
-        all_liked_ids.extend(_liked_id_only(p.get('liked_ids')))
+    newest_first = []
+    for p in projects:  # newest board first; liked_ids is append-ordered
+        newest_first.extend(reversed(_liked_id_only(p.get('liked_ids'))))
 
-    # Recent-50 cap (mirrors compute_user_taste_vector approach)
-    recent_ids = all_liked_ids[-50:] if len(all_liked_ids) > 50 else all_liked_ids
+    # Recent-50 cap: keep the 50 newest, then order them oldest -> newest.
+    recent_ids = newest_first[:50][::-1]
 
     if not recent_ids:
         return []

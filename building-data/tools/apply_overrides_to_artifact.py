@@ -2,7 +2,7 @@
 """Sync the production canonical artifact with a Neon change via override sidecars.
 
 Streams a source embedded artifact, overlays a per-id override sidecar, and writes
-a new embedded artifact == live Neon. Closes the re-upsert revert path (an upsert
+a new embedded artifact == the live DB. Closes the re-upsert revert path (an upsert
 from the stale artifact would otherwise undo the change). Read-only on Neon.
 
 Defaults reproduce the 2026-Q2 remediation bake (c23_final -> c26_rem2026q2).

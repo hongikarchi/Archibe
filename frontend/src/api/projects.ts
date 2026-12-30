@@ -27,7 +27,7 @@ export class VerifyRequiredError extends Error {
  * throws VerifyRequiredError. Otherwise returns without side effects, so the
  * caller's own catch block continues to handle/rethrow the original error.
  */
-function throwIfVerifyRequired(err: any) {
+export function throwIfVerifyRequired(err: any) {
   if (err?.status === 403 && err?.data?.detail === 'verify_required') {
     const reason = err?.data?.reason || 'board_limit_reached'
     window.dispatchEvent(new CustomEvent('archithon:verify-required', {
@@ -108,7 +108,10 @@ export async function generateReport(projectId, { regenerate = false, clientLike
     regenerate
       ? (ctx ? { regenerate: true, if_generation: ctx.basedOn, ...count } : { regenerate: true, ...count })
       : (count || undefined),
-  ))
+  ).catch(err => {
+    throwIfVerifyRequired(err)
+    throw err
+  }))
 }
 
 export async function generateReportImage(projectId, { regenerate = false, jobId, timeoutMs }: { regenerate?: boolean, jobId?: string, timeoutMs?: number } = {}) {

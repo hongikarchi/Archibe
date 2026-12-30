@@ -12,11 +12,9 @@
 # silent skip (no auto-assignment), not a hard error.
 
 # ===== Role A — Algorithm =====
-/backend/apps/recommendation/engine.py                       @hongikarchi
+/backend/apps/recommendation/engine*.py                      @hongikarchi
 /backend/apps/recommendation/services/                       @hongikarchi
 /backend/tests/test_topic*                                   @hongikarchi
-/backend/tests/test_hyde*                                    @hongikarchi
-/backend/tests/test_hybrid_retrieval*                        @hongikarchi
 /backend/tests/test_imp*                                     @hongikarchi
 /backend/tests/test_confidence*                              @hongikarchi
 /docs/algorithm.md                                           @hongikarchi

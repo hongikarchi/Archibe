@@ -13,7 +13,7 @@ One transaction:
      make_web SELECT grant, and a content md5 over all columns equal to the local artifact;
   6. ROLLBACK (default) or, with --apply --confirm-db-write and all checks PASS, COMMIT.
 
---dsn-env NAME targets another DB (e.g. the dev-ksangjo branch); default is the make_db .env DB (prod).
+--dsn-env NAME targets another DB (e.g. the dev-ksangjo branch); default is the DB that make_db .env names.
 Prints one JSON summary; never prints the DSN.
 Going back = applying the previous artifact with the same command: each artifact is the whole table.
 
@@ -241,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     ap.add_argument("--validation", type=Path, default=DEFAULT_VALIDATION)
     ap.add_argument("--ddl", type=Path, default=DEFAULT_DDL)
-    ap.add_argument("--dsn-env", help="env var holding the target postgres URL (default: make_db .env = prod)")
+    ap.add_argument("--dsn-env", help="env var holding the target postgres URL (default: the DB that make_db .env names)")
     ap.add_argument("--apply", action="store_true", help="COMMIT (requires --confirm-db-write)")
     ap.add_argument("--confirm-db-write", action="store_true")
     a = ap.parse_args(argv)
@@ -260,7 +260,7 @@ def main(argv: list[str] | None = None) -> int:
             res = {"status": "REFUSED", "reason": str(exc), "committed": False}
     finally:
         conn.close()
-    res["target"] = f"env:{a.dsn_env}" if a.dsn_env else "make_db .env (prod)"
+    res["target"] = f"env:{a.dsn_env}" if a.dsn_env else "make_db .env"
     print(json.dumps(res, indent=1, ensure_ascii=False, default=str))
     return 0 if res.get("status") == "PASS" else 2
 

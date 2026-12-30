@@ -22,7 +22,7 @@ touches _get_client()/_get_gemini_client() to avoid cross-test leakage.
 
 BACK-LLM-PROVIDER-2 (TestImageProviderDispatch): covers the IMAGE-GEN path's
 own independent provider switch, settings.LLM_IMAGE_PROVIDER, in
-apps.recommendation.services.generation._gen_native.
+apps.recommendation.services.report_image._gen_native.
 """
 import base64
 import os
@@ -511,7 +511,7 @@ class TestImageProviderDispatch:
         always-Gemini client via _svc._get_gemini_client() and calls
         client.models.generate_content, regardless of LLM_PROVIDER."""
         from apps.recommendation import services as _svc
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_image
 
         gemini_client = MagicMock()
         resp = self._make_gemini_image_response()
@@ -522,7 +522,7 @@ class TestImageProviderDispatch:
         monkeypatch.setattr(_svc, '_retry_gemini_call', lambda func, *a, **kw: real_retry(func, *a, **kw))
 
         with override_settings(LLM_IMAGE_PROVIDER='gemini'):
-            raw, mime, used_model = generation._gen_native(MagicMock(), 'a prompt')
+            raw, mime, used_model = report_image._gen_native(MagicMock(), 'a prompt')
 
         assert raw == b'GEMINI_PNG_BYTES'
         assert mime == 'image/png'
@@ -535,7 +535,7 @@ class TestImageProviderDispatch:
         client via _svc._get_openai_client() and calls client.images.generate
         with model/size/quality from settings; b64_json is decoded to raw bytes."""
         from apps.recommendation import services as _svc
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_image
 
         raw_bytes = b'PNGBYTES'
         b64_payload = base64.b64encode(raw_bytes).decode('ascii')
@@ -556,7 +556,7 @@ class TestImageProviderDispatch:
             OPENAI_IMAGE_MODEL='gpt-image-2',
             OPENAI_IMAGE_QUALITY='high',
         ):
-            raw, mime, used_model = generation._gen_native(MagicMock(), 'a prompt')
+            raw, mime, used_model = report_image._gen_native(MagicMock(), 'a prompt')
 
         assert raw == raw_bytes
         assert mime == 'image/png'
@@ -574,7 +574,7 @@ class TestImageProviderDispatch:
         one-retry-then-raise transient handling) instead of trying an
         alternate model, unlike the gemini branch's for-loop over two models."""
         from apps.recommendation import services as _svc
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_image
 
         openai_client = MagicMock()
         openai_client.images.generate.side_effect = RuntimeError('boom')
@@ -586,7 +586,7 @@ class TestImageProviderDispatch:
 
         with override_settings(LLM_IMAGE_PROVIDER='openai'):
             with pytest.raises(RuntimeError):
-                generation._gen_native(MagicMock(), 'a prompt')
+                report_image._gen_native(MagicMock(), 'a prompt')
 
         # _retry_gemini_call's own transient-error retry (same call, same
         # model) still applies -- what's absent is a SECOND, DIFFERENT model
@@ -619,7 +619,7 @@ class TestImageProviderDispatch:
         """_gen_native passes settings.OPENAI_IMAGE_QUALITY through verbatim
         (the allowlist coercion happens at settings load, not in _gen_native)."""
         from apps.recommendation import services as _svc
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_image
 
         raw_bytes = b'X'
         b64_payload = base64.b64encode(raw_bytes).decode('ascii')
@@ -636,7 +636,7 @@ class TestImageProviderDispatch:
         monkeypatch.setattr(_svc, '_retry_gemini_call', lambda func, *a, **kw: real_retry(func, *a, **kw))
 
         with override_settings(LLM_IMAGE_PROVIDER='openai', OPENAI_IMAGE_QUALITY='low'):
-            generation._gen_native(MagicMock(), 'a prompt')
+            report_image._gen_native(MagicMock(), 'a prompt')
 
         assert openai_client.images.generate.call_args.kwargs['quality'] == 'low'
 
@@ -698,7 +698,7 @@ class TestProviderOverride:
 
     def test_persona_call_site_pins_gemini(self):
         import inspect
-        from apps.recommendation.services import generation
-        src = inspect.getsource(generation.generate_persona_report)
+        from apps.recommendation.services import report_text
+        src = inspect.getsource(report_text._call_persona_model)
         assert '_get_gemini_client()' in src
         assert "provider='gemini'" in src

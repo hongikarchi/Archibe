@@ -13,11 +13,7 @@ import PageBackButton from '../../components/PageBackButton.tsx'
 import PageShell from '../../components/PageShell.tsx'
 import PageTitle from '../../components/PageTitle.tsx'
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function AppearanceScreen({ onLogout }: ScreenProps) {
+export default function AppearanceScreen() {
   const goBack = useGoBack('/settings')
   const { t } = useTranslation()
 
@@ -26,7 +22,7 @@ export default function AppearanceScreen({ onLogout }: ScreenProps) {
       width="narrow"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+        <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
       </>}
       contentStyle={{ padding: '24px 20px' }}
     >

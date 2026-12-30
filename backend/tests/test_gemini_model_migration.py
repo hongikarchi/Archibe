@@ -410,7 +410,7 @@ class TestGeneratePersonaImage:
 
         # Make Pillow raise an exception
         with patch(
-            'apps.recommendation.services.generation._to_webp',
+            'apps.recommendation.services.report_image._to_webp',
             return_value=(raw_png, None),
         ):
             with override_settings(

@@ -1259,8 +1259,8 @@ class TestPoolExhaustionGuard:
         def mock_random_pool(target):
             return list(random_pool)
 
-        monkeypatch.setattr('apps.recommendation.engine.create_bounded_pool', mock_create_bounded_pool)
-        monkeypatch.setattr('apps.recommendation.engine._random_pool', mock_random_pool)
+        monkeypatch.setattr('apps.recommendation.engine_pools.create_bounded_pool', mock_create_bounded_pool)
+        monkeypatch.setattr('apps.recommendation.engine_pools._random_pool', mock_random_pool)
 
         pool_ids, pool_scores, tier_used = engine.create_pool_with_relaxation(
             filters={'program': 'Museum', 'location_country': 'Korea'},

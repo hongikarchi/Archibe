@@ -15,6 +15,10 @@ export const locales = {
       profileUnread: '프로필, 안 읽은 알림 {n}건',
       messagesUnread: '메시지, 안 읽음 {n}건',
     },
+    topbar: {
+      refresh:        '새로고침',
+      refreshConfirm: '저장하지 않은 내용이 사라져요. 새로고침할까요?',
+    },
     discovery: {
       loading: '취향 탐색 중…',
       tasteAnalyzing: 'Taste 분석 중…',
@@ -829,6 +833,8 @@ export const locales = {
       gateMessagingBody:     'guest 계정은 팔로우와 메시지를 보낼 수 없습니다. 이메일을 인증하면 지금까지의 데이터를 그대로 유지한 채 이용할 수 있어요.',
       gateLater:             '나중에',
       gateFooter:            '인증 시 기존 보드와 스와이프 기록이 Google 계정에 연결됩니다. 데이터는 사라지지 않습니다.',
+      gateLinkedTitle:       '구글 계정을 연결하면 쓸 수 있어요',
+      gateLinkedBody:        '취향 보고서와 작품 올리기는 구글 계정을 연결한 뒤에 쓸 수 있어요. 지금까지의 데이터는 그대로 남아요.',
       gateOldIdTitle:        '구글 계정을 연결해 주세요',
       gateOldIdBody:         '연결해 두면 다음부터는 Google로 로그인해도 지금 이 계정이 그대로 열려요.',
       gateOldIdBtn:          '구글 연결하기',
@@ -1189,6 +1195,10 @@ export const locales = {
       profile:   'Profile',
       messagesUnread: 'Messages, {n} unread',
       profileUnread: 'Profile, {n} unread notifications',
+    },
+    topbar: {
+      refresh:        'Refresh',
+      refreshConfirm: 'Unsaved changes will be lost. Refresh?',
     },
     discovery: {
       loading: 'Exploring your taste…',
@@ -1698,6 +1708,8 @@ export const locales = {
       gateMessagingBody:     'Guest accounts cannot follow or send messages. Verify your email to use them and keep all your data.',
       gateLater:             'Later',
       gateFooter:            'Your boards and swipe history will be linked to your Google account. Your data will not be lost.',
+      gateLinkedTitle:       'Connect Google to use this',
+      gateLinkedBody:        'Taste reports and work uploads need a connected Google account. Your data so far stays as it is.',
       gateOldIdTitle:        'Connect your Google account',
       gateOldIdBody:         'Once connected, you can sign in with Google next time and see this same account.',
       gateOldIdBtn:          'Connect Google',

@@ -14,7 +14,7 @@ full context; read the latest job card. Everything here is cross-platform (tools
 2. **Python deps** — `pip install -r requirements.txt -r requirements-eval.txt`
    (torch, transformers, sentence-transformers, sentencepiece, ijson, psycopg2, …).
 3. **Secrets** (gitignored — user copies manually from Mac via USB, NEVER git):
-   `.env` (Neon writer + R2 + Divisare) and `.env.make-web`. Place at repo root.
+   `.env` (database + R2 + Divisare) and `.env.make-web`. Place at repo root.
 4. **Data** (gitignored — user copies these two from Mac; the rest is re-derivable):
    - `data/canonical/country_conflict_refresh/canonical_buildings_strict_embedded.completeness_c26_rem2026q2.json` (the 1 GB source)
    - `data/reports/cover_audit/repick_chunk1k/confirmed.jsonl` (the 164-cover deliverable)
@@ -26,10 +26,10 @@ full context; read the latest job card. Everything here is cross-platform (tools
 6. **GPU** — Mac used MPS. On Windows the tools auto-fall back: CUDA if an NVIDIA GPU
    is present (install a CUDA torch build for speed), else CPU (works, slower — fine
    for these sample-scale runs). No code change needed.
-7. **Verify** — `python tools/verify_env.py`. It reports deps / secrets / data / Neon
+7. **Verify** — `python tools/verify_env.py`. It reports deps / secrets / data / database
    reachability and prints READY or the exact blockers.
 
-> Note: Neon + R2 are cloud. The same `.env` connects from any machine — the "real"
+> Note: the database (live on AWS since 2026-12-26, Neon for development) and R2 are cloud. The same `.env` connects from any machine — the "real"
 > state lives in the cloud DB, not the laptop. Local `data/` is mostly cache/build.
 > Auto-memory (`~/.claude/projects/.../memory/`) is machine-local and won't transfer,
 > but the repo's job cards capture the durable state.
@@ -60,11 +60,11 @@ Full-census cover re-pick remains an optional, unscheduled follow-up.
 ## Status of this Windows machine (checked 2026-10-16)
 
 - **Use the project venv:** `.venv/Scripts/python.exe <tool>` — the system `python`
-  lacks `psycopg2`, so Neon tools fail outside the venv.
+  lacks `psycopg2`, so database tools fail outside the venv.
 - **Not present locally:** the c27 artifact
   (`data/canonical/country_conflict_refresh/canonical_buildings_strict_embedded.completeness_c27_cover2026q3.json`)
   and the R4 sidecar `data/canonical/r4_results.merged.jsonl` (the c26 file is also absent).
-  Live Neon is the source of the current state; any re-upsert from this machine needs
+  The live database (AWS since 2026-12-26) is the source of the current state; any re-upsert from this machine needs
   those two files copied in first. Read-only inspection works without them.
 - Current work is vNext (`docs/VNEXT_REBUILD_PLAN.md`) and the archi-tinder handoff
   (`docs/HANDOFF_ARCHIBE_DB.md`).

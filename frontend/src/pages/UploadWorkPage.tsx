@@ -16,6 +16,7 @@ import { useCallback, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import ImageEditModal from './uploadWork/ImageEditModal.tsx'
 import { presignFiles, uploadToR2, finalizeWork } from '../api/works.ts'
+import { VerifyRequiredError } from '../api/projects.ts'
 import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
@@ -56,7 +57,7 @@ const PROGRAM_VALUES = [
 
 /* ── Component ──────────────────────────────────────────────────────────── */
 
-export default function UploadWorkPage({ onLogout }) {
+export default function UploadWorkPage() {
   const navigate = useNavigate()
   const goBack = useGoBack('/user/me')
   const fileInputRef = useRef(null)
@@ -270,7 +271,7 @@ export default function UploadWorkPage({ onLogout }) {
       setUploadState('processing')
     } catch (err) {
       setUploadState('error')
-      setErrorMsg(err.message || t('uploadWork.error.uploadFailed'))
+      setErrorMsg((!(err instanceof VerifyRequiredError) && err.message) || t('uploadWork.error.uploadFailed'))
     }
   }
 
@@ -287,6 +288,9 @@ export default function UploadWorkPage({ onLogout }) {
 
   const isBusy = uploadState === 'converting' || uploadState === 'uploading' || uploadState === 'processing'
 
+  const hasInput = files.length > 0 || builtStatus !== 'built' || copyrightChecked
+    || Object.values(formData).some(v => v !== '')
+
   /* ── Success modal dismiss ───────────────────────────────────────────── */
   // The underlying form is hidden while uploadState === 'processing', so all
   // dismiss paths (confirm click, backdrop click, Escape — the last two now
@@ -301,7 +305,11 @@ export default function UploadWorkPage({ onLogout }) {
   return (
     <div className={s.page}>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />}
+        confirmRefresh={hasInput}
+        refreshDisabled={isBusy}
+      />
 
       {/* ── Success modal overlay ──────────────────────────────────────── */}
       {uploadState === 'processing' && (

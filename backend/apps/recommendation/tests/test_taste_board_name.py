@@ -23,36 +23,36 @@ from unittest.mock import MagicMock, patch
 class TestSanitiseBoardName:
 
     def test_basic_title_case(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         assert _sanitise_board_name('brick house') == 'Brick House'
 
     def test_strips_punctuation(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         assert _sanitise_board_name('"Brick House!"') == 'Brick House'
 
     def test_clamps_to_two_words(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         result = _sanitise_board_name('Japanese Modern Minimalist Architecture')
         assert result == 'Japanese Modern'
 
     def test_empty_string(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         assert _sanitise_board_name('') == ''
 
     def test_none(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         assert _sanitise_board_name(None) == ''
 
     def test_single_word(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         assert _sanitise_board_name('brutalist') == 'Brutalist'
 
     def test_collapses_whitespace(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         assert _sanitise_board_name('  coastal   pavilion  ') == 'Coastal Pavilion'
 
     def test_clamps_to_40_chars(self):
-        from apps.recommendation.services.generation import _sanitise_board_name
+        from apps.recommendation.services.board_name import _sanitise_board_name
         long_word = 'A' * 50
         result = _sanitise_board_name(long_word)
         assert len(result) <= 40
@@ -61,32 +61,32 @@ class TestSanitiseBoardName:
 class TestDeterministicBoardName:
 
     def test_style_and_program(self):
-        from apps.recommendation.services.generation import _deterministic_board_name
+        from apps.recommendation.services.board_name import _deterministic_board_name
         result = _deterministic_board_name({'style': 'modern', 'program': 'museum'})
         assert result == 'Modern Museum'
 
     def test_style_only(self):
-        from apps.recommendation.services.generation import _deterministic_board_name
+        from apps.recommendation.services.board_name import _deterministic_board_name
         result = _deterministic_board_name({'style': 'brutalist'})
         assert result == 'Brutalist'
 
     def test_empty_filters(self):
-        from apps.recommendation.services.generation import _deterministic_board_name
+        from apps.recommendation.services.board_name import _deterministic_board_name
         assert _deterministic_board_name({}) == 'Untitled'
 
     def test_priority_order_style_wins_over_material(self):
-        from apps.recommendation.services.generation import _deterministic_board_name
+        from apps.recommendation.services.board_name import _deterministic_board_name
         # style has higher priority than material
         result = _deterministic_board_name({'material': 'glass', 'style': 'contemporary'})
         assert result.startswith('Contemporary')
 
     def test_location_fallback(self):
-        from apps.recommendation.services.generation import _deterministic_board_name
+        from apps.recommendation.services.board_name import _deterministic_board_name
         result = _deterministic_board_name({'location_country': 'japan'})
         assert result == 'Japan'
 
     def test_none_values_skipped(self):
-        from apps.recommendation.services.generation import _deterministic_board_name
+        from apps.recommendation.services.board_name import _deterministic_board_name
         result = _deterministic_board_name({'style': None, 'program': 'housing'})
         assert result == 'Housing'
 
@@ -99,20 +99,20 @@ class TestDeterministicBoardName:
 class TestDedupBoardName:
 
     def test_unique_name_returned_as_is(self, user_profile):
-        from apps.recommendation.services.generation import _dedup_board_name
+        from apps.recommendation.services.board_name import _dedup_board_name
         result = _dedup_board_name('Brick House', user_profile)
         assert result == 'Brick House'
 
     def test_conflict_appends_1(self, user_profile):
         from apps.recommendation.models import Project
-        from apps.recommendation.services.generation import _dedup_board_name
+        from apps.recommendation.services.board_name import _dedup_board_name
         Project.objects.create(user=user_profile, name='Brick House')
         result = _dedup_board_name('Brick House', user_profile)
         assert result == 'Brick House (1)'
 
     def test_conflict_chain(self, user_profile):
         from apps.recommendation.models import Project
-        from apps.recommendation.services.generation import _dedup_board_name
+        from apps.recommendation.services.board_name import _dedup_board_name
         Project.objects.create(user=user_profile, name='Brick House')
         Project.objects.create(user=user_profile, name='Brick House (1)')
         result = _dedup_board_name('Brick House', user_profile)
@@ -120,7 +120,7 @@ class TestDedupBoardName:
 
     def test_different_user_no_conflict(self, user_profile, other_profile):
         from apps.recommendation.models import Project
-        from apps.recommendation.services.generation import _dedup_board_name
+        from apps.recommendation.services.board_name import _dedup_board_name
         # other_profile already has 'Brick House' — user_profile should get it clean
         Project.objects.create(user=other_profile, name='Brick House')
         result = _dedup_board_name('Brick House', user_profile)
@@ -137,7 +137,7 @@ class TestGenerateTasteBoardName:
 
     def test_gemini_success_returns_sanitised_name(self, user_profile):
         """Gemini returns 'Brick House' → function returns 'Brick House' (deduped)."""
-        from apps.recommendation.services.generation import generate_taste_board_name
+        from apps.recommendation.services.board_name import generate_taste_board_name
         mock_resp = self._make_gemini_response('Brick House')
         with patch('apps.recommendation.services.generate_content_with_fallback',
                    return_value=mock_resp):
@@ -152,7 +152,7 @@ class TestGenerateTasteBoardName:
     def test_gemini_dedup_appends_suffix(self, user_profile):
         """When 'Brick House' already exists for user, returns 'Brick House (1)'."""
         from apps.recommendation.models import Project
-        from apps.recommendation.services.generation import generate_taste_board_name
+        from apps.recommendation.services.board_name import generate_taste_board_name
         Project.objects.create(user=user_profile, name='Brick House')
         mock_resp = self._make_gemini_response('Brick House')
         with patch('apps.recommendation.services.generate_content_with_fallback',
@@ -167,7 +167,7 @@ class TestGenerateTasteBoardName:
 
     def test_gemini_failure_fallback_from_filters(self, user_profile):
         """Gemini raises → deterministic fallback from style+program."""
-        from apps.recommendation.services.generation import generate_taste_board_name
+        from apps.recommendation.services.board_name import generate_taste_board_name
         with patch('apps.recommendation.services.generate_content_with_fallback',
                    side_effect=RuntimeError('Gemini timeout')):
             with patch('apps.recommendation.services._get_client', return_value=MagicMock()):
@@ -180,7 +180,7 @@ class TestGenerateTasteBoardName:
 
     def test_gemini_empty_response_fallback(self, user_profile):
         """Gemini returns empty string → fallback from filters."""
-        from apps.recommendation.services.generation import generate_taste_board_name
+        from apps.recommendation.services.board_name import generate_taste_board_name
         mock_resp = self._make_gemini_response('')
         with patch('apps.recommendation.services.generate_content_with_fallback',
                    return_value=mock_resp):
@@ -194,7 +194,7 @@ class TestGenerateTasteBoardName:
 
     def test_all_empty_filters_gemini_failure_returns_untitled(self, user_profile):
         """All-empty filters + Gemini failure → 'Untitled'."""
-        from apps.recommendation.services.generation import generate_taste_board_name
+        from apps.recommendation.services.board_name import generate_taste_board_name
         with patch('apps.recommendation.services.generate_content_with_fallback',
                    side_effect=TimeoutError('timeout')):
             with patch('apps.recommendation.services._get_client', return_value=MagicMock()):

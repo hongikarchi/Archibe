@@ -205,6 +205,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
+# -- Legal / privacy -------------------------------------------------------
+# Version of the terms of service and privacy policy a user has to accept. The
+# frontend sends the same value (a frontend test compares the two).
+CONSENT_POLICY_VERSION = '2.0'
+# How long a user report is kept; `manage.py purge_personal_data` deletes older ones.
+REPORT_RETENTION_DAYS = 3 * 365
+
 # -- REST Framework --------------------------------------------------------
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -244,6 +251,8 @@ REST_FRAMEWORK = {
         'link_email': '5/min',
         # AUTH-CRITICAL: set/change-password brute-force guard (current_password check).
         'set_password': '5/min',
+        # Account deletion (registry; effective value = class attr).
+        'account_delete': '5/hour',
         # FRONT-AVATAR-1: avatar upload is expensive (Pillow + R2 PUT); tight rate.
         'avatar_upload': '10/min',
         # HIGH-THROTTLE-1: LLM-endpoint throttles (audit 2026-07-17) — provider-
@@ -460,29 +469,6 @@ RECOMMENDATION = {
     'top_k_results': 20,             # buildings returned at session end (Completed: Top-K)
     'like_weight': 0.5,              # kept for pref vector update
     'dislike_weight': -1.0,          # pref-vector update weight for a dislike (like_weight is the positive counterpart)
-    'adaptive_k_clustering_enabled': False,  # Topic 06: silhouette-based k selection {1, 2}
-    'soft_relevance_enabled':        False,  # Topic 06: softmax over centroid distances vs max
-    'gemini_rerank_enabled':         False,  # Topic 02: Gemini setwise rerank at session end
-    'mmr_lambda_ramp_enabled':       False,  # Topic 04 (a): per-swipe λ ramp
-    'mmr_lambda_ramp_n_ref':         10,     # N_ref for ramp denominator
-    'dpp_topk_enabled':              False,  # Topic 04 (b): DPP greedy MAP at session-final top-K
-    'dpp_overfetch_multiplier':      3,      # Topic 04 (b): candidate window multiplier when DPP ON (n=k*mult so DPP can MAP-narrow)
-    'dpp_alpha':                     1.0,    # Wilhelm-form diversity strength; Optuna search [0.5, 1.0]
-    'dpp_singularity_eps':           1e-9,   # Cholesky residual threshold for singularity
-    'hyde_vinitial_enabled':         False,  # Topic 03: HyDE V_initial embedding rerank
-    'hyde_hf_model':                 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2',  # HF Inference API model that embeds the HyDE visual description (same model as the corpus)
-    'hyde_hf_timeout_seconds':       5,      # HF embed call timeout; on timeout V_initial falls back to filters-only
-    'hyde_score_weight':             50.0,   # HyDE similarity score additive weight
-    # Topic 01: Hybrid Retrieval (RRF) -- Cormack et al. 2009
-    'hybrid_retrieval_enabled':      False,  # CRITICAL: default OFF for backward compat
-    'hybrid_rrf_k':                  60,     # Cormack 2009 default; uniform fusion 1/(k+rank)
-    'hybrid_bm25_dict':              'simple',  # tsvector dictionary; 'simple' = multilingual-safe (no stemming)
-    'hybrid_filter_channel_enabled': True,   # True: filter is a 3rd RRF rank channel; False: filter is a predicate gate
-    # IMP-7: per-building-id embedding cache (frozenset -> building_id key refactor)
-    'pool_precompute_enabled': False,        # Currently gates a no-op: cache is warmed naturally via
-                                             # the existing get_pool_embeddings(pool_ids) call in
-                                             # SessionCreateView. Reserved for future explicit-warming
-                                             # paths (e.g., IMP-8 async background warming).
     'pool_embedding_cache_max_size': 5000,   # IMP-7 FIFO eviction bound; ~5MB max. Bump for larger corpora.
     # IMP-8 (Spec v1.6 §11.1): async prefetch background thread
     'async_prefetch_enabled': True,                    # Re-enabled after PERF-PREFETCH-CHAIN (PR 4 of 4 perf sweep): thread write off-by-one fixed + cache.get consumer wired + Redis backend (INFRA-REDIS-1) provides multi-worker cache coherence.
@@ -599,6 +585,12 @@ MESSAGING_ENABLED = os.getenv('MESSAGING_ENABLED', 'false').lower() == 'true'
 # stay reachable when either is on). Schema/migrations are applied regardless.
 FOLLOW_ENABLED = os.getenv('FOLLOW_ENABLED', 'false').lower() == 'true'
 
+# Whether account deletion and purge_personal_data delete stored objects. ON in
+# production only (deploy/server/settings.py): a database copied from production
+# has the same profile ids, so elsewhere a deletion could remove real files.
+# While off, the removals stay queued in PendingFileDeletion.
+ACCOUNT_FILE_DELETION_ENABLED = os.getenv('ACCOUNT_FILE_DELETION_ENABLED', 'false').lower() == 'true'
+
 # ADMIN-DASH-1: in-app admin dashboard allow-list. Comma-separated emails, stripped +
 # lowercased; empty/unset -> empty set -> IsAdminOperator denies everyone. Team members are
 # added via the Railway env var (no code change). One of several locks (is_staff + Google
@@ -642,7 +634,7 @@ OPENAI_REASONING_EFFORT = os.getenv('OPENAI_REASONING_EFFORT', '')
 if OPENAI_REASONING_EFFORT not in _OPENAI_EFFORT_ALLOWED:
     OPENAI_REASONING_EFFORT = ''
 # BACK-LLM-PROVIDER-2: separate A/B provider switch for the IMAGE-GEN path
-# (generation.py _gen_native), independent of LLM_PROVIDER above so text/image
+# (services/report_image.py _gen_native), independent of LLM_PROVIDER above so text/image
 # providers mix freely (e.g. LLM_PROVIDER=openai + LLM_IMAGE_PROVIDER=gemini).
 LLM_IMAGE_PROVIDER = os.getenv('LLM_IMAGE_PROVIDER', 'gemini')  # gemini|openai
 OPENAI_IMAGE_MODEL = os.getenv('OPENAI_IMAGE_MODEL', 'gpt-image-2')

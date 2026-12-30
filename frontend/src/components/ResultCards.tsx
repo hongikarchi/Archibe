@@ -18,6 +18,7 @@ import type { SettlePhase } from '../utils/settleWait.ts'
 import { ImageSlot } from './PersonaReportPage.tsx'
 import rp from './PersonaReportPage.module.css'
 import s from './ResultCards.module.css'
+import AiLabel from './AiLabel.tsx'
 
 /**
  * ResultCards — the 3-card swipeable result view of /result/:sessionId
@@ -64,11 +65,11 @@ function IconSearch() {
 }
 
 /* ── Page chrome ────────────────────────────────────────────────────────── */
-export function ResultsStage({ onLogout, onBack, children }: { onLogout?: () => void; onBack?: () => void; children?: ReactNode }) {
+export function ResultsStage({ onBack, children }: { onBack?: () => void; children?: ReactNode }) {
   const { width, height } = useCardSize()
   return (
     <div className={s.page}>
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={onBack} />} />
+      <PageTopControls leading={<PageBackButton inline onClick={onBack} />} />
       <PageLogoHeader padding="0 0 6px" marginBottom={8} />
       <div className={s.stage} style={{ '--cw': `${width}px`, '--ch': `${height}px` } as CSSProperties}>
         {children}
@@ -155,6 +156,7 @@ function Thumb({ imageData, imageMime, jobStatus, regenerating }: { imageData?: 
   return (
     <div className={`${s.rv} ${s.thumb}`} style={{ '--d': '0s' } as CSSProperties} aria-hidden="true">
       {src && <img className={s.thumbImg} src={src} alt="" />}
+      {src && <AiLabel kind="image" short onPhoto style={{ position: 'absolute', top: 4, left: 4 }} />}
       {generating && <div className={rp.skeletonPulse} />}
     </div>
   )
@@ -300,7 +302,7 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
         >
           {/* 1 — pattern + taste analysis */}
           <article className={cardCls(0)}>
-            <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')}</p>
+            <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')} <AiLabel /></p>
             <h1 className={`${s.rv} ${s.h2}`} style={delay(0.1)}>{t('persona.patternTitle')}</h1>
             <p className={`${s.rv} ${s.pattern}`} style={delay(0.2)}>
               {report.pattern_paragraph || t('persona.patternEmpty')}
@@ -325,7 +327,7 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
 
           {/* 2 — persona */}
           <article className={cardCls(1)}>
-            <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')}</p>
+            <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')} <AiLabel /></p>
             <h2 className={`${s.rv} ${s.name}`} style={delay(0.1)}>{report.persona_type}</h2>
             <p className={`${s.rv} ${s.oneLiner}`} style={delay(0.3)}>{report.one_liner}</p>
             {report.description && (
@@ -349,7 +351,7 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           <article className={cardCls(2)}>
             <Thumb imageData={imageData} imageMime={imageMime} jobStatus={imageJob.status} regenerating={regen.imageProps.imageRegenerating} />
             <h2 className={`${s.rv} ${s.doneTitle}`} style={delay(0.1)}>{t('results.doneTitle')}</h2>
-            <p className={`${s.rv} ${s.doneName}`} style={delay(0.2)}>{report.persona_type}</p>
+            <p className={`${s.rv} ${s.doneName}`} style={delay(0.2)}>{report.persona_type} <AiLabel short /></p>
             <p className={`${s.rv} ${s.doneBody}`} style={delay(0.3)}>{t('results.doneBody')}</p>
             <button type="button" className={`${s.rv} ${s.cta}`} style={delay(0.4)} onClick={onCta}>
               {ctaLabel}

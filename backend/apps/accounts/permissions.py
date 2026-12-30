@@ -16,6 +16,8 @@ but IsVerifiedUser is available so future views can adopt it without duplication
 
 from rest_framework.permissions import BasePermission
 
+from .consent import has_current_consent
+
 
 class IsVerifiedUser(BasePermission):
     """Deny access to guest (is_guest=True) users and to users without a profile.
@@ -31,3 +33,17 @@ class IsVerifiedUser(BasePermission):
             return False
         profile = getattr(request.user, 'profile', None)
         return profile is not None and not profile.is_guest
+
+
+class HasCurrentConsent(BasePermission):
+    """For every endpoint that sends user data to an outside AI service.
+
+    Returns 403 {'detail': 'consent_required'} unless both consent records exist
+    for settings.CONSENT_POLICY_VERSION.
+    """
+
+    message = {'detail': 'consent_required'}
+
+    def has_permission(self, request, view):
+        profile = getattr(request.user, 'profile', None)
+        return profile is not None and has_current_consent(profile)

@@ -39,7 +39,7 @@ def call_jev(state, questions):
         take('tags')
     except DailySpendReached as exc:
         raise JevUnavailable('daily total reached') from exc
-    logger.debug('JEV request state=%r (%d questions)', state[:80], len(questions))
+    logger.debug('JEV request (%d questions)', len(questions))
     try:
         resp = requests.post(
             settings.JEV_API_URL,

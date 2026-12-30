@@ -70,26 +70,30 @@ def test_guard_forgets_old_errors():
 
 
 def test_retry_and_finish(tmp_path):
-    inp, payload = make_input(tmp_path, {"vnx_1": ["blue", "red", "http_404"], "vnx_2": ["net", "green"], "vnx_3": ["blue"]})
+    inp, payload = make_input(tmp_path, {"vnx_1": ["blue", "red", "http_404", "decode"], "vnx_2": ["net", "green"],
+                                         "vnx_3": ["blue"]})
     out = tmp_path / "pictures"
     runner(out, inp, getter=fake_getter(payload), breaker_threshold=None).run()
-    healthy = {u: (b"" if v == "net" else v) for u, v in payload.items()}
-    red = next(v for v in payload.values() if isinstance(v, bytes))
-    healthy = {u: (red if v == b"" else v) for u, v in healthy.items()}
-    N.retry_pass(F, out, lambda chosen, **kw: runner(out, inp, chosen, getter=fake_getter(healthy), **kw))
+    again = N.passing_failures(F, out, F.load_buildings(inp))
+    assert {b: [p[0] for p in pictures] for b, pictures in again.items()} == {"vnx_2": [4]}  # no 404, no unreadable file
+    blue = next(v for v in payload.values() if isinstance(v, bytes))
+    second = {u: blue for u, v in payload.items() if v == "net"}  # any other address would be a KeyError
+    retry = runner(tmp_path / "pictures_retry", inp, list(again), getter=fake_getter(second))
+    retry.buildings = again
+    retry.run()
     N.write_jsonl(tmp_path / "buildings.jsonl", (
         {"vnx_id": v, "source": "architizer", "source_building_id": v, "name": v, "pictures": n, "possible_same_as": {}}
-        for v, n in (("vnx_1", 3), ("vnx_2", 2), ("vnx_3", 1), ("vnx_4", 0))))
+        for v, n in (("vnx_1", 4), ("vnx_2", 2), ("vnx_3", 1), ("vnx_4", 0))))
     assert N.main(["finish", "--out", str(tmp_path)]) == 0
     s = json.loads((tmp_path / "results/manifest.json").read_text(encoding="utf-8"))["summary"]
-    assert (s["complete"], s["pictures_ok"], s["failed_by_reason"]) == (True, 5, {"http_404": 1})
+    assert (s["complete"], s["pictures_ok"], s["failed_by_reason"]) == (True, 5, {"http_404": 1, "decode_error": 1})
     assert (s["buildings"], s["without_pictures"], s["with_cover"], s["without_outside_photo"]) == (4, 1, 3, 3)
     covers = [json.loads(x) for x in open(tmp_path / "results/covers.jsonl", encoding="utf-8")]
     assert [c["cover_tier"] for c in covers] == [1, 3, 3, None]
     assert covers[0]["cover_url"].endswith("/1.jpg?w=10") and covers[0]["cover_low_confidence"] is False
     pictures = [json.loads(x) for x in open(tmp_path / "results/pictures.jsonl", encoding="utf-8")]
     assert sum(p["is_cover_default"] for p in pictures) == 3
-    assert [p["low_confidence"] for p in pictures if p["vnx_id"] == "vnx_1"] == [True, False, None]
+    assert [p["low_confidence"] for p in pictures if p["vnx_id"] == "vnx_1"] == [True, False, None, None]
 
 
 def test_supervise_restarts_a_crash_only(monkeypatch, tmp_path):

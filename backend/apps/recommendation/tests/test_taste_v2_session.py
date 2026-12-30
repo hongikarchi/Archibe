@@ -245,16 +245,14 @@ class TestCreateV2:
         assert resp.status_code == 404
         assert Project.objects.count() == 0
 
-    def test_legacy_create_does_not_use_hyde_or_relaxation(self, auth_client, user_profile, env):
+    def test_legacy_create_does_not_use_relaxation(self, auth_client, user_profile, env):
         diverse = [card(b) for b in VALID[:3]]
         with mock.patch.object(engine, 'get_diverse_random', return_value=diverse), \
-                mock.patch.object(engine, 'create_pool_with_relaxation') as relax, \
-                mock.patch('apps.recommendation.services.embed_visual_description') as hyde:
+                mock.patch.object(engine, 'create_pool_with_relaxation') as relax:
             resp = auth_client.post(
                 URL, {'filters': {}, 'visual_description': 'a glass pavilion'}, format='json')
         assert resp.status_code == 201
         relax.assert_not_called()
-        hyde.assert_not_called()
 
 
 @pytest.mark.django_db

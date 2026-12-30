@@ -87,7 +87,8 @@ def _authed(monkeypatch):
 @pytest.mark.django_db
 def test_onboarding_flow(monkeypatch):
     c = _authed(monkeypatch)
-    body = {'handle': 'my_id', 'onboarding_role': 'student', 'consent_accepted': True}
+    body = {'handle': 'my_id', 'onboarding_role': 'student', 'consent_accepted': True,
+            'age_confirmed': True, 'consent_policy_version': '2.0'}
     r = c.post('/api/v1/auth/onboarding/', {**body, 'consent_accepted': False}, format='json')
     assert r.status_code == 400 and r.json()['detail'] == 'consent_required'
     r = c.post('/api/v1/auth/onboarding/', {**body, 'onboarding_role': 'zzz'}, format='json')

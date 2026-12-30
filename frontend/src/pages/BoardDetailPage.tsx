@@ -13,7 +13,7 @@ import EditActionBar from './boardDetail/EditActionBar.tsx'
 import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
-import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
+import { resolveCoverTitle, isNameDirty, isTitleFromPersona } from '../utils/boardCoverTitle.ts'
 import { safeImageMime } from '../utils/imageMime.ts'
 import s from './BoardDetailPage.module.css'
 import {
@@ -23,7 +23,7 @@ import {
   ReportScope, ReportSection, ReportHero, ReportHeading, RecommendationsSection, ArchitectsSection,
 } from '../components/PersonaReportPage.tsx'
 import Toast from '../components/Toast.tsx'
-import { shareBoardLink } from '../utils/shareBoard.ts'
+import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
 import PageShell from '../components/PageShell.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
@@ -37,7 +37,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // `boardData` (optional): the useBoard() result already loaded by BoardRoute
 // (with fetchResult:false); when given, this page skips its own board fetch and
 // loads only the owner-only session result. Standalone use still works.
-export default function BoardDetailPage({ boardData, onResume, onLogout }) {
+export default function BoardDetailPage({ boardData, onResume }) {
   const navigate = useNavigate()
   const goBack = useGoBack('/')
   const { t, language } = useTranslation()
@@ -71,7 +71,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
   } = useBoardReaction(board)
   // Owner edit state + handlers (shared with the merged report page).
   const {
-    localName, nameDraft, setNameDraft, isEditMode, selectedIds, busy, lastMsgOn,
+    localName, nameDraft, setNameDraft, isEditMode, selectedIds, busy, lastMsgOn, visibilityPending,
     localBuildings, visibility,
     enterEditMode, exitEditMode, saveEdits,
     handleToggleBuildingSelect, handleToggleVisibility, handleDeleteBoard,
@@ -111,8 +111,10 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
   function handleShare() {
     const report = localizeReport(board?.final_report, language)
     shareBoardLink({
-      title: (localName || board?.name || t('board.defaultName')) + (report?.persona_type ? ` · ${report.persona_type}` : ''),
-      text: report?.one_liner || localName || '',
+      ...shareContent({
+        name: localName || board?.name, defaultName: t('board.defaultName'),
+        personaType: report?.persona_type, oneLiner: report?.one_liner, aiMark: t('ai.shareMark'),
+      }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
     })
@@ -152,7 +154,11 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />} />
+          <PageTopControls
+            leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />}
+            confirmRefresh={canSaveName || (isEditMode && selectedIds.size > 0)}
+            refreshDisabled={!!busy || visibilityPending}
+          />
           <PageLogoHeader />
         </>
       }
@@ -165,6 +171,8 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
           ) : (
             <BoardCover
               imageUrl={personaImage || coverImage}
+              aiImage={!!personaImage}
+              aiTitle={isTitleFromPersona({ boardName, personaType: report?.persona_type })}
               alt={coverTitle || t('board.coverAlt')}
               title={coverTitle}
             />

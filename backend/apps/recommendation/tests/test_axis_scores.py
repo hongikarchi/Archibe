@@ -243,13 +243,13 @@ class TestComputeAxisScoresEmbeddingReuse:
 class TestFetchTasteRowsEmbeddings:
 
     def _run(self, embedding_ids):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
         cur = MagicMock()
         svc = MagicMock()
         svc.connection.cursor.return_value.__enter__.return_value = cur
         svc._dictfetchall.return_value = []
         with patch('apps.recommendation.services', svc):
-            generation._fetch_taste_rows(['B1', 'B2', 'D1'], embedding_ids=embedding_ids)
+            report_text._fetch_taste_rows(['B1', 'B2', 'D1'], embedding_ids=embedding_ids)
         return cur.execute.call_args[0]
 
     def test_with_embedding_ids_single_query_gated_and_parameterized(self):

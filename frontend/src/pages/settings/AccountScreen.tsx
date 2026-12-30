@@ -24,6 +24,7 @@ import PageShell from '../../components/PageShell.tsx'
 import PageTitle from '../../components/PageTitle.tsx'
 import PasswordInput from '../../components/PasswordInput.tsx'
 import Toggle from '../../components/Toggle.tsx'
+import DeleteAccountModal from '../../components/DeleteAccountModal.tsx'
 import btnStyles from '../../components/Button.module.css'
 import styles from './AccountScreen.module.css'
 
@@ -52,12 +53,9 @@ const READONLY_VALUE_STYLE = {
   padding: '10px 0',
 }
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function AccountScreen({ onLogout }: ScreenProps) {
+export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: () => void }) {
   const { t } = useTranslation()
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const [me, setMe] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -237,7 +235,10 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome onLogout={onLogout} />}
+      chrome={<ScreenChrome
+        confirmRefresh={isDirty || !!(currentPassword || newPassword || confirmPassword)}
+        refreshDisabled={saving || savingPassword || discoverySaving || verifyLoading}
+      />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('account.title')}</PageTitle>
@@ -551,8 +552,16 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
           </section>
         )}
 
+        {/* Account deletion — last on the page on purpose */}
+        <section style={{ marginBottom: 32, textAlign: 'center' }}>
+          <button type="button" className={styles.deleteBtn} onClick={() => setDeleteOpen(true)}>
+            {t('accountDelete.open')}
+          </button>
+        </section>
+
         </>
       )}
+      {deleteOpen && <DeleteAccountModal onClose={() => setDeleteOpen(false)} onDeleted={onAccountDeleted} />}
       <div style={{ height: 24 }} />
     </PageShell>
   )
@@ -560,12 +569,16 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome({ onLogout }: { onLogout?: () => void }) {
+function ScreenChrome({ confirmRefresh, refreshDisabled }: { confirmRefresh: boolean; refreshDisabled: boolean }) {
   const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} />}
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
+      />
     </>
   )
 }

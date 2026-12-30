@@ -20,6 +20,8 @@ const ROWS = [
   { key: 'account',       labelKey: 'settings.rows.account.label',        hintKey: 'settings.rows.account.hint',        path: '/settings/account' },
   { key: 'notifications', labelKey: 'settings.rows.notifications.label',  hintKey: 'settings.rows.notifications.hint',  path: '/settings/notifications' },
   { key: 'appearance',    labelKey: 'settings.rows.appearance.label',     hintKey: 'settings.rows.appearance.hint',     path: '/settings/appearance' },
+  { key: 'terms',         labelKey: 'legal.terms',                        hintKey: null,                                path: '/terms' },
+  { key: 'privacy',       labelKey: 'legal.privacy',                      hintKey: null,                                path: '/privacy' },
 ]
 
 // ADMIN-DASH-1: shown only when GET /auth/me/ says is_admin === true.
@@ -47,7 +49,7 @@ export default function SettingsPage({ onLogout }: ScreenProps) {
           width="narrow"
           chrome={<>
             <PageLogoHeader />
-            <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} />} />
+            <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
           </>}
           contentStyle={{ padding: '24px 20px' }}
         >
@@ -65,6 +67,13 @@ export default function SettingsPage({ onLogout }: ScreenProps) {
                 <span className={styles.rowChevron} aria-hidden="true">›</span>
               </button>
             ))}
+          </div>
+
+          {/* The only logout control in the app. */}
+          <div className={styles.listCard} style={{ marginTop: 16 }}>
+            <button type="button" onClick={() => onLogout?.()} className={`${styles.row} ${styles.logoutRow}`}>
+              {t('auth.logout')}
+            </button>
           </div>
 
           {/* Bottom padding for TabBar */}

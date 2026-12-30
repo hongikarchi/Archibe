@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 
 from rest_framework.exceptions import PermissionDenied
 
-from apps.accounts.permissions import IsVerifiedUser
+from apps.accounts.permissions import HasCurrentConsent, IsVerifiedUser
 from apps.pagination import paginate_queryset
 
 from .services import _process_work, cover_key, work_status
@@ -62,7 +62,7 @@ class WorkFinalizeThrottle(UserRateThrottle):
 class PresignView(APIView):
     """POST /api/v1/works/presign/ — generate presigned PUT URLs."""
 
-    permission_classes = [IsAuthenticated, IsVerifiedUser]
+    permission_classes = [IsAuthenticated, IsVerifiedUser, HasCurrentConsent]
     throttle_classes = [WorkPresignThrottle]
 
     def post(self, request):
@@ -127,7 +127,7 @@ class FinalizeView(APIView):
     throttle_classes = [WorkFinalizeThrottle]
 
     def get_permissions(self):
-        extra = [IsVerifiedUser()] if self.request.method == 'POST' else []
+        extra = [IsVerifiedUser(), HasCurrentConsent()] if self.request.method == 'POST' else []
         return super().get_permissions() + extra
 
     def get_throttles(self):

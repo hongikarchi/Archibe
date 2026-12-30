@@ -108,6 +108,29 @@ Afterwards `main` gets a revert through a pull request; otherwise the next relea
 2. If the release changed the speed of search or swiping: `tools/perf/prod_bench.py --warmup 1 --stream` against the new address.
    It writes guest rows, so it needs the user's yes.
 
+## 9. Weekly: purge personal data
+
+Once a week, in the server session of section 7:
+
+```bash
+sudo docker exec api python manage.py purge_personal_data --dry-run   # counts only
+sudo docker exec api python manage.py purge_personal_data
+```
+
+It removes the photos of deleted accounts that could not be removed at the time, and user reports older than three years
+(`REPORT_RETENTION_DAYS`). Good when it ends with `0 failed`. Otherwise the lines under it name the reason; the rows stay
+for the next run, so repeat once the reason is gone.
+
+The privacy policy also promises that a backup made before an update is gone after 30 days. RDS never removes those
+(`archi-before-*`, made in step 3 of section 3) by itself. List the old ones, then delete each by name; this cannot be undone:
+
+```bash
+aws rds describe-db-snapshots --snapshot-type manual --query "DBSnapshots[?starts_with(DBSnapshotIdentifier,'archi-before-')].[SnapshotCreateTime,DBSnapshotIdentifier]" --output text | sort
+aws rds delete-db-snapshot --db-snapshot-identifier NAME
+```
+
+The same limit holds for any other copy of the database, such as the final copies made when the previous hosting closes.
+
 ## Why these rules exist
 
 - INFRA-DB-1, 2026-05-25: the API's login has no right to change tables.

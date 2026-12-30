@@ -17,7 +17,7 @@ class Project(models.Model):
     disliked_ids    = models.JSONField(default=list)   # list[str] — building_ids only, no intensity
     saved_ids       = models.JSONField(default=list)   # DEPRECATED/UNUSED: bookmark feature removed; column kept until DB cleanup (issue #463)
     filters         = models.JSONField(default=dict)
-    raw_query       = models.TextField(null=True, blank=True)  # original user search text, shown on public Board
+    raw_query       = models.TextField(null=True, blank=True)  # original user search text, owner-only
     analysis_report = models.JSONField(null=True, blank=True)
     final_report    = models.JSONField(null=True, blank=True)
     report_image      = models.TextField(null=True, blank=True)   # base64 image data
@@ -101,8 +101,8 @@ class AnalysisSession(models.Model):
     # DEPRECATED/UNUSED: no longer written since the bookmark feature was removed; column kept until DB cleanup (issue #463).
     # Null when the flag for that channel was off, or for sessions before migration 0013.
     cosine_top10_ids  = models.JSONField(null=True, blank=True)  # first 10 cosine-ordered ids at result time
-    gemini_top10_ids  = models.JSONField(null=True, blank=True)  # first 10 Gemini-rerank ids (None when flag off)
-    dpp_top10_ids     = models.JSONField(null=True, blank=True)  # first 10 DPP-ordered ids (None when flag off)
+    gemini_top10_ids  = models.JSONField(null=True, blank=True)  # no longer written (rerank removed)
+    dpp_top10_ids     = models.JSONField(null=True, blank=True)  # no longer written (DPP removed)
     # unused since FULL-RECOMMEND-1 — pending BACK-RECOMMEND-6 decision (kept in DB;
     # all read/write code paths removed when the question-card feature was deleted).
     tag_axis_counts = models.JSONField(default=dict)   # {"style": {"minimal": 3}, ...}

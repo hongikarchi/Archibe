@@ -11,7 +11,7 @@ export interface BoardReportImageThrottled { throttled: true; retryAfter?: numbe
 export interface UnreadCountResponse { unread_count?: number; count?: number }
 
 // ---- L3 group 4: components/messaging + components/profile ------------------
-export interface MessagingUser { user_id?: number | string; avatar_url?: string | null; display_name?: string; handle?: string; [k: string]: unknown }
+export interface MessagingUser { deleted?: boolean; user_id?: number | string; avatar_url?: string | null; display_name?: string; handle?: string; [k: string]: unknown }
 export interface ChatMessage {
   id: number
   kind?: 'user' | 'system' | string

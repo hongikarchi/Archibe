@@ -62,6 +62,7 @@ for text in (None, 'GEMINI_API_KEY=k\nHF_TOKEN=${{x.y}}\nOWN=${{z}}\nRAILWAY_X=1
     assert len(written['DJANGO_SECRET_KEY']) >= 50 and written['ALLOWED_HOSTS'] == 's' and written['R2_REGION'] == 'ap-northeast-2'
     assert not any('${{' in v or n.startswith('RAILWAY_') for n, v in written.items())
     assert written['DJANGO_SECRET_KEY'] not in said.getvalue()
+    assert written['ACCOUNT_FILE_DELETION_ENABLED'] == 'True'
     assert all((f'{n}: missing' in said.getvalue()) != (n in written) for n in settings.NEEDED if n not in ('DJANGO_SECRET_KEY', 'HF_TOKEN'))
     with contextlib.redirect_stdout(io.StringIO()):
         try:
@@ -77,4 +78,5 @@ with contextlib.redirect_stdout(io.StringIO()):
     settings.migrate('file')
 assert (written['DB_USER'], written['DB_PASSWORD'], written['BUILDINGS_DB_USER']) == ('archi_admin', 'owner', 'make_web')
 assert written['KAKAO_REDIRECT_URIS'] == 'https://s/auth/kakao/callback'
+assert written['ACCOUNT_FILE_DELETION_ENABLED'] == 'True'
 print(f'{len(GOOD) + len(BAD)} texts, and the settings with and without Railway: ok')

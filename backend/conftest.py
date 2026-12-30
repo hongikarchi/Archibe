@@ -93,6 +93,8 @@ def _patch_last_liked_renderable_count():
 def pytest_configure(config):
     config.addinivalue_line(
         'markers', 'admin_dev_open: keep the local-DEBUG admin bypass live for this test')
+    config.addinivalue_line(
+        'markers', 'real_consent: keep the consent gate of the AI endpoints live for this test')
 
 
 @pytest.fixture(autouse=True)
@@ -103,3 +105,20 @@ def _admin_dev_open_off(request, monkeypatch):
     if request.node.get_closest_marker('admin_dev_open'):
         return
     monkeypatch.setattr('apps.admin_dashboard.permissions.admin_dev_open', lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def _consent_given(request, monkeypatch):
+    """Accounts made by fixtures carry no consent records. Tests of the gate
+    itself opt out with @pytest.mark.real_consent."""
+    if request.node.get_closest_marker('real_consent'):
+        return
+    monkeypatch.setattr(
+        'apps.accounts.permissions.HasCurrentConsent.has_permission',
+        lambda self, request, view: True)
+
+
+@pytest.fixture(autouse=True)
+def _file_removal_inline(monkeypatch):
+    """The removal after an account deletion runs on the test's own thread and connection."""
+    monkeypatch.setattr('apps.accounts.deletion._in_background', lambda function: function())

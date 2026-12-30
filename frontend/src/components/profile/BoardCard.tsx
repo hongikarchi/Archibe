@@ -6,6 +6,7 @@ import { useTranslation } from '../../i18n/index.ts'
 import { safeImageMime } from '../../utils/imageMime.ts'
 import type { ProfileBoard } from '../../types/api.ts'
 import s from './BoardCard.module.css'
+import AiLabel from '../AiLabel.tsx'
 
 /**
  * BoardCard — simple 3:4 tile for the profile boards grid.
@@ -141,6 +142,8 @@ export default function BoardCard({
         background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 50%, transparent 100%)',
         pointerEvents: 'none',
       }} />
+
+      {personaImage && <AiLabel kind="image" short onPhoto style={{ position: 'absolute', top: 8, left: 8 }} />}
 
       {/* Select mode: selection circle (owner only), top-right */}
       {selectMode && isOwner && (

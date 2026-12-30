@@ -32,6 +32,9 @@ import { reportJobs } from './hooks/useReportJobs.ts'
 import { createBoardDiscarder } from './utils/discardableBoard.ts'
 import { seedLoginProjects, mergeSyncedProjects, reentryTargets, toLocalProjects } from './utils/loginSync.ts'
 import { ONBOARDING_FLAG_KEY } from './utils/onboardingFlag.ts'
+import { setConsentRequired, useConsentRequired } from './hooks/useConsentRequired.ts'
+import { isPublicPath } from './utils/publicPaths.ts'
+import { localKeysToPurge } from './utils/accountDelete.ts'
 import { clearDiscoverySession } from './utils/discoveryDeck.ts'
 import { useSessionReport } from './hooks/useSessionReport.ts'
 import { useSwipeSession } from './hooks/useSwipeSession.ts'
@@ -44,6 +47,8 @@ const AdminPage = lazy(() => import('./pages/admin/AdminPage.tsx'))
 const DbCheckPage = lazy(() => import('./pages/dbCheck/DbCheckPage.tsx'))
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage.tsx'))
 const KakaoCallbackPage = lazy(() => import('./pages/KakaoCallbackPage.tsx'))
+const ConsentPage = lazy(() => import('./pages/ConsentPage.tsx'))
+const LegalPage = lazy(() => import('./pages/LegalPage.tsx'))
 
 // /board/:boardId/report was merged into /board/:boardId (replace, keep state).
 function BoardReportRedirect() {
@@ -61,6 +66,7 @@ export default function App() {
   const { t } = useTranslation()
 
   const [userId, setUserId] = useState(() => sessionStorage.getItem('archithon_user') || null)
+  useConsentRequired() // re-render (and so re-guard) when /auth/me/ says consent is missing
   // SaveBoardModal — shown when report completes for a temp project
   const [showSaveModal, setShowSaveModal] = useState(false)
   const [saveModalProject, setSaveModalProject] = useState(null) // { backendId, finalReport, localId }
@@ -137,6 +143,14 @@ export default function App() {
     window.addEventListener('archithon:session-expired', onExpired)
     return () => window.removeEventListener('archithon:session-expired', onExpired)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // An AI endpoint answered 403 consent_required (api/core.ts): the flag makes
+  // ProtectedRoute move to /consent.
+  useEffect(() => {
+    const onConsentRequired = () => setConsentRequired(true)
+    window.addEventListener('archithon:consent-required', onConsentRequired)
+    return () => window.removeEventListener('archithon:consent-required', onConsentRequired)
+  }, [])
 
   // Listen for verify-required event dispatched by api/projects.js createProject()
   useEffect(() => {
@@ -298,6 +312,7 @@ export default function App() {
     const needsOnboarding = typeof user === 'object' && user.onboarding_required === true
     if (needsOnboarding) sessionStorage.setItem(ONBOARDING_FLAG_KEY, '1')
     else sessionStorage.removeItem(ONBOARDING_FLAG_KEY)
+    setConsentRequired(typeof user === 'object' && user.consent_required === true)
     // Clear Discovery draft session so a re-login always starts a brand-new collection.
     // Same five keys as handleLogout — prevents a stale draftLikeCount >= 10 from
     // triggering a premature Taste card on the next Discovery visit.
@@ -339,12 +354,14 @@ export default function App() {
     }
   }
 
-  function handleLogout() {
+  // skipApi: the account no longer exists, so there is no token to blacklist.
+  function handleLogout({ skipApi = false } = {}) {
     if (loggingOut.current) return
     loggingOut.current = true
     loginRunRef.current++
     const refresh = localStorage.getItem('archithon_refresh')
-    api.logout(refresh)   // blacklists refresh token, clears JWT from localStorage
+    if (skipApi) api.clearTokens()
+    else api.logout(refresh)   // blacklists refresh token, clears JWT from localStorage
     // Purge ALL archithon_chat_* keys so stale chat doesn't surface on a shared device.
     purgeChatCache()
     reportImageJobs.reset()
@@ -357,8 +374,18 @@ export default function App() {
     setProjects([])
     setActiveProjectId(null)
     clearCard()
+    setConsentRequired(false)
     loggingOut.current = false
-    navigate('/login')
+    // A session that ends while someone reads the terms leaves them on the page.
+    if (!isPublicPath(window.location.pathname)) navigate('/login')
+  }
+
+  // After POST /auth/account/delete/: log out locally and drop what this device kept.
+  function handleAccountDeleted() {
+    handleLogout({ skipApi: true })
+    localKeysToPurge(Object.keys(localStorage)).forEach(key => localStorage.removeItem(key))
+    sessionStorage.clear()
+    sessionStorage.setItem('archithon_account_deleted', '1') // LoginPage says so once
   }
 
   // Resume an interrupted swipe session from a board card.
@@ -491,7 +518,6 @@ export default function App() {
 
   const sharedLayoutProps = {
     userId,
-    onLogout: handleLogout,
     activeProject,
     activeProjectId,
     currentCard,
@@ -533,16 +559,32 @@ export default function App() {
           ) : <Navigate to="/login" replace />
         } />
 
+        <Route path="/consent" element={
+          userId ? (
+            <Suspense fallback={<RouteFallback />}>
+              <ConsentPage onLogout={() => handleLogout()} onAccountDeleted={handleAccountDeleted} />
+            </Suspense>
+          ) : <Navigate to="/login" replace />
+        } />
+
+        {['terms', 'privacy'].map(kind => (
+          <Route key={kind} path={`/${kind}`} element={
+            <Suspense fallback={<RouteFallback />}>
+              <LegalPage kind={kind as 'terms' | 'privacy'} />
+            </Suspense>
+          } />
+        ))}
+
         <Route element={
           <ProtectedRoute userId={userId}>
             <MainLayout {...sharedLayoutProps} />
           </ProtectedRoute>
         }>
           <Route index element={<Navigate to="/search" replace />} />
-          <Route path="discovery" element={<DiscoveryPage showToast={setGlobalToast} onLogout={handleLogout} />} />
+          <Route path="discovery" element={<DiscoveryPage showToast={setGlobalToast} />} />
           <Route path="search" element={
             <TasteStartPage
-              onStartTaste={handleStartTaste} onLogout={handleLogout} showToast={setGlobalToast}
+              onStartTaste={handleStartTaste} showToast={setGlobalToast}
               reentry={tempCompletedProject ? (
                 // Re-entry banner — rendered in TasteStartPage's flow (empty state only).
                 <ReportReentryBanner
@@ -565,34 +607,34 @@ export default function App() {
           <Route path="library/:folderId" element={<Navigate to="/user/me" replace />} />
           <Route path="user/me" element={<UserProfilePage {...sharedLayoutProps} />} />
           <Route path="user/:userId" element={<UserProfilePage {...sharedLayoutProps} />} />
-          <Route path="result/:sessionId" element={<ResultsPage projects={projects} setProjects={setProjects} onReportGenerated={handleReportGenerated} awaitSwipesSettled={awaitSwipesSettled} settleWait={settleWait} getPendingLikeCards={getPendingLikeCards} onLogout={handleLogout} onRequestSave={handleRequestSave} />} />
-          <Route path="buildings/:buildingId" element={<BuildingDetailPage onLogout={handleLogout} />} />
-          <Route path="board/:boardId" element={<BoardRoute onResume={handleResumeProject} onLogout={handleLogout} />} />
+          <Route path="result/:sessionId" element={<ResultsPage projects={projects} setProjects={setProjects} onReportGenerated={handleReportGenerated} awaitSwipesSettled={awaitSwipesSettled} settleWait={settleWait} getPendingLikeCards={getPendingLikeCards} onRequestSave={handleRequestSave} />} />
+          <Route path="buildings/:buildingId" element={<BuildingDetailPage />} />
+          <Route path="board/:boardId" element={<BoardRoute onResume={handleResumeProject} />} />
           {/* Legacy URL: the report now lives on /board/:boardId (state kept for the post-save toast). */}
           <Route path="board/:boardId/report" element={<BoardReportRedirect />} />
-          <Route path="upload" element={<UploadWorkPage onLogout={handleLogout} />} />
+          <Route path="upload" element={<UploadWorkPage />} />
           <Route path="my/liked-offices" element={<Navigate to="/user/me" replace />} />
-          <Route path="architects/:architectId" element={<ArchitectProfilePage onLogout={handleLogout} />} />
-          <Route path="notifications" element={<NotificationInboxScreen onLogout={handleLogout} />} />
-          <Route path="assessment" element={<AssessmentPage onLogout={handleLogout} />} />
-          <Route path="people" element={<PeopleDiscoveryPage onLogout={handleLogout} />} />
+          <Route path="architects/:architectId" element={<ArchitectProfilePage />} />
+          <Route path="notifications" element={<NotificationInboxScreen />} />
+          <Route path="assessment" element={<AssessmentPage />} />
+          <Route path="people" element={<PeopleDiscoveryPage />} />
           {/* FRONT-MESSAGES-TAB-1 — 메시지 탭. /messages = 받은 요청 + 대화 목록,
               /messages/:conversationId = 대화. 같은 페이지가 둘 다 렌더한다. */}
-          <Route path="messages" element={<MessagesPage onLogout={handleLogout} />} />
-          <Route path="messages/:conversationId" element={<MessagesPage onLogout={handleLogout} />} />
+          <Route path="messages" element={<MessagesPage />} />
+          <Route path="messages/:conversationId" element={<MessagesPage />} />
           {/* FRONT-COMP-PROTO-1 — 공모전 팀빌딩 프로토타입. Social 탭의 두 번째
               세그먼트. 목 데이터 + localStorage 만 쓰며 백엔드가 없다. */}
-          <Route path="competitions" element={<CompetitionListPage onLogout={handleLogout} />} />
-          <Route path="competitions/:competitionId" element={<CompetitionDetailPage onLogout={handleLogout} />} />
+          <Route path="competitions" element={<CompetitionListPage />} />
+          <Route path="competitions/:competitionId" element={<CompetitionDetailPage />} />
           <Route path="settings" element={<SettingsPage onLogout={handleLogout} />}>
-            <Route path="edit-profile" element={<EditProfileScreen onLogout={handleLogout} />} />
-            <Route path="account" element={<AccountScreen onLogout={handleLogout} />} />
-            <Route path="notifications" element={<NotificationsScreen onLogout={handleLogout} />} />
-            <Route path="appearance" element={<AppearanceScreen onLogout={handleLogout} />} />
+            <Route path="edit-profile" element={<EditProfileScreen />} />
+            <Route path="account" element={<AccountScreen onAccountDeleted={handleAccountDeleted} />} />
+            <Route path="notifications" element={<NotificationsScreen />} />
+            <Route path="appearance" element={<AppearanceScreen />} />
           </Route>
           {/* ADMIN-DASH-1: operator dashboard + DB Check (URL / Settings entry, no TabBar link) */}
           <Route path="admin" element={<AdminGate />}>
-            <Route index element={<AdminPage onLogout={handleLogout} />} />
+            <Route index element={<AdminPage />} />
             <Route path="db-check" element={<DbCheckPage />} />
           </Route>
           <Route path="db-check" element={<Navigate to="/admin/db-check" replace />} />
@@ -640,6 +682,7 @@ export default function App() {
               const id = user.user_id || user.id
               if (id) sessionStorage.setItem('archithon_user', String(id))
               if (user.access) api.setTokens(user.access, user.refresh)
+              if (user.consent_required === true) setConsentRequired(true)
             }
 
             // Let status-dependent UI (FollowCta) refetch now that is_guest is false.

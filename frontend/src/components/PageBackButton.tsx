@@ -17,7 +17,7 @@ import FloatingIconButton from './FloatingIconButton.tsx'
  * positioned ancestor at that level, so `fixed` is the faithful equivalent.
  *
  * `inline` — skip the fixed positioning; use when passed as `leading` to
- * PageTopControls (the rail owns position so the theme pill sits beside it).
+ * PageTopControls (the rail owns position; the top bar also sizes the circle).
  *
  * `onClick` is passed through unchanged — this component owns layout only,
  * never the navigation behavior. Callers keep their existing handler

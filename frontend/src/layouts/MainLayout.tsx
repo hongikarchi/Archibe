@@ -1,14 +1,16 @@
-import { Suspense } from 'react'
+import { Fragment, Suspense, useCallback, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import TabBar from '../components/TabBar.tsx'
 import DebugOverlay from '../components/DebugOverlay.tsx'
 import RouteFallback from '../components/RouteFallback.tsx'
 import { SwipePage } from '../lazyPages.ts'
 import PageTopControls from '../components/PageTopControls.tsx'
+import { PageRefreshContext } from '../context/_pageRefreshContext.ts'
+import { refreshUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
+import { refreshUnreadMessages } from '../hooks/useUnreadMessages.ts'
 
 interface MainLayoutProps {
   userId?: string | number | null
-  onLogout: () => void
   activeProject?: { projectName?: string; sessionId?: string | null; [key: string]: unknown } | null
   activeProjectId?: string | number | null
   currentCard?: unknown
@@ -31,7 +33,7 @@ interface MainLayoutProps {
 }
 
 export default function MainLayout({
-  userId, onLogout,
+  userId,
   activeProject, activeProjectId,
   currentCard, cardResetToken, sessionProgress, isSessionCompleted, isSwipeLoading, isResultLoading,
   keepExploringChosen,
@@ -45,24 +47,29 @@ export default function MainLayout({
 
   const isSwipe = pathname === '/swipe'
 
-  // PageTopControls (shared language/theme/logout cluster) is now rendered
-  // per-page — see components/PageTopControls.jsx docblock + canvas-design-
-  // port.md. MainLayout no longer owns a top-right cluster shown across every
-  // route; every page under this layout that needs it renders
-  // <PageTopControls onLogout=.../> directly (DiscoveryPage, SwipePage,
-  // AssessmentPage, PeopleDiscoveryPage, and the other PageLogoHeader pages
-  // that had no colliding top-right chrome). The one exception MainLayout
-  // still owns directly is its own inline "no active project" screen below
-  // (isSwipe && !activeProject) — that screen has no page component of its
-  // own to render the cluster, so MainLayout renders it there.
+  // Top-bar refresh: a new key remounts only the routed page, which refetches.
+  // URL, location.state, App state and the always-mounted SwipePage are kept.
+  const [refreshKey, setRefreshKey] = useState(0)
+  const refreshPage = useCallback(() => {
+    setRefreshKey(k => k + 1)
+    refreshUnreadNotifications({ force: true })
+    refreshUnreadMessages({ force: true })
+  }, [])
+
+  // PageTopControls (the fixed top bar) is rendered per page; MainLayout only
+  // renders it for its own inline "no active project" screen below, which has
+  // no page component of its own.
 
   return (
+    <PageRefreshContext.Provider value={refreshPage}>
     <div style={{ height: '100vh', overflow: 'hidden' }}>
 
       {/* Home sub-routes — only visible when not on swipe */}
       <div style={{ display: !isSwipe ? 'block' : 'none' }}>
         <Suspense fallback={<RouteFallback />}>
-          <Outlet />
+          <Fragment key={refreshKey}>
+            <Outlet />
+          </Fragment>
         </Suspense>
       </div>
 
@@ -71,7 +78,6 @@ export default function MainLayout({
         <Suspense fallback={isSwipe && activeProject ? <RouteFallback /> : null}>
         <SwipePage
           key={activeProjectId}
-          onLogout={onLogout}
           currentCard={currentCard}
           cardResetToken={cardResetToken}
           progress={sessionProgress}
@@ -92,7 +98,7 @@ export default function MainLayout({
       {/* No active project on swipe tab */}
       {isSwipe && !activeProject && (
         <>
-          <PageTopControls onLogout={onLogout} />
+          <PageTopControls refresh={false} />
           <div style={{
             height: 'var(--page-height)', background: 'var(--color-bg)', display: 'flex',
             flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
@@ -134,5 +140,6 @@ export default function MainLayout({
 
       <TabBar />
     </div>
+    </PageRefreshContext.Provider>
   )
 }

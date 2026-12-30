@@ -57,7 +57,7 @@ const PROGRAM_VALUES = [
 
 /* ── Component ──────────────────────────────────────────────────────────── */
 
-export default function UploadWorkPage({ onLogout }) {
+export default function UploadWorkPage() {
   const navigate = useNavigate()
   const goBack = useGoBack('/user/me')
   const fileInputRef = useRef(null)
@@ -288,6 +288,9 @@ export default function UploadWorkPage({ onLogout }) {
 
   const isBusy = uploadState === 'converting' || uploadState === 'uploading' || uploadState === 'processing'
 
+  const hasInput = files.length > 0 || builtStatus !== 'built' || copyrightChecked
+    || Object.values(formData).some(v => v !== '')
+
   /* ── Success modal dismiss ───────────────────────────────────────────── */
   // The underlying form is hidden while uploadState === 'processing', so all
   // dismiss paths (confirm click, backdrop click, Escape — the last two now
@@ -302,7 +305,11 @@ export default function UploadWorkPage({ onLogout }) {
   return (
     <div className={s.page}>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} label={t('uploadWork.header.backAria')} />}
+        confirmRefresh={hasInput}
+        refreshDisabled={isBusy}
+      />
 
       {/* ── Success modal overlay ──────────────────────────────────────── */}
       {uploadState === 'processing' && (
@@ -373,6 +380,10 @@ export default function UploadWorkPage({ onLogout }) {
                 }
               </div>
             )}
+
+            <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)', margin: '8px 0 0' }}>
+              {t('uploadWork.aiCheckNotice')}
+            </p>
 
             <input
               ref={fileInputRef}

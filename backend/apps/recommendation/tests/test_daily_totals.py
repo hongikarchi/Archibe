@@ -60,7 +60,7 @@ def test_report_answers_502_when_the_total_is_used_up(auth_client, user_profile)
     take('text')
     row = {'canonical_bld_id': 'bld_000001', 'name_en': 'House', 'style': 'Modern'}
     call = MagicMock()
-    with patch('apps.recommendation.services.generation._fetch_taste_rows', return_value=[row]), \
+    with patch('apps.recommendation.services.report_text._fetch_taste_rows', return_value=[row]), \
             patch('apps.recommendation.services._gemini._retry_gemini_call', call), \
             patch('apps.recommendation.services._get_client', return_value=MagicMock()):
         res = auth_client.post(f'/api/v1/projects/{board.project_id}/report/generate/', {}, format='json')

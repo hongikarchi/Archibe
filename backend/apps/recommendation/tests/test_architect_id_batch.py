@@ -248,7 +248,7 @@ class TestCachePoisoningFix:
         probe_cursor = _probe_cursor(_ALL_COLS)
         card_cursor = _row_cursor(_DB_ROW)
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.side_effect = [probe_cursor, card_cursor]
             first = get_building_card('bld_000777')
 
@@ -258,7 +258,7 @@ class TestCachePoisoningFix:
         # get_buildings_by_ids must now hit the cache (no DB call needed) and
         # still see the real architect_id -- not a None poisoned by a fetcher
         # whose SELECT once omitted the column.
-        with patch('apps.recommendation.engine.connection') as mock_conn2:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn2:
             batch = get_buildings_by_ids(['bld_000777'])
 
         assert len(batch) == 1
@@ -272,7 +272,7 @@ class TestCachePoisoningFix:
         probe_cursor = _probe_cursor(_ALL_COLS)
         rows_cursor = _rows_cursor([_DB_ROW])
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.side_effect = [probe_cursor, rows_cursor]
             result = get_buildings_by_ids(['bld_000777'])
 
@@ -289,7 +289,7 @@ class TestCachePoisoningFix:
         probe_cursor = _probe_cursor(_ALL_COLS)
         card_cursor = _row_cursor(_DB_ROW)
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.side_effect = [probe_cursor, card_cursor]
             get_building_card('bld_000777')
 

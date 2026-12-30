@@ -121,8 +121,7 @@ class TestFlags:
         body = admin_client.get(BASE + 'flags/').json()
         items = {f['key']: f for f in body['flags']}
         for key in ('MESSAGING_ENABLED', 'FOLLOW_ENABLED', 'PERF_TIMING_ENABLED', 'PREWARM_ENABLED', 'DB_POOL_ENABLED',
-                    'LLM_PROVIDER', 'LLM_IMAGE_PROVIDER',
-                    'gemini_rerank_enabled', 'dpp_topk_enabled'):
+                    'LLM_PROVIDER', 'LLM_IMAGE_PROVIDER'):
             assert key in items
         hangul = re.compile('[가-힣]')
         for f in items.values():
@@ -134,12 +133,12 @@ class TestFlags:
         settings.MESSAGING_ENABLED = True
         settings.FOLLOW_ENABLED = True
         settings.LLM_PROVIDER = 'openai'
-        settings.RECOMMENDATION = {**settings.RECOMMENDATION, 'dpp_topk_enabled': True}
+        settings.PERF_TIMING_ENABLED = True
         items = {f['key']: f['value'] for f in admin_client.get(BASE + 'flags/').json()['flags']}
         assert items['MESSAGING_ENABLED'] is True
         assert items['FOLLOW_ENABLED'] is True
         assert items['LLM_PROVIDER'] == 'openai'
-        assert items['dpp_topk_enabled'] is True
+        assert items['PERF_TIMING_ENABLED'] is True
 
     def test_no_secret_values_in_body(self, admin_client):
         from django.conf import settings as dj

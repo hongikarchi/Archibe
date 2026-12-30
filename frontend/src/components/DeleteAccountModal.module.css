@@ -1,0 +1,52 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--fs-body);
+  line-height: 1.6;
+  word-break: keep-all;
+}
+
+.heading { margin: 0; font-weight: var(--fw-bold); }
+.text { margin: 0; color: var(--color-text-2); }
+ul.text { padding-left: 20px; }
+.warning { margin: 0; color: var(--color-destructive); font-weight: var(--fw-semibold); }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+
+/* DESIGN.md §8.5 */
+.input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 18px;
+  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--fs-emphasis); /* 16px: iOS zooms into smaller fields */
+  outline: none;
+  transition: border-color var(--motion-fast), box-shadow var(--motion-slow) var(--motion-ease-out);
+}
+.input:focus { border-color: var(--accent-1); }
+.input:active {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-1) 28%, transparent);
+  transition: border-color var(--motion-fast), box-shadow 0s;
+}
+
+/* DESIGN.md §8.4 */
+.destructive {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 14px 16px;
+  background: transparent;
+  color: var(--color-destructive);
+  border: 1px solid var(--color-destructive);
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.destructive:disabled { opacity: 0.5; cursor: not-allowed; }
+.destructive:focus-visible { outline: 2px solid var(--color-destructive); outline-offset: 2px; }

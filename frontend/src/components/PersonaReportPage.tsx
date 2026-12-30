@@ -12,6 +12,8 @@ import PageLogoHeader from './PageLogoHeader.tsx'
 import PageTopControls from './PageTopControls.tsx'
 import PageBackButton from './PageBackButton.tsx'
 import s from './PersonaReportPage.module.css'
+import AiLabel from './AiLabel.tsx'
+import { aiImageFileName, saveAiImage } from '../utils/aiImageLabel.ts'
 
 /**
  * PersonaReportPage — the ONE shared persona report page (FULL-REPORT-UI-1, #445).
@@ -177,8 +179,17 @@ export function ImageSlot({ boardId, personaName, imageData, imageMime, jobStatu
     return (
       <div className={box}>
         <img className={s.img} src={src} alt={t('persona.imageSection')} />
+        <AiLabel kind="image" onPhoto style={{ position: 'absolute', top: 10, left: 10 }} />
         {showRefresh && <RefreshButton busy={imageRegenerating} failed={imageRegenFailed} onClick={onRegenerateImage} t={t} />}
-        <a className={s.imgSave} href={src} download={`persona-${boardId || 'report'}.${imageExtension(mime)}`}>
+        <a
+          className={s.imgSave}
+          href={src}
+          download={aiImageFileName(`persona-${boardId || 'report'}`, imageExtension(mime))}
+          onClick={e => {
+            e.preventDefault()
+            saveAiImage({ src, mime, name: aiImageFileName(`persona-${boardId || 'report'}`, imageExtension(mime)), label: t('ai.savedMark') })
+          }}
+        >
           <IconDownload />
           {t('persona.imageSave')}
         </a>
@@ -459,7 +470,9 @@ export function PersonaReportBody({
       {/* Persona */}
       <section className={s.hero}>
         {metaSlot || <MetaRow meta={meta} t={t} />}
-        <p data-rv className={`${s.rv} ${s.eyebrow} ${s.eyebrowLead}`}>{t('detailB3.personaReportEyebrow')}</p>
+        <p data-rv className={`${s.rv} ${s.eyebrow} ${s.eyebrowLead}`}>
+          {t('detailB3.personaReportEyebrow')} <AiLabel />
+        </p>
         {titleSlot || <h1 data-rv className={`${s.rv} ${s.name} ${s.personaName}`} style={delay(0.1)}>{report.persona_type}</h1>}
         <p data-rv className={`${s.rv} ${s.oneLiner}`} style={delay(0.3)}>{report.one_liner}</p>
         <div data-rv className={s.rv} style={delay(0.5)}>
@@ -557,7 +570,7 @@ export function ReportSkeleton({ label }: { label?: string }) {
  * Props (plus every PersonaReportBody prop, used when state === 'ready'):
  *   state     'fetching' | 'making' | 'genFail' | 'loadFail' | 'noReport' | 'unavailable' | 'ready'
  *             (loadFail = board fetch failed for a non-403/404 reason; onRetry re-fetches)
- *   onLogout  () => void
+ *   confirmRefresh / refreshDisabled - passed to the top bar's refresh button
  *   onBack    () => void   - top-left back button + "뒤로가기" in the state screens
  *   backLabel string|undefined - label for the back button on the ready page
  *   onRetry   () => void   - retry button on the generation-failure / load-failure cards
@@ -568,7 +581,8 @@ export type PersonaReportState = 'fetching' | 'making' | 'genFail' | 'loadFail' 
 
 export interface PersonaReportPageProps extends PersonaReportBodyProps {
   state?: PersonaReportState
-  onLogout?: () => void
+  confirmRefresh?: boolean
+  refreshDisabled?: boolean
   onBack?: () => void
   backLabel?: string
   onRetry?: () => void
@@ -576,7 +590,7 @@ export interface PersonaReportPageProps extends PersonaReportBodyProps {
   makingLabelKey?: string
 }
 
-export default function PersonaReportPage({ state = 'ready', onLogout, onBack, backLabel, onRetry, onProfile, makingLabelKey, ...bodyProps }: PersonaReportPageProps) {
+export default function PersonaReportPage({ state = 'ready', confirmRefresh, refreshDisabled, onBack, backLabel, onRetry, onProfile, makingLabelKey, ...bodyProps }: PersonaReportPageProps) {
   const { t } = useTranslation()
 
   let content: ReactNode
@@ -632,7 +646,8 @@ export default function PersonaReportPage({ state = 'ready', onLogout, onBack, b
     <div className={s.page}>
       <PageLogoHeader />
       <PageTopControls
-        onLogout={onLogout}
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
         leading={<PageBackButton inline onClick={onBack} label={state === 'ready' ? backLabel : undefined} />}
       />
       <div className={s.column}>{content}</div>

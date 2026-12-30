@@ -617,7 +617,7 @@ OPENAI_REASONING_EFFORT = os.getenv('OPENAI_REASONING_EFFORT', '')
 if OPENAI_REASONING_EFFORT not in _OPENAI_EFFORT_ALLOWED:
     OPENAI_REASONING_EFFORT = ''
 # BACK-LLM-PROVIDER-2: separate A/B provider switch for the IMAGE-GEN path
-# (generation.py _gen_native), independent of LLM_PROVIDER above so text/image
+# (services/report_image.py _gen_native), independent of LLM_PROVIDER above so text/image
 # providers mix freely (e.g. LLM_PROVIDER=openai + LLM_IMAGE_PROVIDER=gemini).
 LLM_IMAGE_PROVIDER = os.getenv('LLM_IMAGE_PROVIDER', 'gemini')  # gemini|openai
 OPENAI_IMAGE_MODEL = os.getenv('OPENAI_IMAGE_MODEL', 'gpt-image-2')

@@ -3,7 +3,7 @@
 <!-- GENERATED FILE — DO NOT EDIT. Source: backend/config/settings.py RECOMMENDATION dict. -->
 <!-- Regenerate: python tools/gen-hyperparams.py   (CI fails if this file is stale) -->
 
-Generated from `backend/config/settings.py` `RECOMMENDATION` — **102 parameters**.
+Generated from `backend/config/settings.py` `RECOMMENDATION` — **84 parameters**.
 Values here are what production runs with (environment overrides are marked `env`).
 The *meaning* column is the inline comment on each key in `settings.py`; to document a
 parameter, comment it there. Design intent and phase semantics: `docs/algorithm.md`.
@@ -50,58 +50,10 @@ parameter, comment it there. Design intent and phase semantics: `docs/algorithm.
 | `taste_pool_mmr_penalty` | 1.0 | float | promote-to-taste pool: diversity penalty in the MMR down-sample (measured: 0.3 barely moved pairwise similarity) |
 | `taste_pool_random_fraction` | 0.2 | float | promote-to-taste pool: share of uniformly random buildings kept for swipe-phase exploration |
 
-## Adaptive clustering (Topic 06)
-
-| Key | Value | Type | Meaning (from code comment) |
-|---|---|---|---|
-| `adaptive_k_clustering_enabled` | False | bool | Topic 06: silhouette-based k selection {1, 2} |
-| `soft_relevance_enabled` | False | bool | Topic 06: softmax over centroid distances vs max |
-
-## Gemini rerank (Topic 02)
-
-| Key | Value | Type | Meaning (from code comment) |
-|---|---|---|---|
-| `gemini_rerank_enabled` | False | bool | Topic 02: Gemini setwise rerank at session end |
-
-## MMR λ ramp (Topic 04a)
-
-| Key | Value | Type | Meaning (from code comment) |
-|---|---|---|---|
-| `mmr_lambda_ramp_enabled` | False | bool | Topic 04 (a): per-swipe λ ramp |
-| `mmr_lambda_ramp_n_ref` | 10 | int | N_ref for ramp denominator |
-
-## DPP top-K diversity (Topic 04b)
-
-| Key | Value | Type | Meaning (from code comment) |
-|---|---|---|---|
-| `dpp_topk_enabled` | False | bool | Topic 04 (b): DPP greedy MAP at session-final top-K |
-| `dpp_overfetch_multiplier` | 3 | int | Topic 04 (b): candidate window multiplier when DPP ON (n=k*mult so DPP can MAP-narrow) |
-| `dpp_alpha` | 1.0 | float | Wilhelm-form diversity strength; Optuna search [0.5, 1.0] |
-| `dpp_singularity_eps` | 1e-09 | float | Cholesky residual threshold for singularity |
-
-## HyDE V_initial (Topic 03)
-
-| Key | Value | Type | Meaning (from code comment) |
-|---|---|---|---|
-| `hyde_vinitial_enabled` | False | bool | Topic 03: HyDE V_initial embedding rerank |
-| `hyde_hf_model` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | str | HF Inference API model that embeds the HyDE visual description (same model as the corpus) |
-| `hyde_hf_timeout_seconds` | 5 | int | HF embed call timeout; on timeout V_initial falls back to filters-only |
-| `hyde_score_weight` | 50.0 | float | HyDE similarity score additive weight |
-
-## Hybrid retrieval RRF (Topic 01)
-
-| Key | Value | Type | Meaning (from code comment) |
-|---|---|---|---|
-| `hybrid_retrieval_enabled` | False | bool | CRITICAL: default OFF for backward compat |
-| `hybrid_rrf_k` | 60 | int | Cormack 2009 default; uniform fusion 1/(k+rank) |
-| `hybrid_bm25_dict` | `simple` | str | tsvector dictionary; 'simple' = multilingual-safe (no stemming) |
-| `hybrid_filter_channel_enabled` | True | bool | True: filter is a 3rd RRF rank channel; False: filter is a predicate gate |
-
 ## Embedding cache (IMP-7)
 
 | Key | Value | Type | Meaning (from code comment) |
 |---|---|---|---|
-| `pool_precompute_enabled` | False | bool | Currently gates a no-op: cache is warmed naturally via |
 | `pool_embedding_cache_max_size` | 5000 | int | IMP-7 FIFO eviction bound; ~5MB max. Bump for larger corpora. |
 
 ## Async prefetch (IMP-8)

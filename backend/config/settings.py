@@ -458,29 +458,6 @@ RECOMMENDATION = {
     'top_k_results': 20,             # buildings returned at session end (Completed: Top-K)
     'like_weight': 0.5,              # kept for pref vector update
     'dislike_weight': -1.0,          # pref-vector update weight for a dislike (like_weight is the positive counterpart)
-    'adaptive_k_clustering_enabled': False,  # Topic 06: silhouette-based k selection {1, 2}
-    'soft_relevance_enabled':        False,  # Topic 06: softmax over centroid distances vs max
-    'gemini_rerank_enabled':         False,  # Topic 02: Gemini setwise rerank at session end
-    'mmr_lambda_ramp_enabled':       False,  # Topic 04 (a): per-swipe λ ramp
-    'mmr_lambda_ramp_n_ref':         10,     # N_ref for ramp denominator
-    'dpp_topk_enabled':              False,  # Topic 04 (b): DPP greedy MAP at session-final top-K
-    'dpp_overfetch_multiplier':      3,      # Topic 04 (b): candidate window multiplier when DPP ON (n=k*mult so DPP can MAP-narrow)
-    'dpp_alpha':                     1.0,    # Wilhelm-form diversity strength; Optuna search [0.5, 1.0]
-    'dpp_singularity_eps':           1e-9,   # Cholesky residual threshold for singularity
-    'hyde_vinitial_enabled':         False,  # Topic 03: HyDE V_initial embedding rerank
-    'hyde_hf_model':                 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2',  # HF Inference API model that embeds the HyDE visual description (same model as the corpus)
-    'hyde_hf_timeout_seconds':       5,      # HF embed call timeout; on timeout V_initial falls back to filters-only
-    'hyde_score_weight':             50.0,   # HyDE similarity score additive weight
-    # Topic 01: Hybrid Retrieval (RRF) -- Cormack et al. 2009
-    'hybrid_retrieval_enabled':      False,  # CRITICAL: default OFF for backward compat
-    'hybrid_rrf_k':                  60,     # Cormack 2009 default; uniform fusion 1/(k+rank)
-    'hybrid_bm25_dict':              'simple',  # tsvector dictionary; 'simple' = multilingual-safe (no stemming)
-    'hybrid_filter_channel_enabled': True,   # True: filter is a 3rd RRF rank channel; False: filter is a predicate gate
-    # IMP-7: per-building-id embedding cache (frozenset -> building_id key refactor)
-    'pool_precompute_enabled': False,        # Currently gates a no-op: cache is warmed naturally via
-                                             # the existing get_pool_embeddings(pool_ids) call in
-                                             # SessionCreateView. Reserved for future explicit-warming
-                                             # paths (e.g., IMP-8 async background warming).
     'pool_embedding_cache_max_size': 5000,   # IMP-7 FIFO eviction bound; ~5MB max. Bump for larger corpora.
     # IMP-8 (Spec v1.6 §11.1): async prefetch background thread
     'async_prefetch_enabled': True,                    # Re-enabled after PERF-PREFETCH-CHAIN (PR 4 of 4 perf sweep): thread write off-by-one fixed + cache.get consumer wired + Redis backend (INFRA-REDIS-1) provides multi-worker cache coherence.

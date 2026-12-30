@@ -24,9 +24,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db import connections as _connections
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_samples
 
-from . import event_log
 from .perf_timing import stage
 from .engine_vecmath import (  # noqa: F401  (re-export + KEEP-fn bare-call resolution)
     _finite_unit_vector, _parse_embedding_text, _cosine_sim_matrix,
@@ -539,7 +537,7 @@ def search_by_filters_scored(
         RC.get('llm_search_top_priority_multiplier', 4.0)
     )
 
-    bm25_dict = RC.get('hybrid_bm25_dict', 'simple')
+    bm25_dict = 'simple'  # multilingual-safe tsvector dictionary (no stemming)
 
     # Get IDF map for the corpus (cached 24h)
     idf_map = get_corpus_tag_df()
@@ -698,7 +696,7 @@ def clear_random_pool_cache():
 
 # ── Tier 1 Pool Cache (PERF-3 Step 4) ────────────────────────────────────────
 # Caches the (pool_ids, pool_scores) result of create_bounded_pool for the
-# same (filters, filter_priority, seed_ids, v_initial, q_text) inputs.
+# same (filters, filter_priority, seed_ids, v_initial) inputs.
 # exclude_ids is NOT in the key — it is per-session state (already-exposed cards)
 # applied at filter time after cache fetch.
 # Per-worker (LocMemCache). Process restart clears. TTL mirrors _RANDOM_POOL_TTL.
@@ -706,7 +704,7 @@ def clear_random_pool_cache():
 _TIER1_POOL_CACHE_TTL = 1800  # 30 min, mirrors random pool TTL
 
 
-def _tier1_cache_key(filters, filter_priority, seed_ids, v_initial, q_text):
+def _tier1_cache_key(filters, filter_priority, seed_ids, v_initial):
     """Stable cache key from the cacheable inputs to create_pool_with_relaxation Tier 1."""
     filters_json = json.dumps(filters or {}, sort_keys=True, default=str)
     fp_json = json.dumps(list(filter_priority or []))
@@ -717,23 +715,19 @@ def _tier1_cache_key(filters, filter_priority, seed_ids, v_initial, q_text):
         ).hexdigest()[:12]
     else:
         v_hash = 'none'
-    if q_text:
-        q_hash = hashlib.sha1(q_text.encode()).hexdigest()[:12]
-    else:
-        q_hash = 'none'
-    raw = f'{filters_json}|{fp_json}|{seeds_json}|{v_hash}|{q_hash}'
+    raw = f'{filters_json}|{fp_json}|{seeds_json}|{v_hash}'
     return 'tier1_pool:' + hashlib.sha1(raw.encode()).hexdigest()[:24]
 
 
-def clear_tier1_pool_cache_key(filters, filter_priority, seed_ids, v_initial=None, q_text=None):
+def clear_tier1_pool_cache_key(filters, filter_priority, seed_ids, v_initial=None):
     """Explicitly invalidate a single Tier 1 cache entry (for testing)."""
-    cache.delete(_tier1_cache_key(filters, filter_priority, seed_ids, v_initial, q_text))
+    cache.delete(_tier1_cache_key(filters, filter_priority, seed_ids, v_initial))
 
 
 def create_pool_with_relaxation(
     filters, filter_priority, seed_ids,
     exclude_ids=None, target=None, start_tier=1,
-    v_initial=None, q_text=None,
+    v_initial=None,
 ):
     """
     Run 3-tier pool creation with relaxation fallback.
@@ -745,9 +739,8 @@ def create_pool_with_relaxation(
     exclude_ids: canonical_bld_ids to remove from the result (e.g., already-exposed). Default None.
     start_tier: starting tier (1, 2, or 3). Used by pool exhaustion guard to escalate from
                 session's current tier.
-    v_initial: Topic 03 HyDE 384-dim float list. Passed to tier 1 and 2 only (not tier 3).
-    q_text: Topic 01 RRF: original natural-language query. Passed to tier 1 and 2 only.
-            Tier 3 random pool is intentionally relevance-blind.
+    v_initial: optional float list. Only part of the Tier 1 cache key (callers with
+               different vectors do not share a cached pool); it does not affect ranking.
 
     Returns (pool_ids, pool_scores, tier_used).
     Returns ([], {}, 0) if even tier 3 produces no candidates after exclude (unrecoverable).
@@ -759,7 +752,7 @@ def create_pool_with_relaxation(
     # Tier 1 — cache-aware (PERF-3 Step 4)
     # exclude_ids not in key: per-session state applied after cache fetch.
     if start_tier <= 1:
-        _t1_key = _tier1_cache_key(filters, filter_priority, seed_ids, v_initial, q_text)
+        _t1_key = _tier1_cache_key(filters, filter_priority, seed_ids, v_initial)
         _cached = cache.get(_t1_key)
         if _cached is not None:
             with stage('pool_tier_1_cache_hit'):
@@ -771,7 +764,6 @@ def create_pool_with_relaxation(
         with stage('pool_tier_1_cache_miss', filter_count=len(filters or {})):
             pool_ids, pool_scores = create_bounded_pool(
                 filters or {}, filter_priority, seed_ids, target=target,
-                v_initial=v_initial, q_text=q_text,
             )
         cache.set(_t1_key, (pool_ids, dict(pool_scores)), _TIER1_POOL_CACHE_TTL)
         filtered_ids = [bid for bid in pool_ids if bid not in exclude_set]
@@ -788,14 +780,13 @@ def create_pool_with_relaxation(
             with stage('pool_tier_2', filter_count=len(relaxed)):
                 pool_ids, pool_scores = create_bounded_pool(
                     relaxed, relaxed_priority, seed_ids, target=target,
-                    v_initial=v_initial, q_text=q_text,
                 )
                 filtered_ids = [bid for bid in pool_ids if bid not in exclude_set]
             if filtered_ids:
                 filtered_scores = {bid: s for bid, s in pool_scores.items() if bid not in exclude_set}
                 return filtered_ids, filtered_scores, 2
 
-    # Tier 3 — random pool (v_initial and q_text not used; random fallback is relevance-blind)
+    # Tier 3 — random pool (random fallback is relevance-blind)
     with stage('pool_tier_3_random'):
         pool_ids = [bid for bid in _random_pool(target) if bid not in exclude_set]
     if pool_ids:
@@ -865,9 +856,8 @@ def create_taste_seeded_pool(v_initial, seed_ids, exclude_ids=None, target=None)
 
     Unlike create_pool_with_relaxation({}, ...), which returns a uniformly random
     pool when no filters are given (the seed / v_initial are ignored), this
-    queries the buildings DB ORDER BY embedding <=> v_initial. It does NOT read
-    the global hyde_vinitial_enabled flag and does not touch the regular
-    search -> session-create pool path.
+    queries the buildings DB ORDER BY embedding <=> v_initial. It does not touch
+    the regular search -> session-create pool path.
 
     Steps:
       1. One HNSW query: top overfetch*target publishable neighbours, excluding
@@ -1010,288 +1000,19 @@ def create_taste_seeded_pool(v_initial, seed_ids, exclude_ids=None, target=None)
     return pool_ids, pool_scores
 
 
-def _run_hybrid_rrf_pool(filters, filter_priority, seed_ids, target, v_initial, q_text):
-    """
-    Mode H — Hybrid RRF pool creation (Cormack et al. 2009).
-
-    Fuses BM25 (tsvector on visual_description + tags + material_visual),
-    optional cosine vector channel (v_initial), and optional filter-score channel
-    into a Reciprocal Rank Fusion score: sum(1 / (k + rank_i)) over active channels.
-
-    NOTE: tsvector is computed on-the-fly (O(N) full table scan, ~10-50 ms for 3,465
-    rows — acceptable for pool creation). Production should coordinate with Make DB
-    to add a GIN index on the tsvector expression for better performance.
-    e.g. CREATE INDEX ON canonical_v2_buildings USING GIN (to_tsvector('simple',
-         coalesce(visual_description,'') || ' ' || coalesce(array_to_string(tags,' '),'') ...))
-
-    Returns (pool_ids, pool_scores) where pool_scores is {canonical_bld_id: float rrf_score}.
-    On SQL failure, raises the exception (caller wraps in try/except).
-    """
-    _t0 = _time.perf_counter()
-
-    rrf_k = int(RC.get('hybrid_rrf_k', 60))
-    bm25_dict = RC.get('hybrid_bm25_dict', 'simple')
-    filter_channel_on = bool(RC.get('hybrid_filter_channel_enabled', True))
-
-    # Build filter score expressions (same logic as Mode F)
-    priority = filter_priority or list((filters or {}).keys())
-    n = len(priority)
-    weights = {key: n - i for i, key in enumerate(priority)}
-    cases, filter_params, total_weight = _build_score_cases(filters or {}, weights)
-    has_filter_cases = bool(cases) and filter_channel_on
-
-    # Determine active channels
-    has_vector = v_initial is not None and len(v_initial) == 384
-
-    # Build CTEs dynamically for active channels only.
-    # We always have BM25 (caller guarantees q_text is non-empty).
-    # Candidate CTE: ALL rows (filter channel = rank channel, not predicate gate)
-    cte_parts = []
-    params = []
-
-    # --- candidates CTE ---
-    # Always gate by is_publishable (39/39776 rows are non-publishable per make-db rules).
-    if has_filter_cases:
-        filter_score_expr = '(' + ' + '.join(cases) + ')::float'
-        cte_parts.append(
-            'candidates AS ('
-            'SELECT canonical_bld_id, embedding, visual_description, material_visual, '
-            + filter_score_expr + ' AS filter_score'
-            ' FROM canonical_v2_buildings'
-            ' WHERE is_publishable = true'
-            ')'
-        )
-        params.extend(filter_params)
-    else:
-        cte_parts.append(
-            'candidates AS ('
-            'SELECT canonical_bld_id, embedding, visual_description, material_visual'
-            ' FROM canonical_v2_buildings'
-            ' WHERE is_publishable = true'
-            ')'
-        )
-
-    # --- bm25_ranked CTE ---
-    # tsvector built on visual_description + material_visual only (tags column dropped
-    # in canonical_v2_buildings schema).
-    cte_parts.append(
-        'bm25_ranked AS ('
-        'SELECT canonical_bld_id,'
-        ' ts_rank_cd('
-        '   to_tsvector(%s, COALESCE(visual_description, \'\') || \' \' ||'
-        '               COALESCE(array_to_string(material_visual, \' \'), \'\')'
-        '   ),'
-        '   plainto_tsquery(%s, %s)'
-        ' ) AS bm25_score'
-        ' FROM candidates'
-        ')'
-    )
-    params.extend([bm25_dict, bm25_dict, q_text])
-
-    # --- bm25_with_rank CTE (zero-score rows excluded from BM25 ranking) ---
-    cte_parts.append(
-        'bm25_with_rank AS ('
-        'SELECT canonical_bld_id,'
-        ' ROW_NUMBER() OVER (ORDER BY bm25_score DESC) AS bm25_rank'
-        ' FROM bm25_ranked'
-        ' WHERE bm25_score > 0'
-        ')'
-    )
-
-    # --- vector_ranked CTE (only built when v_initial provided) ---
-    if has_vector:
-        vec_str = _vec_to_pg(v_initial)
-        cte_parts.append(
-            'vector_ranked AS ('
-            'SELECT canonical_bld_id,'
-            ' ROW_NUMBER() OVER (ORDER BY embedding <=> %s::vector ASC) AS vec_rank'
-            ' FROM candidates'
-            ')'
-        )
-        params.append(vec_str)
-
-    # --- filter_ranked CTE (only built when filter cases exist and channel enabled) ---
-    if has_filter_cases:
-        cte_parts.append(
-            'filter_ranked AS ('
-            'SELECT canonical_bld_id,'
-            ' ROW_NUMBER() OVER (ORDER BY filter_score DESC) AS filter_rank'
-            ' FROM candidates'
-            ' WHERE filter_score > 0'
-            ')'
-        )
-
-    # --- Final SELECT: compute RRF score per candidate ---
-    # Build RRF sum expression for active channels
-    rrf_terms = ['COALESCE(1.0 / (%s + bm.bm25_rank), 0)']
-    params.append(rrf_k)
-
-    if has_vector:
-        rrf_terms.append('COALESCE(1.0 / (%s + vr.vec_rank), 0)')
-        params.append(rrf_k)
-
-    if has_filter_cases:
-        rrf_terms.append('COALESCE(1.0 / (%s + fr.filter_rank), 0)')
-        params.append(rrf_k)
-
-    rrf_sum = ' + '.join(rrf_terms)
-
-    join_clauses = ['LEFT JOIN bm25_with_rank bm ON c.canonical_bld_id = bm.canonical_bld_id']
-    if has_vector:
-        join_clauses.append('LEFT JOIN vector_ranked vr ON c.canonical_bld_id = vr.canonical_bld_id')
-    if has_filter_cases:
-        join_clauses.append('LEFT JOIN filter_ranked fr ON c.canonical_bld_id = fr.canonical_bld_id')
-
-    # WHERE: exclude buildings with zero signal across ALL channels
-    # Build inline sum (no alias in WHERE) using same terms without COALESCE
-    where_terms = ['COALESCE(1.0 / (%s + bm.bm25_rank), 0)']
-    params.append(rrf_k)
-    if has_vector:
-        where_terms.append('COALESCE(1.0 / (%s + vr.vec_rank), 0)')
-        params.append(rrf_k)
-    if has_filter_cases:
-        where_terms.append('COALESCE(1.0 / (%s + fr.filter_rank), 0)')
-        params.append(rrf_k)
-
-    where_sum = ' + '.join(where_terms)
-
-    params.append(target)
-
-    sql = (
-        'WITH ' + ',\n'.join(cte_parts) + '\n'
-        'SELECT c.canonical_bld_id, (' + rrf_sum + ') AS rrf_score'
-        ' FROM candidates c'
-        ' ' + ' '.join(join_clauses)
-        + ' WHERE (' + where_sum + ') > 0'
-        ' ORDER BY rrf_score DESC'
-        ' LIMIT %s'
-    )
-
-    with connection.cursor() as cur:
-        cur.execute(sql, params)
-        rows = cur.fetchall()
-
-    sql_ms = round((_time.perf_counter() - _t0) * 1000, 2)
-
-    pool_ids = [row[0] for row in rows]
-    pool_scores = {row[0]: float(row[1]) for row in rows}
-
-    if seed_ids:
-        for sid in seed_ids:
-            if sid not in pool_scores:
-                pool_ids.insert(0, sid)
-            pool_scores[sid] = 1.1
-
-    # Emit observability event (mirrors hyde_call_timing pattern)
-    event_log.emit_event(
-        'hybrid_pool_timing',
-        has_v_initial=has_vector,
-        has_filter_channel=has_filter_cases,
-        q_text_chars=len(q_text),
-        rrf_top_k_returned=len(pool_ids),
-        sql_total_ms=sql_ms,
-    )
-
-    return pool_ids, pool_scores
-
-
-def create_bounded_pool(filters, filter_priority=None, seed_ids=None, target=None, v_initial=None, q_text=None):
+def create_bounded_pool(filters, filter_priority=None, seed_ids=None, target=None):
     """
     Create a bounded pool of building IDs with weighted scoring.
     Each building matching at least one filter is included, ranked by score.
     Returns tuple: (pool_ids, pool_scores) where pool_scores is {canonical_bld_id: score}.
 
-    Dispatch logic:
-    - Mode H (Hybrid RRF): hybrid_retrieval_enabled=True AND q_text non-empty.
-      Fuses BM25 + optional vector + optional filter channels via RRF (Cormack 2009).
-      On SQL failure: falls back to Mode V or Mode F inline (no recursion).
-    - Mode V (Vector only, Topic 03): hybrid_retrieval_enabled=False OR q_text empty,
-      AND v_initial provided and hyde_vinitial_enabled=True. Existing HyDE blend SQL.
-    - Mode F (Filter only, baseline): neither RRF nor vector. CASE-WHEN-only SQL.
-
-    Scores for Mode F/V are floats in [0, 1] (or negative for HyDE anti-relevance).
-    Scores for Mode H are RRF floats (sum of 1/(k+rank) terms). Tier-grouping in
-    views.py sees floats; with RRF scores tier-grouping degenerates to 1-per-tier
-    (all RRF scores are unique). This is acceptable per investigation 03 Zone C —
-    tier structure is preserved, ordering is still semantically correct.
-
+    Scores are floats in [0, 1] from the CASE-WHEN filter SQL.
     Seeded canonical_bld_ids (if provided) get score 1.1, placing them above max.
-
-    v_initial: Topic 03 HyDE 384-dim float list or None (default). When provided and
-    the feature flag is ON (hyde_vinitial_enabled), the pool query includes a cosine
-    similarity term to rank semantically close buildings higher.
-
-    q_text: Topic 01 RRF: natural-language query string. When provided and
-    hybrid_retrieval_enabled=True, hybrid RRF SQL is used instead of Mode V/F.
     """
     if target is None:
         target = RC['bounded_pool_target']
 
-    # ── Mode H dispatch ──────────────────────────────────────────────────────
-    # Short-circuit: only enter RRF path when flag ON and q_text non-empty.
-    use_hybrid = (
-        RC.get('hybrid_retrieval_enabled', False)
-        and bool(q_text)
-        and isinstance(q_text, str)
-    )
-    if use_hybrid:
-        try:
-            return _run_hybrid_rrf_pool(
-                filters, filter_priority, seed_ids, target, v_initial, q_text,
-            )
-        except Exception as exc:
-            logger.warning('Hybrid RRF SQL failed (%s); falling back to non-hybrid path', exc)
-            event_log.emit_event(
-                'failure',
-                failure_type='hybrid_pool_query',
-                recovery_path='no_hybrid',
-                error_class=type(exc).__name__,
-                error_message=str(exc)[:200],
-            )
-            # Fall through to Mode V or Mode F below (q_text locally silenced)
-
-    # ── Mode V / Mode F below — unchanged from pre-Topic-01 ─────────────────
-    use_hyde = (
-        v_initial is not None
-        and RC.get('hyde_vinitial_enabled', False)
-        and len(v_initial) == 384
-    )
-
     if not filters:
-        if use_hyde:
-            # HyDE-only path: pure cosine similarity ranking, no filter predicates
-            hyde_weight = float(RC.get('hyde_score_weight', 50.0))
-            vec_str = _vec_to_pg(v_initial)
-            sql = (
-                'SELECT canonical_bld_id,'
-                ' ((1 - (embedding <=> %s::vector)) * %s::float / %s::float) AS relevance_score'
-                ' FROM canonical_v2_buildings'
-                ' WHERE is_publishable = true'
-                ' ORDER BY embedding <=> %s::vector'
-                ' LIMIT %s'
-            )
-            try:
-                with connection.cursor() as cur:
-                    cur.execute(sql, [vec_str, hyde_weight, hyde_weight, vec_str, target])
-                    rows = cur.fetchall()
-                pool_ids = [row[0] for row in rows]
-                pool_scores = {row[0]: float(row[1]) for row in rows}
-                if seed_ids:
-                    for sid in seed_ids:
-                        if sid not in pool_scores:
-                            pool_ids.insert(0, sid)
-                        pool_scores[sid] = 1.1
-                return pool_ids, pool_scores
-            except Exception as exc:
-                logger.warning('create_bounded_pool: HyDE query failed, falling back (%s)', exc)
-                event_log.emit_event(
-                    'failure',
-                    failure_type='hyde_pool_query',
-                    recovery_path='no_v_initial',
-                    error_class=type(exc).__name__,
-                    error_message=str(exc)[:200],
-                )
-                v_initial = None  # noqa: F841 — signals fall-through intent
         with stage('execute_pool_sql_random', target=target):
             result = _random_pool(target)
         return result, {}
@@ -1303,106 +1024,26 @@ def create_bounded_pool(filters, filter_priority=None, seed_ids=None, target=Non
     with stage('build_filter_sql', n_filters=len(filters)):
         cases, params, total_weight = _build_score_cases(filters, weights)
     if not cases:
-        if use_hyde:
-            # HyDE-only path: same as the empty-filters branch above
-            hyde_weight = float(RC.get('hyde_score_weight', 50.0))
-            vec_str = _vec_to_pg(v_initial)
-            sql = (
-                'SELECT canonical_bld_id,'
-                ' ((1 - (embedding <=> %s::vector)) * %s::float / %s::float) AS relevance_score'
-                ' FROM canonical_v2_buildings'
-                ' WHERE is_publishable = true'
-                ' ORDER BY embedding <=> %s::vector'
-                ' LIMIT %s'
-            )
-            try:
-                with connection.cursor() as cur:
-                    cur.execute(sql, [vec_str, hyde_weight, hyde_weight, vec_str, target])
-                    rows = cur.fetchall()
-                pool_ids = [row[0] for row in rows]
-                pool_scores = {row[0]: float(row[1]) for row in rows}
-                if seed_ids:
-                    for sid in seed_ids:
-                        if sid not in pool_scores:
-                            pool_ids.insert(0, sid)
-                        pool_scores[sid] = 1.1
-                return pool_ids, pool_scores
-            except Exception as exc:
-                logger.warning('create_bounded_pool: HyDE query failed, falling back (%s)', exc)
-                event_log.emit_event(
-                    'failure',
-                    failure_type='hyde_pool_query',
-                    recovery_path='no_v_initial',
-                    error_class=type(exc).__name__,
-                    error_message=str(exc)[:200],
-                )
-                use_hyde = False  # noqa: F841 — signals fall-through intent
         return _random_pool(target), {}
 
     # F3: build hard WHERE clauses for required-slate fields (user-explicit intent).
-    # Applied to both Mode V and Mode F paths. Mode H (RRF) excluded — different
-    # ranking semantics; RRF already effectively surfaces matching records first.
     _slate_clauses, _slate_params = _build_required_slate_where(filters)
     _slate_where_sql = (' AND ' + ' AND '.join(_slate_clauses)) if _slate_clauses else ''
 
-    _hyde_failed = False
-    if use_hyde:
-        # Filter + HyDE blend: score = (filter_sum + hyde_weight * cosine_sim) / (total_weight + hyde_weight)
-        hyde_weight = float(RC.get('hyde_score_weight', 50.0))
-        vec_str = _vec_to_pg(v_initial)
-        filter_sum_sql = '(' + ' + '.join(cases) + ')::float'
-        denom = total_weight + hyde_weight
-        score_sql = (
-            '((' + filter_sum_sql + ' + %s::float * (1 - (embedding <=> %s::vector)))'
-            ' / ' + str(denom) + ')'
-        )
-        # WHERE: required-slate hard constraints AND (any filter match OR positive cosine similarity)
-        where_sql = '((' + filter_sum_sql + ') > 0 OR (1 - (embedding <=> %s::vector)) > 0)'
-        sql = (
-            'SELECT canonical_bld_id, (' + score_sql + ') AS relevance_score'
-            ' FROM canonical_v2_buildings WHERE is_publishable = true'
-            + _slate_where_sql
-            + ' AND ('
-            + where_sql
-            + ')'
-            ' ORDER BY relevance_score DESC, RANDOM()'
-            ' LIMIT %s'
-        )
-        # params order matches SQL placeholder order:
-        #   score_sql consumes: cases (params), hyde_weight, vec_str
-        #   _slate_where_sql consumes: _slate_params
-        #   where_sql consumes: cases (params again), vec_str
-        #   LIMIT consumes: target
-        try:
-            with connection.cursor() as cur:
-                cur.execute(sql, params + [hyde_weight, vec_str] + _slate_params + params + [vec_str, target])
-                rows = cur.fetchall()
-        except Exception as exc:
-            logger.warning('create_bounded_pool: HyDE query failed, falling back (%s)', exc)
-            event_log.emit_event(
-                'failure',
-                failure_type='hyde_pool_query',
-                recovery_path='no_v_initial',
-                error_class=type(exc).__name__,
-                error_message=str(exc)[:200],
-            )
-            _hyde_failed = True
-
-    if not use_hyde or _hyde_failed:
-        score_sql = '((' + ' + '.join(cases) + ')::float / ' + str(total_weight) + ')'
-        sql = (
-            'SELECT canonical_bld_id, (' + score_sql + ') AS relevance_score'
-            ' FROM canonical_v2_buildings'
-            ' WHERE is_publishable = true'
-            + _slate_where_sql
-            + ' AND (' + score_sql + ') > 0'
-            ' ORDER BY relevance_score DESC, RANDOM()'
-            ' LIMIT %s'
-        )
-        with stage('execute_pool_sql', target=target):
-            with connection.cursor() as cur:
-                cur.execute(sql, params + _slate_params + params + [target])
-                rows = cur.fetchall()
+    score_sql = '((' + ' + '.join(cases) + ')::float / ' + str(total_weight) + ')'
+    sql = (
+        'SELECT canonical_bld_id, (' + score_sql + ') AS relevance_score'
+        ' FROM canonical_v2_buildings'
+        ' WHERE is_publishable = true'
+        + _slate_where_sql
+        + ' AND (' + score_sql + ') > 0'
+        ' ORDER BY relevance_score DESC, RANDOM()'
+        ' LIMIT %s'
+    )
+    with stage('execute_pool_sql', target=target):
+        with connection.cursor() as cur:
+            cur.execute(sql, params + _slate_params + params + [target])
+            rows = cur.fetchall()
 
     with stage('process_scores', n_rows=len(rows)):
         pool_ids = [row[0] for row in rows]
@@ -1499,30 +1140,13 @@ def get_last_clustering_stats():
 
     Keys (always present when not None):
         cluster_count_used: int     -- actual k used (1 or 2)
-        silhouette_score: float|None -- weighted silhouette when adaptive-k ran; None otherwise
-        soft_relevance_used: bool   -- True when soft_relevance_enabled AND len(centroids)>1
+        silhouette_score: None      -- kept for event payload consumers
         n_likes_at_decision: int    -- number of like vectors at clustering time
 
     IMP-10 sub-task A / Spec v1.8 §6 confidence_update telemetry.
     """
     stats = getattr(_telemetry, 'clustering_stats', None)
     return dict(stats) if stats else None
-
-
-def precompute_pool_embeddings(pool_ids):
-    """
-    IMP-7: Explicit precompute entry point for session-creation warming.
-
-    NOTE: SessionCreateView already calls get_pool_embeddings(pool_ids) at line ~210
-    for the farthest-point tier-grouping step, which warms the cache as a side effect.
-    The pool_precompute_enabled flag in settings gates an explicit call here, but that
-    call is currently a no-op (cache already warm from the natural get_pool_embeddings
-    call). This function is reserved for future explicit-warming paths (e.g., IMP-8
-    async background warming).
-    """
-    if not pool_ids:
-        return
-    get_pool_embeddings(pool_ids)  # populates cache as side effect
 
 
 def clear_pool_embedding_cache():
@@ -1615,7 +1239,6 @@ def compute_taste_centroids(like_vectors, round_num, multimodal_floor=None):
         _telemetry.clustering_stats = {
             'cluster_count_used': len(centroids),
             'silhouette_score': None,
-            'soft_relevance_used': RC.get('soft_relevance_enabled', False) and len(centroids) > 1,
             'n_likes_at_decision': n_likes,
         }
         return centroids, global_centroid
@@ -1629,7 +1252,6 @@ def compute_taste_centroids(like_vectors, round_num, multimodal_floor=None):
         stats = {
             'cluster_count_used': 1,
             'silhouette_score': None,
-            'soft_relevance_used': False,  # single centroid: soft branch guard (len>1) is False
             'n_likes_at_decision': n_likes,
         }
         _telemetry.clustering_stats = stats
@@ -1653,7 +1275,6 @@ def compute_taste_centroids(like_vectors, round_num, multimodal_floor=None):
         stats = {
             'cluster_count_used': 1,
             'silhouette_score': None,
-            'soft_relevance_used': False,
             'n_likes_at_decision': n_likes,
         }
         _telemetry.clustering_stats = stats
@@ -1661,50 +1282,14 @@ def compute_taste_centroids(like_vectors, round_num, multimodal_floor=None):
         _centroid_cache_put(cache_key, result)
         return centroids, global_centroid
 
-    # Path 2 & 3: Topic 06 silhouette-based adaptive k (flag-gated, N>=4 required)
-    if RC.get('adaptive_k_clustering_enabled', False) and len(weighted_likes) >= 4:
-        kmeans2 = KMeans(n_clusters=2, random_state=42, n_init=3)
-        _silenced_kmeans_fit(kmeans2, like_embeddings, sample_weight=like_weights)
-        if len(set(kmeans2.labels_)) > 1:
-            # Weighted silhouette: per-sample silhouette × recency weights, averaged.
-            # sklearn 1.6.1's silhouette_score doesn't accept sample_weight, so we
-            # compute per-sample scores and weight-average them ourselves. This honors
-            # the recency weights that drove the KMeans clustering decision (which
-            # would otherwise be ignored by the silhouette validation step).
-            try:
-                sample_sils = silhouette_samples(like_embeddings, kmeans2.labels_)
-                sil2 = float(np.average(sample_sils, weights=like_weights))
-            except ValueError:
-                # KMeans degenerated (all points labeled identically) → no separation → k=1
-                sil2 = -1.0
-        else:
-            sil2 = -1.0  # all points in one cluster; degenerate k=2
-        if sil2 >= 0.15:
-            # Path 2: adaptive k=2
-            centroids = list(kmeans2.cluster_centers_)
-        else:
-            # Path 3: adaptive degraded to k=1
-            centroids = [global_centroid]
-        stats = {
-            'cluster_count_used': len(centroids),
-            'silhouette_score': sil2,
-            'soft_relevance_used': RC.get('soft_relevance_enabled', False) and len(centroids) > 1,
-            'n_likes_at_decision': n_likes,
-        }
-        _telemetry.clustering_stats = stats
-        result = (centroids, global_centroid, stats)
-        _centroid_cache_put(cache_key, result)
-        return centroids, global_centroid
-
-    # Path 4: Default k=min(k_clusters, N) KMeans (flag off or N<4)
+    # Path 2: k=min(k_clusters, N) KMeans
     k_clusters = min(RC['k_clusters'], len(weighted_likes))
     kmeans = KMeans(n_clusters=k_clusters, random_state=42, n_init=3)
     _silenced_kmeans_fit(kmeans, like_embeddings, sample_weight=like_weights)
     centroids = list(kmeans.cluster_centers_)
     stats = {
         'cluster_count_used': len(centroids),
-        'silhouette_score': None,  # silhouette only computed on adaptive path
-        'soft_relevance_used': RC.get('soft_relevance_enabled', False) and len(centroids) > 1,
+        'silhouette_score': None,
         'n_likes_at_decision': n_likes,
     }
     _telemetry.clustering_stats = stats
@@ -1814,211 +1399,6 @@ def get_top_k_mmr(
 
     # Convert to ImageCard format
     return [_row_to_card(row) for row in selected]
-
-
-def rerank_pool_with_v_initial(*, pool_ids, exposed_ids, initial_batch_ids, v_initial_vector):
-    """IMP-6 Commit 1: Re-rank unexposed pool tail with late-bound V_initial.
-
-    Re-rank scope invariant: pool_ids \\ (exposed_ids union initial_batch_ids).
-    Cards already shown (exposed) and the initial prefetch batch (initial_batch_ids)
-    are locked at the front of the result — their positions are never changed.
-    This preserves the frontend prefetch invariant:
-        initial_batch[0] = first card
-        initial_batch[1] = prefetch_image
-        initial_batch[2] = prefetch_image_2
-
-    Args:
-        pool_ids:          Ordered list of all pool building IDs.
-        exposed_ids:       Building IDs already shown to the user (any order).
-        initial_batch_ids: Building IDs in the session's initial prefetch batch.
-        v_initial_vector:  384-dim float list (Stage 2 product). Cosine-similarity
-                           ranking wired in Commit 2 via _rank_with_v_initial.
-
-    Returns:
-        New pool_ids list: locked_prefix + reranked_tail (same total length as input).
-        List comprehension preserves insertion order (no set-iteration non-determinism).
-
-    NOTE: As of IMP-6 Commit 2 (1f55ec6), this function has NO production callers.
-    Regime 1 (V_initial-via-cache -> pool create) is wired via
-    engine.create_pool_with_relaxation(v_initial=...) directly. Regime 2/3
-    (V_initial late-bind during swipe loop with async re-rank) is the future
-    use case for this function.
-
-    TODO(IMP-6 Commit 3): wire rerank_pool_with_v_initial from SwipeNextView
-    after V_initial cache hit during the swipe loop. This activates Regime 2/3
-    re-rank for users whose V_initial wasn't ready at SessionCreate time.
-    """
-    locked_set = set(exposed_ids or []) | set(initial_batch_ids or [])
-    locked_prefix = [pid for pid in pool_ids if pid in locked_set]
-    rerank_scope = [pid for pid in pool_ids if pid not in locked_set]
-    reranked_tail = _rank_with_v_initial(rerank_scope, v_initial_vector)
-    return locked_prefix + reranked_tail
-
-
-def _rank_with_v_initial(pool_ids, v_initial_vector):
-    """IMP-6 Commit 2: Cosine-similarity ranking of pool_ids against V_initial.
-
-    Used by rerank_pool_with_v_initial to inject late-bound V_initial into the
-    unexposed-and-not-initial-batch subset.
-
-    Args:
-        pool_ids: list of building IDs to rank.
-        v_initial_vector: 384-dim float list or np.ndarray (Stage 2 product), or None.
-
-    Returns:
-        list of building IDs sorted by descending cosine similarity to v_initial.
-        If v_initial_vector is None or pool empty, returns pool_ids unchanged (list copy).
-    """
-    if v_initial_vector is None or not pool_ids:
-        return list(pool_ids)
-
-    v = np.asarray(v_initial_vector, dtype=np.float32)
-    v_norm = np.linalg.norm(v)
-    if v_norm == 0:
-        return list(pool_ids)  # zero vector — defensive pass-through
-    v = v / v_norm
-
-    # Fetch embeddings for pool_ids via the per-building cache (IMP-7 infrastructure).
-    # Already L2-normalized (see get_pool_embeddings docstring / code).
-    embeddings = get_pool_embeddings(pool_ids)  # dict: canonical_bld_id -> np.ndarray (normalized)
-
-    similarities = []
-    for pid in pool_ids:
-        emb = embeddings.get(pid)
-        if emb is None:
-            similarities.append((pid, -1.0))  # missing embedding -> bottom of list
-            continue
-        # emb is already L2-normalized from get_pool_embeddings; no need to re-normalize
-        sim = float(np.dot(v, emb))
-        similarities.append((pid, sim))
-
-    similarities.sort(key=lambda x: x[1], reverse=True)
-    return [pid for pid, _ in similarities]
-
-
-def compute_dpp_topk(cards, like_vectors, k, q_override=None):
-    """
-    Topic 04 (b): DPP greedy MAP at session-final top-K.
-
-    Wilhelm 2018 L-ensemble kernel:
-        L_ii = q_i^2
-        L_ij = alpha * q_i * q_j * <v_i, v_j>   (i != j)
-    where q_i = max centroid cosine in [0.4, 0.95] (standalone Topic 04).
-    alpha = RC['dpp_alpha'], clamped to [0, 1].
-
-    Chen 2018 Cholesky-incremental greedy MAP:
-        O(N * k^2) time; maintains d_i^2 residual variance per candidate.
-
-    `cards` is a list of ImageCard dicts (from _row_to_card); embeddings are
-    fetched via get_pool_embeddings to avoid KeyError (cards have no 'embedding').
-
-    q_override: optional dict {canonical_bld_id: float} of pre-computed quality scores.
-    When provided (Option alpha composition with Topic 02 RRF fusion), these scores
-    are used directly as q_i without any centroid computation. The scores must already
-    be min-max rescaled to [0.01, 1.0] by the caller (Investigation 14 §q derivation).
-    The [0.4, 0.95] clip is intentionally bypassed for q_override — clip would destroy
-    the RRF-fused signal that the rescaling was meant to preserve.
-
-    Returns list of canonical_bld_id strings (length <= k).
-    Falls back to q-descending order on any exception; q is computed first so
-    the fallback is always quality-ordered, not just input order.
-    """
-    import logging
-    logger = logging.getLogger(__name__)
-
-    alpha = float(RC.get('dpp_alpha', 1.0))
-    alpha = max(0.0, min(1.0, alpha))   # clamp to [0,1] — Wilhelm PSD requirement
-    eps = float(RC.get('dpp_singularity_eps', 1e-9))
-
-    if not cards:
-        return []
-
-    ids = [c['canonical_bld_id'] for c in cards]
-    n = len(ids)
-
-    if n <= k:
-        return ids[:]
-
-    # --- Phase 1: fetch embeddings and compute quality scores q ---
-    # Done before the main try-block so the fallback can still be q-sorted.
-    q = None
-    try:
-        pool_embs = get_pool_embeddings(ids)
-        # Preserve original order; skip any id with missing embedding
-        valid_ids = [bid for bid in ids if bid in pool_embs]
-        if len(valid_ids) <= k:
-            # Not enough embeddable candidates for DPP — return what we have
-            return valid_ids[:]
-
-        V = np.array([pool_embs[bid] for bid in valid_ids], dtype=np.float64)
-        norms = np.linalg.norm(V, axis=1, keepdims=True)
-        norms = np.where(norms < 1e-12, 1.0, norms)
-        V = V / norms
-
-        if q_override is not None:
-            # Option alpha composition: use caller-provided RRF-rescaled scores.
-            # Bypass the [0.4, 0.95] clip — scores are already in [0.01, 1.0].
-            q = np.array([q_override.get(bid, 0.5) for bid in valid_ids], dtype=np.float64)
-        elif like_vectors:
-            centroids, _ = compute_taste_centroids(like_vectors, round_num=0)
-            C = np.array(centroids, dtype=np.float64)
-            cn = np.linalg.norm(C, axis=1, keepdims=True)
-            cn = np.where(cn < 1e-12, 1.0, cn)
-            C = C / cn
-            cosines = V @ C.T                        # (n_valid, n_centroids)
-            q = cosines.max(axis=1)
-            q = np.clip(q, 0.4, 0.95)
-        else:
-            q = np.ones(len(valid_ids), dtype=np.float64) * 0.7
-            q = np.clip(q, 0.4, 0.95)
-    except Exception as exc:
-        logger.warning("compute_dpp_topk: embedding/q phase failed (%s) — falling back", exc)
-        return ids[:k]
-
-    # --- Phase 2: DPP greedy MAP ---
-    nv = len(valid_ids)
-    try:
-        S = V @ V.T                                   # (nv, nv) cosine similarity
-        L = np.outer(q, q) * (alpha * S + (1.0 - alpha) * np.eye(nv))
-
-        d = np.diag(L).copy()
-        c_mat = np.zeros((k, nv), dtype=np.float64)  # Cholesky columns
-
-        selected_idx = []
-        valid_mask = np.ones(nv, dtype=bool)
-
-        for t in range(k):
-            scores = np.where(valid_mask, d, -np.inf)
-            best = int(np.argmax(scores))
-            if d[best] < eps:
-                break                                 # singularity: stop early
-
-            selected_idx.append(best)
-            valid_mask[best] = False
-
-            if t < k - 1:
-                e_t = L[:, best].copy()
-                if t > 0:
-                    e_t -= c_mat[:t, best] @ c_mat[:t, :]
-
-                sqrt_d = np.sqrt(max(d[best], eps))
-                c_mat[t, :] = e_t / sqrt_d
-
-                d -= c_mat[t, :] ** 2
-                d = np.maximum(d, 0.0)
-
-        # Pad remaining slots by q-descending order if early-stopped
-        if len(selected_idx) < k:
-            remaining = [i for i in range(nv) if i not in set(selected_idx)]
-            remaining.sort(key=lambda i: -q[i])
-            selected_idx += remaining[:k - len(selected_idx)]
-
-        return [valid_ids[i] for i in selected_idx[:k]]
-
-    except Exception as exc:
-        logger.warning("compute_dpp_topk: DPP phase failed (%s) — falling back to q-sort", exc)
-        order = sorted(range(nv), key=lambda i: -q[i])
-        return [valid_ids[i] for i in order[:k]]
 
 
 def compute_user_taste_vector(profile):

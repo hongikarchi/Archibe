@@ -256,7 +256,7 @@ class _NormalizedResponse:
     """BACK-LLM-PROVIDER-1: wraps an OpenAI ChatCompletion to match the small
     surface of a google-genai GenerateContentResponse that callers actually
     read (grepped against every usage_metadata/.text access in
-    generation.py / rerank.py):
+    generation.py):
 
       .text                                -> choices[0].message.content
       .usage_metadata.prompt_token_count       -> usage.prompt_tokens
@@ -296,7 +296,7 @@ def _translate_contents_to_messages(contents, config):
     into an OpenAI chat `messages` list.
 
     Accepts:
-      - a plain string (single user turn -- the shape generation.py/rerank.py pass)
+      - a plain string (single user turn -- the shape generation.py passes)
       - a list of google.genai types.Content (a multi-turn history),
         each with .role ('user'|'model') and .parts[*].text
 

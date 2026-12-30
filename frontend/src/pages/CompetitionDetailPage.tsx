@@ -53,7 +53,7 @@ function myVectorFrom(profile): number[] | null {
   return v.every(n => Number.isFinite(n)) ? v : null
 }
 
-export default function CompetitionDetailPage({ onLogout }) {
+export default function CompetitionDetailPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { t, language } = useTranslation()
@@ -141,7 +141,7 @@ export default function CompetitionDetailPage({ onLogout }) {
   const chrome = (
     <>
       <PageTopControls
-        onLogout={onLogout}
+        refreshDisabled={pending}
         leading={(
           <PageBackButton
             inline

@@ -65,11 +65,11 @@ function IconSearch() {
 }
 
 /* ── Page chrome ────────────────────────────────────────────────────────── */
-export function ResultsStage({ onLogout, onBack, children }: { onLogout?: () => void; onBack?: () => void; children?: ReactNode }) {
+export function ResultsStage({ onBack, children }: { onBack?: () => void; children?: ReactNode }) {
   const { width, height } = useCardSize()
   return (
     <div className={s.page}>
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={onBack} />} />
+      <PageTopControls leading={<PageBackButton inline onClick={onBack} />} />
       <PageLogoHeader padding="0 0 6px" marginBottom={8} />
       <div className={s.stage} style={{ '--cw': `${width}px`, '--ch': `${height}px` } as CSSProperties}>
         {children}

@@ -518,7 +518,6 @@ export default function App() {
 
   const sharedLayoutProps = {
     userId,
-    onLogout: handleLogout,
     activeProject,
     activeProjectId,
     currentCard,
@@ -582,10 +581,10 @@ export default function App() {
           </ProtectedRoute>
         }>
           <Route index element={<Navigate to="/search" replace />} />
-          <Route path="discovery" element={<DiscoveryPage showToast={setGlobalToast} onLogout={handleLogout} />} />
+          <Route path="discovery" element={<DiscoveryPage showToast={setGlobalToast} />} />
           <Route path="search" element={
             <TasteStartPage
-              onStartTaste={handleStartTaste} onLogout={handleLogout} showToast={setGlobalToast}
+              onStartTaste={handleStartTaste} showToast={setGlobalToast}
               reentry={tempCompletedProject ? (
                 // Re-entry banner — rendered in TasteStartPage's flow (empty state only).
                 <ReportReentryBanner
@@ -608,34 +607,34 @@ export default function App() {
           <Route path="library/:folderId" element={<Navigate to="/user/me" replace />} />
           <Route path="user/me" element={<UserProfilePage {...sharedLayoutProps} />} />
           <Route path="user/:userId" element={<UserProfilePage {...sharedLayoutProps} />} />
-          <Route path="result/:sessionId" element={<ResultsPage projects={projects} setProjects={setProjects} onReportGenerated={handleReportGenerated} awaitSwipesSettled={awaitSwipesSettled} settleWait={settleWait} getPendingLikeCards={getPendingLikeCards} onLogout={handleLogout} onRequestSave={handleRequestSave} />} />
-          <Route path="buildings/:buildingId" element={<BuildingDetailPage onLogout={handleLogout} />} />
-          <Route path="board/:boardId" element={<BoardRoute onResume={handleResumeProject} onLogout={handleLogout} />} />
+          <Route path="result/:sessionId" element={<ResultsPage projects={projects} setProjects={setProjects} onReportGenerated={handleReportGenerated} awaitSwipesSettled={awaitSwipesSettled} settleWait={settleWait} getPendingLikeCards={getPendingLikeCards} onRequestSave={handleRequestSave} />} />
+          <Route path="buildings/:buildingId" element={<BuildingDetailPage />} />
+          <Route path="board/:boardId" element={<BoardRoute onResume={handleResumeProject} />} />
           {/* Legacy URL: the report now lives on /board/:boardId (state kept for the post-save toast). */}
           <Route path="board/:boardId/report" element={<BoardReportRedirect />} />
-          <Route path="upload" element={<UploadWorkPage onLogout={handleLogout} />} />
+          <Route path="upload" element={<UploadWorkPage />} />
           <Route path="my/liked-offices" element={<Navigate to="/user/me" replace />} />
-          <Route path="architects/:architectId" element={<ArchitectProfilePage onLogout={handleLogout} />} />
-          <Route path="notifications" element={<NotificationInboxScreen onLogout={handleLogout} />} />
-          <Route path="assessment" element={<AssessmentPage onLogout={handleLogout} />} />
-          <Route path="people" element={<PeopleDiscoveryPage onLogout={handleLogout} />} />
+          <Route path="architects/:architectId" element={<ArchitectProfilePage />} />
+          <Route path="notifications" element={<NotificationInboxScreen />} />
+          <Route path="assessment" element={<AssessmentPage />} />
+          <Route path="people" element={<PeopleDiscoveryPage />} />
           {/* FRONT-MESSAGES-TAB-1 — 메시지 탭. /messages = 받은 요청 + 대화 목록,
               /messages/:conversationId = 대화. 같은 페이지가 둘 다 렌더한다. */}
-          <Route path="messages" element={<MessagesPage onLogout={handleLogout} />} />
-          <Route path="messages/:conversationId" element={<MessagesPage onLogout={handleLogout} />} />
+          <Route path="messages" element={<MessagesPage />} />
+          <Route path="messages/:conversationId" element={<MessagesPage />} />
           {/* FRONT-COMP-PROTO-1 — 공모전 팀빌딩 프로토타입. Social 탭의 두 번째
               세그먼트. 목 데이터 + localStorage 만 쓰며 백엔드가 없다. */}
-          <Route path="competitions" element={<CompetitionListPage onLogout={handleLogout} />} />
-          <Route path="competitions/:competitionId" element={<CompetitionDetailPage onLogout={handleLogout} />} />
+          <Route path="competitions" element={<CompetitionListPage />} />
+          <Route path="competitions/:competitionId" element={<CompetitionDetailPage />} />
           <Route path="settings" element={<SettingsPage onLogout={handleLogout} />}>
-            <Route path="edit-profile" element={<EditProfileScreen onLogout={handleLogout} />} />
-            <Route path="account" element={<AccountScreen onLogout={handleLogout} onAccountDeleted={handleAccountDeleted} />} />
-            <Route path="notifications" element={<NotificationsScreen onLogout={handleLogout} />} />
-            <Route path="appearance" element={<AppearanceScreen onLogout={handleLogout} />} />
+            <Route path="edit-profile" element={<EditProfileScreen />} />
+            <Route path="account" element={<AccountScreen onAccountDeleted={handleAccountDeleted} />} />
+            <Route path="notifications" element={<NotificationsScreen />} />
+            <Route path="appearance" element={<AppearanceScreen />} />
           </Route>
           {/* ADMIN-DASH-1: operator dashboard + DB Check (URL / Settings entry, no TabBar link) */}
           <Route path="admin" element={<AdminGate />}>
-            <Route index element={<AdminPage onLogout={handleLogout} />} />
+            <Route index element={<AdminPage />} />
             <Route path="db-check" element={<DbCheckPage />} />
           </Route>
           <Route path="db-check" element={<Navigate to="/admin/db-check" replace />} />

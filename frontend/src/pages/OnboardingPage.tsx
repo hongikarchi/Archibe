@@ -155,7 +155,7 @@ export default function OnboardingPage() {
 
   return (
     <div className={styles.page} style={pageStyle}>
-      <PageTopControls />
+      <PageTopControls showPreferences />
       <PageLogoHeader style={{ position: 'absolute', top: 0, left: 0 }} />
       <main style={mainStyle}>
         <form onSubmit={handleSubmit} className={styles.cardIn} style={cardStyle}>

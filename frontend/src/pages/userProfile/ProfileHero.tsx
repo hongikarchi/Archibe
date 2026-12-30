@@ -59,6 +59,8 @@ interface ProfileHeroProps {
   onSelectTab: (tab: string) => void
   isMe?: boolean
   onAvatarUpdated?: (user: any) => void
+  /** Avatar upload in flight (top-bar refresh waits for it). */
+  onUploadingChange?: (uploading: boolean) => void
 }
 
 export default function ProfileHero({
@@ -69,8 +71,10 @@ export default function ProfileHero({
   // Avatar upload props (owner-only)
   isMe,
   onAvatarUpdated,
+  onUploadingChange,
 }: ProfileHeroProps) {
   const [uploading, setUploading] = useState(false)
+  useEffect(() => { onUploadingChange?.(uploading) }, [uploading, onUploadingChange])
   const [uploadError, setUploadError] = useState(null)
   const [roleOptions, setRoleOptions] = useState([])
   const [imgFailed, setImgFailed] = useState(false)

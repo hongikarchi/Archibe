@@ -101,7 +101,7 @@ class TestFeed:
         item = next(i for i in r.data['results'] if i['board_id'] == str(b.pk))
         assert set(item) == {
             'board_id', 'board_name', 'user_id', 'display_name', 'handle', 'avatar_url',
-            'type_code', 'distance', 'is_me', 'is_reacted', 'reaction_count', 'updated_at',
+            'type_code', 'distance', 'is_me', 'is_reacted', 'reaction_count', 'persona_arch', 'updated_at',
         }
         assert item['board_name'] == 'Their Board'
         assert item['user_id'] == ou.id

@@ -39,9 +39,14 @@
   position: absolute;
   left: 50%;
   bottom: calc(var(--ground) * -35cqh);
-  width: min(var(--arch), 92cqh);
+  /* A head part above the crown (--head-rise) takes a smaller arch, so it stays in the sky. */
+  width: min(var(--arch), calc(92cqh / var(--head-rise, 1)));
   transform: translateX(-50%);
 }
+
+/* Arch and shadow move left to make room for the thing beside the arch:
+ * 8% of the scene, what the approved mockup shows. */
+.beside .stand { left: 42%; }
 
 .shadow {
   position: absolute;
@@ -57,15 +62,6 @@
 .arch {
   position: relative;
   display: block;
-}
-
-/* The example pictures leave room around the arch for grass, flowers and chimneys. */
-.sample {
-  position: relative;
-  display: block;
-  width: 150%;
-  max-width: none;
-  margin-left: -25%;
 }
 
 .floor {

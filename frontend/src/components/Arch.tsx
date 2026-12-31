@@ -1,24 +1,34 @@
 import { useId } from 'react'
 import type { CSSProperties } from 'react'
 import s from './Arch.module.css'
+import { ArchBodyPattern, ArchHeadPart, ArchSidePart } from './archParts.tsx'
+import { archColorsOf } from '../utils/personaArch.ts'
+import type { PersonaArch } from '../utils/personaArch.ts'
 
 /*
  * Arch — the one place that draws the character (DESIGN.md §8.12, colors §1.5).
- * Everyone gets the same picture for now; it will be swapped later, so callers
- * never pass colors or materials.
+ * Without `parts` it is the basic arch. With the parts of a persona arch (validated by
+ * readPersonaArch) the body, head part and side object come from archParts.tsx; callers
+ * never pass colors.
  */
 interface ArchProps {
   size: number | string // width: px, or a CSS length such as '100%'
   mood?: 'open' | 'happy' | 'flat'
   onDark?: boolean // grey body, dark themes only
+  parts?: PersonaArch | null
   still?: boolean
   title?: string // only when the arch is the sole content
   className?: string
   style?: CSSProperties
 }
 
-export default function Arch({ size, mood = 'open', onDark = false, still = false, title, className, style }: ArchProps) {
+export default function Arch({ size, mood = 'open', onDark = false, parts = null, still = false, title, className, style }: ArchProps) {
   const titleId = useId()
+  const clipId = `arch-${useId().replace(/:/g, '')}`
+  // The body of a persona arch other than 'basic': patterned, without an outline.
+  const patterned = parts && parts.body !== 'basic' ? parts : null
+  const colors = patterned ? archColorsOf(patterned) : null
+  const paint = colors ? { '--arch-window': colors.win, '--arch-eyes': colors.eye } : null
   return (
     <svg
       viewBox="4 3.9 16 16.2"
@@ -29,12 +39,24 @@ export default function Arch({ size, mood = 'open', onDark = false, still = fals
       role={title ? 'img' : undefined}
       aria-labelledby={title ? titleId : undefined}
       aria-hidden={title ? undefined : true}
-      className={[s.arch, onDark ? s.onDark : '', still ? s.still : '', className].filter(Boolean).join(' ')}
-      style={typeof size === 'number' ? style : { width: size, height: 'auto', ...style }}
+      className={[s.arch, onDark && !patterned ? s.onDark : '', still ? s.still : '', className].filter(Boolean).join(' ')}
+      style={{ ...(typeof size !== 'number' && { width: size, height: 'auto' }), ...paint, ...style } as CSSProperties}
     >
       {title && <title id={titleId}>{title}</title>}
       <g className={s.walker}>
-        <path className={s.body} d="M4.5 19.5V12a7.5 7.5 0 0 1 15 0v7.5h-3.75v-3h-7.5v3z" strokeWidth=".9" strokeLinejoin="round" />
+        {parts && <ArchHeadPart parts={parts} behind />}
+        {patterned ? (
+          <>
+            <clipPath id={clipId}><path d="M4.05 19.95V12a7.95 7.95 0 0 1 15.9 0v7.95h-4.65v-3h-6.6v3z" /></clipPath>
+            <g clipPath={`url(#${clipId})`}>
+              <rect x="3" y="3" width="18" height="18" fill={colors.base} />
+              <ArchBodyPattern body={patterned.body} color={patterned.color} />
+            </g>
+          </>
+        ) : (
+          <path className={s.body} d="M4.5 19.5V12a7.5 7.5 0 0 1 15 0v7.5h-3.75v-3h-7.5v3z" strokeWidth=".9" strokeLinejoin="round" />
+        )}
+        {parts && <ArchHeadPart parts={parts} behind={false} />}
         <path className={s.window} d="M8.25 13.5h7.5V12a3.75 3.75 0 0 0-7.5 0z" strokeWidth=".7" strokeLinejoin="round" />
         {mood === 'open' && (
           <g className={s.eyesOpen}>
@@ -49,6 +71,8 @@ export default function Arch({ size, mood = 'open', onDark = false, still = fals
           <path className={s.eyesLine} d="M9.9 11.5h1.5M12.6 11.5h1.5" strokeWidth=".6" strokeLinecap="round" />
         )}
       </g>
+      {/* Outside the walker: the thing stays put while the arch walks. */}
+      {parts?.side && <ArchSidePart side={parts.side} />}
     </svg>
   )
 }

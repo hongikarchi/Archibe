@@ -65,6 +65,8 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
                   ...p,
                   finalReport: data.final_report,
                   ...(data.axis_scores ? { axisScores: data.axis_scores } : {}),
+                  // The new report's arch, even when it is null.
+                  personaArch: data.persona_arch ?? null,
                 }
               : p
           )))
@@ -88,18 +90,25 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
 
   // Boards reloaded via the owner list endpoint carry finalReport but no
   // axis_scores (the list defers it). Fetch the detail once and merge it in so
-  // the spectrum isn't rendered as all no-evidence.
+  // the spectrum isn't rendered as all no-evidence. A board stored on this device
+  // before persona arches has no personaArch at all: the same fetch brings it. The report
+  // comes along, so text and arch are never from two different reports.
   const axisFetchedRef = useRef(null)
-  const needsAxisScores = !!(project?.finalReport && !project?.axisScores && backendId)
+  const needsDetail = !!(project?.finalReport && (!project?.axisScores || project?.personaArch === undefined) && backendId)
   useEffect(() => {
-    if (!needsAxisScores || axisFetchedRef.current === backendId) return
+    if (!needsDetail || axisFetchedRef.current === backendId) return
     axisFetchedRef.current = backendId
     let cancelled = false
     getProject(backendId, { throwOnError: true }).then(data => {
-      if (cancelled || !data?.axis_scores) return
+      if (cancelled || !data) return
       setProjects(prev => prev.map(p => (
-        resolveProjectBackendId(p) === backendId && !p.axisScores
-          ? { ...p, axisScores: data.axis_scores }
+        resolveProjectBackendId(p) === backendId && (!p.axisScores || p.personaArch === undefined)
+          ? {
+              ...p,
+              ...(data.final_report ? { finalReport: data.final_report } : {}),
+              ...(data.axis_scores ? { axisScores: data.axis_scores } : {}),
+              personaArch: data.persona_arch ?? null,
+            }
           : p
       )))
     }).catch(err => {
@@ -112,7 +121,7 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
       // (only if still ours) to let the re-run fetch again.
       if (axisFetchedRef.current === backendId) axisFetchedRef.current = null
     }
-  }, [needsAxisScores, backendId, setProjects])
+  }, [needsDetail, backendId, setProjects])
 
   function handleReportRetry() {
     reportRepairRef.current = false

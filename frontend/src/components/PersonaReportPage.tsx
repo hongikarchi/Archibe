@@ -12,7 +12,7 @@ import PageBackButton from './PageBackButton.tsx'
 import s from './PersonaReportPage.module.css'
 import AiLabel from './AiLabel.tsx'
 import ArchScene from './ArchScene.tsx'
-import type { SampleArch } from '../utils/sampleArches.ts'
+import { describePersonaArch } from '../utils/personaArch.ts'
 
 /**
  * PersonaReportPage — the ONE shared persona report page (FULL-REPORT-UI-1, #445).
@@ -277,6 +277,7 @@ export function ArchitectsSection({ architects = [], onOpenArchitect }: { archit
  * Props:
  *   finalReport       object       - { persona_type, one_liner, description, pattern_paragraph, dominant_* }
  *   axisScores        object|null  - see TasteSpectrum
+ *   personaArch       unknown      - raw persona_arch: the scene's arch and the line under the name
  *   meta              { visibility, buildingCount, reactionCount, ownerLabel?, onOwner? }
  *                       (ownerLabel + onOwner render an "@handle ›" link in the meta row)
  *   likedBuildings    ImageCard[]  - liked-buildings row (hidden when empty)
@@ -291,11 +292,11 @@ export function ArchitectsSection({ architects = [], onOpenArchitect }: { archit
  *   titleSlot         ReactNode    - replaces the persona-name <h1> (owner rename input in edit mode)
  *   likedSlot         ReactNode    - replaces the liked-buildings row (owner edit grid)
  *   footerSlot        ReactNode    - rendered after the last section (owner: delete board)
- *   sample            SampleArch   - development only: example arch, same as on the social card
  */
 export interface PersonaReportBodyProps {
   finalReport?: FinalReport | null
   axisScores?: AxisScoresMap | null
+  personaArch?: unknown
   meta?: ReportMeta | null
   likedBuildings?: ReportBuildingCard[]
   recommendations?: ReportBuildingCard[]
@@ -308,14 +309,13 @@ export interface PersonaReportBodyProps {
   titleSlot?: ReactNode
   likedSlot?: ReactNode
   footerSlot?: ReactNode
-  sample?: SampleArch
 }
 
 export function PersonaReportBody({
-  finalReport, axisScores,
+  finalReport, axisScores, personaArch,
   meta, likedBuildings = [], recommendations = [], onOpenBuilding,
   architects = [], onOpenArchitect, topNotice = null, actionsSlot = null,
-  metaSlot = null, titleSlot = null, likedSlot = null, footerSlot = null, sample,
+  metaSlot = null, titleSlot = null, likedSlot = null, footerSlot = null,
 }: PersonaReportBodyProps) {
   const { t, language } = useTranslation()
   const rootRef = useRef<HTMLDivElement>(null)
@@ -330,6 +330,7 @@ export function PersonaReportBody({
   const report = localizeReport(finalReport || {}, language)
   const scores = axisScores || {}
   const legacy = isLegacyAxisScores(axisScores)
+  const archSentence = describePersonaArch(personaArch, language)
 
   const tags = [
     ...(report.dominant_programs || []),
@@ -350,8 +351,9 @@ export function PersonaReportBody({
           {t('detailB3.personaReportEyebrow')} <AiLabel />
         </p>
         {titleSlot || <h1 data-rv className={`${s.rv} ${s.name} ${s.personaName}`} style={delay(0.1)}>{report.persona_type}</h1>}
+        {archSentence && <p data-rv className={`${s.rv} ${s.archLine}`} style={delay(0.3)}>{archSentence}</p>}
         <div data-rv className={`${s.rv} ${s.sceneBox}`} style={delay(0.5)}>
-          <ArchScene sample={sample} />
+          <ArchScene arch={personaArch} />
         </div>
         {report.description && (
           <p data-rv className={`${s.rv} ${s.description}`} style={delay(0.65)}>{report.description}</p>

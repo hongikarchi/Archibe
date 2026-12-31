@@ -319,7 +319,7 @@ class PeopleDiscoveryView(APIView):
                 'project_id', 'name', 'updated_at', 'reaction_count',
                 'user_id', 'user__user_id', 'user__display_name',
                 'user__handle', 'user__avatar_url',
-                'user__personality__type_code',
+                'user__personality__type_code', 'persona_arch',
             )
         }
 
@@ -449,6 +449,7 @@ class PeopleDiscoveryView(APIView):
                 'is_me': r['user_id'] == requester_profile.pk,
                 'is_reacted': pid in reacted,
                 'reaction_count': r['reaction_count'],
+                'persona_arch': r['persona_arch'],
                 'updated_at': r['updated_at'].isoformat(),
             })
 

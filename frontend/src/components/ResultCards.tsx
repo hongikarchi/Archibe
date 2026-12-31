@@ -13,6 +13,7 @@ import PageTopControls from './PageTopControls.tsx'
 import PageBackButton from './PageBackButton.tsx'
 import type { SettlePhase } from '../utils/settleWait.ts'
 import ArchScene from './ArchScene.tsx'
+import { describePersonaArch } from '../utils/personaArch.ts'
 import rp from './PersonaReportPage.module.css'
 import s from './ResultCards.module.css'
 import AiLabel from './AiLabel.tsx'
@@ -147,10 +148,10 @@ export function ResultStateCard({ kind, onAction, actionLabel, title, body, hint
 }
 
 /* ── Small pieces ───────────────────────────────────────────────────────── */
-function Thumb() {
+function Thumb({ arch }: { arch: unknown }) {
   return (
     <div className={`${s.rv} ${s.thumb}`} style={{ '--d': '0s' } as CSSProperties}>
-      <ArchScene still archShare={0.6} />
+      <ArchScene still archShare={0.6} arch={arch} />
     </div>
   )
 }
@@ -158,7 +159,7 @@ function Thumb() {
 /* ── Cards ──────────────────────────────────────────────────────────────── */
 /**
  * Props
- *   project   the project (finalReport, axisScores)
+ *   project   the project (finalReport, axisScores, personaArch)
  *   backendId project UUID (report regeneration state)
  *   ctaLabel  closing-card CTA text
  *   onCta     () => void
@@ -166,6 +167,7 @@ function Thumb() {
 export interface ResultCardsProject {
   finalReport?: FinalReport | null
   axisScores?: AxisScoresMap | null
+  personaArch?: unknown
   [k: string]: unknown
 }
 
@@ -187,6 +189,8 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
   const report = localizeReport(project?.finalReport || {}, language)
   const axisScores = project?.axisScores || null
   const legacy = isLegacyAxisScores(axisScores)
+  const personaArch = project?.personaArch
+  const archSentence = describePersonaArch(personaArch, language)
 
   // The new report failed and `project` still holds the older one.
   const reportRegen = useReportRegenState(backendId)
@@ -309,19 +313,20 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           <article className={cardCls(1)}>
             <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')} <AiLabel /></p>
             <h2 className={`${s.rv} ${s.name}`} style={delay(0.1)}>{report.persona_type}</h2>
+            {archSentence && <p className={`${s.rv} ${s.archLine}`} style={delay(0.3)}>{archSentence}</p>}
             {report.description && (
               <p className={`${s.rv} ${s.desc}`} style={delay(0.45)}>{report.description}</p>
             )}
             <div className={`${s.rv} ${s.mainSlot}`} style={delay(0.6)}>
               <div className={`${rp.sceneBox} ${rp.sceneFill}`}>
-                <ArchScene archShare={0.45} />
+                <ArchScene archShare={0.45} arch={personaArch} />
               </div>
             </div>
           </article>
 
           {/* 3 — closing */}
           <article className={cardCls(2)}>
-            <Thumb />
+            <Thumb arch={personaArch} />
             <h2 className={`${s.rv} ${s.doneTitle}`} style={delay(0.1)}>{t('results.doneTitle')}</h2>
             <p className={`${s.rv} ${s.doneName}`} style={delay(0.2)}>{report.persona_type} <AiLabel short /></p>
             <p className={`${s.rv} ${s.doneBody}`} style={delay(0.3)}>{t('results.doneBody')}</p>

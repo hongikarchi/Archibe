@@ -121,6 +121,15 @@
   font-weight: var(--fw-bold);
   line-height: 1.2;
 }
+.archLine {
+  margin: 0 0 14px;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  letter-spacing: -0.01em;
+  line-height: 1.6;
+  word-break: keep-all;
+}
 .desc {
   margin: 0 0 18px;
   color: var(--color-text);

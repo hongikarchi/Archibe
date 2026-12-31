@@ -51,6 +51,7 @@ export interface ProfileBoard {
   visibility?: string
   building_count?: number
   has_report_image?: boolean
+  persona_arch?: unknown // read with utils/personaArch.ts
   cover_image_url?: string | null
   [k: string]: unknown
 }

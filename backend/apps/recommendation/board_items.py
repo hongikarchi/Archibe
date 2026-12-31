@@ -4,7 +4,7 @@
 # with .only() includes these (a missed column costs a query per row).
 # report_image is left out on purpose: see `_has_report_image` below.
 BOARD_ITEM_PROJECT_FIELDS = (
-    'project_id', 'name', 'liked_ids', 'created_at', 'visibility',
+    'project_id', 'name', 'liked_ids', 'created_at', 'visibility', 'persona_arch',
 )
 
 
@@ -63,6 +63,7 @@ def build_board_items(projects):
             'name':           p.name,
             'date':           p.created_at.isoformat(),
             'visibility':     p.visibility,
+            'persona_arch':   p.persona_arch,
             'building_count': building_count,
             'cover_image_url': cover_url,
             'thumbnails':     thumbnails,

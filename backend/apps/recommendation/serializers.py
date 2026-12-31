@@ -238,6 +238,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             'final_report',
             'report_stale',
             'axis_scores',
+            'persona_arch',
             'report_image',
             'report_image_mime',
             'conversation_history',
@@ -255,6 +256,8 @@ class ProjectSerializer(serializers.ModelSerializer):
             'analysis_report',
             'final_report',
             'axis_scores',
+            # Not owner-only: it says nothing beyond the public liked buildings.
+            'persona_arch',
             'report_image',
             'report_image_mime',
             'raw_query',

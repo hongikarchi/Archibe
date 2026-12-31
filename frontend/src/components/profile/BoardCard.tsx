@@ -67,7 +67,7 @@ export default function BoardCard({
       }}
       style={{ boxShadow: isSelected ? '0 0 0 3px var(--accent-1)' : 'none' }}
     >
-      <ArchScene still archShare={0.6} groundShare={0.33} floorMin={104}>
+      <ArchScene still arch={board.persona_arch} archShare={0.6} groundShare={0.33} floorMin={104}>
         <div className={scene.plate}>
           <h2 className={scene.plateTitle}>{board.name}</h2>
           <p className={scene.plateMeta}>{meta}</p>

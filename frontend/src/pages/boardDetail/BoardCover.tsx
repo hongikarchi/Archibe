@@ -155,6 +155,7 @@ function OwnerChips({ chips }: { chips: OwnerChipsConfig }) {
 }
 
 interface BoardCoverProps {
+  arch?: unknown // raw persona_arch of the board
   aiTitle?: boolean
   title?: ReactNode
   meta?: ReactNode
@@ -170,7 +171,7 @@ interface BoardCoverProps {
 }
 
 export default function BoardCover({
-  aiTitle = false, title, meta, rightSlot,
+  arch, aiTitle = false, title, meta, rightSlot,
   titleEditable = false, titleDraft = '', onTitleDraftChange, onTitleCommit, onTitleCancel,
   titleSaving = false, titleLabel,
   ownerChips = null,
@@ -186,7 +187,7 @@ export default function BoardCover({
         overflow: 'hidden',
       }}
     >
-      <ArchScene archShare={0.3}>
+      <ArchScene arch={arch} archShare={0.3}>
         <div className={scene.plate} style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ minWidth: 0, flex: titleEditable ? 1 : undefined }}>
           {aiTitle && <AiLabel style={{ marginBottom: 6, background: 'var(--scene-chip)', color: 'var(--scene-muted)' }} />}

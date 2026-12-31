@@ -33,7 +33,6 @@ import { useTranslation } from '../i18n/index.ts'
 import { atHandle } from '../utils/userIdentity.ts'
 import styles from './BoardSocialCard.module.css'
 import ArchScene from './ArchScene.tsx'
-import { sampleArch } from '../utils/sampleArches.ts'
 import scene from './ArchScene.module.css'
 
 function HeartIcon({ size }: { size: number }) {
@@ -106,7 +105,7 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
     >
       {!expanded && (
         <div className={styles.frame}>
-          <ArchScene still sample={sampleArch(id)} archShare={0.6} groundShare={0.33} floorMin={104}>
+          <ArchScene still arch={board.persona_arch} archShare={0.6} groundShare={0.33} floorMin={104}>
             <div className={scene.plate}>
               <h2 className={scene.plateTitle}>{title}</h2>
               {ownerLabel && <p className={scene.plateMeta}>{ownerLabel}</p>}
@@ -174,9 +173,9 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
             )}
             {report?.status === 'ready' && reportData && (
               <PersonaReportBody
-                sample={sampleArch(id)}
                 finalReport={reportData.finalReport}
                 axisScores={reportData.axisScores}
+                personaArch={reportData.personaArch}
                 meta={{
                   visibility: 'public',
                   buildingCount: reportData.likedBuildings.length,

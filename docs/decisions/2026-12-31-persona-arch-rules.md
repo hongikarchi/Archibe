@@ -92,13 +92,44 @@ Healthcare와 Other에는 소품이 없다.
 
 평균은 2026-12-31 개발용 건물 데이터(공개 가능한 36,864개) 기준이다. 건물 데이터가 크게 바뀌면 다시 계산한다.
 
-## 5. 설명 한 줄
-소품이 있으면 뒤에 붙인다: "유리로 된 몸통에 성곽이 있고, 옆에 스탠드 조명을 둔 아치예요."
+## 5. 설명 문구
+생김새가 아니라 **왜 그렇게 생겼는지**를 말한다 (2026-12-31 사용자 최종 승인). AI는 쓰지 않는다. 리포트 이름 아래, 결과 카드, 공유 문구에 쓴다.
 
-그림과 같은 부품으로 만든다. 리포트 이름 아래와 공유 문구에 쓴다.
-- "돌을 쌓은 몸통에 흘러내린 덩굴 정원이 있는 아치예요." / "An arch with a stone body and a hanging vine garden."
-- "콘크리트 몸통의 아치예요." / "An arch with a concrete body."
-- 전체 문구는 화면 코드의 `personaArchSentence`.
+- 몸통 문구 + 빈칸 하나 + 소품 문구. 소품이 없으면 몸통 문구만.
+- 머리는 말하지 않는다. 기본 아치는 문구가 없다.
+- 재료는 "유독"이라고 쓴다. 몸통은 평균과 비교해서 고르므로 "가장 많이"는 사실과 다를 수 있다.
+- 공유하면 다른 사람도 읽으므로 "당신"이라고 쓰지 않는다.
+- `plaster`는 회벽을 좋아한 경우와 뚜렷한 재료가 없는 경우에 같은 문구를 쓴다.
+- 자르거나 말줄임하지 않는다.
+
+| 부품 | ko | en |
+|---|---|---|
+| `wood` | 나무를 유독 좋아해서 나무 옷을 입었어요. | Extra fond of wood, so it wears a wooden coat. |
+| `stone` | 돌을 유독 좋아해서 돌을 차곡차곡 쌓았어요. | Extra fond of stone, so it's stacked stone by stone. |
+| `brick` | 벽돌을 유독 좋아해서 한 장씩 쌓아 올렸어요. | Extra fond of brick, so it's laid brick by brick. |
+| `earth` | 흙을 유독 좋아해서 흙을 꾹꾹 다졌어요. | Extra fond of earth, so it's pressed layer by layer. |
+| `concrete` | 콘크리트를 유독 좋아해서 단단하게 굳혔어요. | Extra fond of concrete, so it set good and solid. |
+| `glass` | 유리를 유독 좋아해서 투명하게 반짝여요. | Extra fond of glass, so it sparkles crystal clear. |
+| `metal` | 금속을 유독 좋아해서 금속 갑옷을 입었어요. | Extra fond of metal, so it wears metal armor. |
+| `plaster` | 여러 재료를 두루 좋아해서 하얀 벽을 골랐어요. | Fond of all kinds of materials, so it chose a white wall. |
+| `sunny` | 인공 재료와 활기찬 쪽에 끌려서 노란색이 됐어요. | Drawn to the man-made and lively, so it turned yellow. |
+| `mint` | 인공 재료와 차분한 쪽에 끌려서 민트색이 됐어요. | Drawn to the man-made and calm, so it turned mint. |
+| `coral` | 실험적이고 활기찬 쪽에 끌려서 산호색이 됐어요. | Drawn to the experimental and lively, so it turned coral. |
+| `violet` | 실험적이고 차분한 쪽에 끌려서 보라색이 됐어요. | Drawn to the experimental and calm, so it turned violet. |
+
+| 부품 | ko | en |
+|---|---|---|
+| `mailbox` | 집을 유난히 많이 골라서 우편함을 세웠어요. | Picks homes again and again, so it put up a mailbox. |
+| `easel` | 전시관을 자주 골라서 그림을 놓았어요. | Often picks museums, so it set out a painting. |
+| `suitcase` | 호텔이나 식당을 자주 골라서 여행 가방을 챙겼어요. | Often picks hotels or restaurants, so it packed a suitcase. |
+| `books` | 학교 건물을 자주 골라서 책을 쌓아 뒀어요. | Often picks schools, so it piled up some books. |
+| `lamp` | 사무실을 자주 골라서 스탠드를 켜 뒀어요. | Often picks offices, so it left a lamp on. |
+| `bench` | 함께 쓰는 곳을 자주 골라서 벤치를 놓았어요. | Often picks places we share, so it set out a bench. |
+| `ball` | 운동하는 곳을 자주 골라서 공을 가져왔어요. | Often picks places for sports, so it brought a ball. |
+| `bell` | 기도하는 곳을 자주 골라서 종을 달았어요. | Often picks places of prayer, so it hung a bell. |
+| `cone` | 역이나 다리를 자주 골라서 교통 콘을 세웠어요. | Often picks stations or bridges, so it put out a traffic cone. |
+| `plant` | 공원을 자주 골라서 작은 나무를 심었어요. | Often picks parks, so it planted a small tree. |
+| `streetlamp` | 복합 건물을 자주 골라서 가로등을 켰어요. | Often picks mixed-use buildings, so it lit a street lamp. |
 
 ## 6. 예전 리포트와 다시 만들기
 - 예전 리포트에도 같은 규칙으로 준다. AI 호출은 없다.

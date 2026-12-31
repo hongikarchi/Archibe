@@ -108,6 +108,7 @@
   color: var(--color-text-muted);
   font-size: var(--fs-body);
   line-height: 1.55;
+  text-wrap: pretty; /* no single word alone on the last line */
 }
 .legacy {
   margin: 8px 0 0;

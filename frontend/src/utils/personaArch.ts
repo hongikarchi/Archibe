@@ -1,7 +1,7 @@
 /**
  * utils/personaArch.ts
  * The `persona_arch` value of a board (persona arch, issue #641): validation, scene colors
- * and the one-sentence description. The server decides the parts by rule; a value this
+ * and the short description. The server decides the parts by rule; a value this
  * file does not understand draws the basic arch.
  */
 import { ARCH_BODIES, ARCH_HEAD_RISE, ARCH_PALETTES } from '../components/archColors.ts'
@@ -49,25 +49,15 @@ export function sceneOf(parts: PersonaArch): { sky: string; ground: string; shad
   return { sky, ground, shadow }
 }
 
-/* Korean particle: a final consonant takes the first form. */
-const particle = (word: string, closed: string, open: string) =>
-  word + ((word.charCodeAt(word.length - 1) - 0xAC00) % 28 > 0 ? closed : open)
-
+/** Why the arch looks as it does: a body text, then a side text. The head is not mentioned. */
 export function personaArchSentence(parts: PersonaArch, language: string): string {
-  const lang = language === 'en' ? 'en' : 'ko'
-  const words = locales[lang].personaArch
+  if (parts.body === 'basic') return ''
+  const words = locales[language === 'en' ? 'en' : 'ko'].personaArch
   const body = parts.body === 'color' ? words.colorBody[parts.color] : words.body[parts.body]
-  let head = parts.head ? words.head[parts.head] : ''
-  let side = parts.side ? words.side[parts.side] : ''
-  if (lang === 'ko') {
-    if (head) head = particle(head, '이', '가')
-    if (side) side = particle(side, '을', '를')
-  }
-  const key = head && side ? 'headAndSide' : head ? 'headOnly' : side ? 'sideOnly' : 'bodyOnly'
-  return words.sentence[key].replace('{body}', body).replace('{head}', head).replace('{side}', side)
+  return parts.side ? `${body} ${words.side[parts.side]}` : body
 }
 
-/** Description of a raw `persona_arch` value; '' when there is no persona arch. */
+/** Description of a raw `persona_arch` value; '' for the basic arch. */
 export function describePersonaArch(value: unknown, language: string): string {
   const parts = readPersonaArch(value)
   return parts ? personaArchSentence(parts, language) : ''

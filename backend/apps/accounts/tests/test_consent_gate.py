@@ -17,7 +17,6 @@ URLS = [
     '/api/v1/taste/recognize/',
     '/api/v1/analysis/sessions/',
     '/api/v1/projects/{project}/report/generate/',
-    '/api/v1/projects/{project}/report/generate-image/',
     '/api/v1/works/presign/',
     '/api/v1/works/',
 ]

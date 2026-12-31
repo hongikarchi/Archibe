@@ -55,7 +55,7 @@ NOISE = {
     ("POST", "/telemetry/image-load/"): {},
 }
 
-REPORT_BODY = {"persona_type": "Quiet Concrete", "one_liner": "Calm and heavy.",
+REPORT_BODY = {"persona_type": "Quiet Concrete",
                "description": "Made-up report.", "dominant_programs": [], "dominant_styles": [],
                "dominant_materials": []}
 

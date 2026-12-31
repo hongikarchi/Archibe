@@ -22,10 +22,9 @@ def take(kind):
 
 
 def counted_call(func, *args, **kwargs):
-    """Every paid text and image call passes here: count it, then make it.
+    """Every paid report and board-name call passes here: count it, then make it.
 
     A retry inside the call is not counted again.
     """
-    image_models = (settings.OPENAI_IMAGE_MODEL, settings.GEMINI_IMAGE_MODEL, settings.GEMINI_IMAGE_MODEL_FALLBACK)
-    take('image' if kwargs.get('model') in image_models else 'text')
+    take('text')
     return _gemini._retry_gemini_call(func, *args, **kwargs)

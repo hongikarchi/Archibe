@@ -1,5 +1,4 @@
-"""Board feed (/people/), per-board report image, liked-boards, reaction hardening."""
-import uuid
+"""Board feed (/people/), liked-boards, reaction hardening."""
 from datetime import timedelta
 
 import pytest
@@ -326,67 +325,6 @@ class TestFeed:
 
 
 # ---------------------------------------------------------------------------
-# Per-board image
-# ---------------------------------------------------------------------------
-
-@pytest.mark.django_db
-class TestBoardImage:
-    def url(self, pk):
-        return f'/api/v1/people/boards/{pk}/report-image/'
-
-    def test_public_ok(self, me):
-        _, other = _person('other')
-        b = _board(other, image='B64DATA')
-        r = _client(me[0]).get(self.url(b.pk))
-        assert r.status_code == 200
-        assert r.data == {'image_data': 'B64DATA', 'mime_type': 'image/png'}
-
-    def test_404_cases(self, me):
-        _, other = _person('other')
-        c = _client(me[0])
-        assert c.get(self.url(_board(other, visibility='private').pk)).status_code == 404
-        assert c.get(self.url(_board(other, image='').pk)).status_code == 404
-        assert c.get(self.url(_board(other, is_temp=True).pk)).status_code == 404
-        assert c.get(self.url(uuid.uuid4())).status_code == 404
-
-    def test_opted_out_owner_404(self, me):
-        _, hidden = _person('hidden', opt_in=False)
-        b = _board(hidden)
-        r = _client(me[0]).get(self.url(b.pk))
-        assert r.status_code == 404
-        assert r.data == {'detail': 'No public report image for this board.'}
-
-    @pytest.mark.parametrize('direction', ['i_block', 'they_block'])
-    def test_blocked_either_direction_404(self, me, direction):
-        _, mp = me[0], me[1]
-        _, o = _person('o')
-        from apps.messaging.models import Block
-        if direction == 'i_block':
-            Block.objects.create(blocker=mp, blocked=o)
-        else:
-            Block.objects.create(blocker=o, blocked=mp)
-        r = _client(me[0]).get(self.url(_board(o).pk))
-        assert r.status_code == 404
-        assert r.data == {'detail': 'No public report image for this board.'}
-
-    def test_own_board_while_opted_out_200(self):
-        user, prof = _person('solo', opt_in=False)
-        b = _board(prof, image='MINE')
-        r = _client(user).get(self.url(b.pk))
-        assert r.status_code == 200
-        assert r.data['image_data'] == 'MINE'
-
-    def test_old_per_user_route_gone(self, me):
-        assert _client(me[0]).get(f'/api/v1/people/{me[0].id}/report-image/').status_code == 404
-
-    def test_requires_auth(self, me):
-        from rest_framework.test import APIClient
-        _, other = _person('other')
-        b = _board(other)
-        assert APIClient().get(self.url(b.pk)).status_code in (401, 403)
-
-
-# ---------------------------------------------------------------------------
 # Liked boards
 # ---------------------------------------------------------------------------
 
@@ -422,7 +360,7 @@ class TestLikedBoards:
         item = r.data['items'][0]
         assert set(item) >= {
             'project_id', 'name', 'date', 'visibility', 'building_count',
-            'cover_image_url', 'thumbnails', 'has_report_image', 'report_image_url', 'owner',
+            'cover_image_url', 'thumbnails', 'owner',
         }
         assert item['owner']['user_id'] == o2.user_id
         assert item['owner']['display_name'] == o2.display_name
@@ -454,36 +392,19 @@ class TestLikedBoards:
         self._like(mp, _board(o2))
         assert _client(mu).get(LIKED).data['items'] == []
 
-    def test_has_report_image_flag_without_loading_column(self, me):
+    def test_image_column_is_never_loaded(self, me):
         mu, mp = me
         _, o = _person('o')
-        with_img = _board(o, 'with', image='BIGBASE64')
-        empty = _board(o, 'empty', image='')
-        none_img = _board(o, 'none', image=None)
-        self._like(mp, with_img, 1)
-        self._like(mp, empty, 2)
-        self._like(mp, none_img, 3)
+        self._like(mp, _board(o, 'with', image='BIGBASE64'))
         from django.db import connection
         from django.test.utils import CaptureQueriesContext
         with CaptureQueriesContext(connection) as ctx:
             r = _client(mu).get(LIKED)
-        # The base64 column must never be SELECTed. The has-image flag is an EXISTS
-        # subquery that only *filters* on report_image (IS NOT NULL / <> ''), so
-        # ignore those comparison uses and flag any other reference (select list).
-        import re
-        selected = re.compile(r'"report_image"(?!\s*(?:IS\b|<>|!=|=))')
         main = [q['sql'] for q in ctx.captured_queries if 'recommendation_project' in q['sql']]
         assert main, 'expected the liked-boards query to hit recommendation_project'
-        for sql in main:
-            assert not selected.search(sql), sql
-        by_id = {i['project_id']: i for i in r.data['items']}
-        a = by_id[str(with_img.pk)]
-        assert a['has_report_image'] is True
-        assert a['report_image_url'] == f'/api/v1/projects/{with_img.pk}/report-image/'
-        for b in (empty, none_img):
-            item = by_id[str(b.pk)]
-            assert item['has_report_image'] is False
-            assert item['report_image_url'] == ''
+        assert not any('"report_image' in sql for sql in main)
+        [item] = r.data['items']
+        assert 'has_report_image' not in item and 'report_image_url' not in item
 
     def test_query_count_independent_of_page_rows(self, me):
         from django.db import connection
@@ -631,31 +552,12 @@ class TestThrottleConfig:
         from django.conf import settings
         from rest_framework.throttling import UserRateThrottle
         from apps.social.views_people import (
-            PeopleBoardImageThrottle, PeopleBoardReportImageView,
             PeopleDiscoveryView, PeopleFeedThrottle,
         )
         rates = settings.REST_FRAMEWORK['DEFAULT_THROTTLE_RATES']
         assert issubclass(PeopleFeedThrottle, UserRateThrottle)
-        assert issubclass(PeopleBoardImageThrottle, UserRateThrottle)
         assert PeopleFeedThrottle.scope == 'people_feed' and 'people_feed' in rates
-        assert PeopleBoardImageThrottle.scope == 'people_board_image'
-        assert 'people_board_image' in rates
         assert PeopleFeedThrottle in PeopleDiscoveryView.throttle_classes
-        assert PeopleBoardImageThrottle in PeopleBoardReportImageView.throttle_classes
-
-    @pytest.mark.django_db
-    def test_image_endpoint_is_throttled(self, me, monkeypatch):
-        from rest_framework.throttling import SimpleRateThrottle
-        from apps.social.views_people import PeopleBoardImageThrottle
-        monkeypatch.setitem(SimpleRateThrottle.THROTTLE_RATES, 'people_board_image', '2/min')
-        _, o = _person('o')
-        b = _board(o)
-        c = _client(me[0])
-        url = f'/api/v1/people/boards/{b.pk}/report-image/'
-        assert c.get(url).status_code == 200
-        assert c.get(url).status_code == 200
-        assert c.get(url).status_code == 429
-        assert PeopleBoardImageThrottle.scope == 'people_board_image'
 
 
 # ---------------------------------------------------------------------------

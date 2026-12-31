@@ -36,13 +36,8 @@ from ._gemini import _get_client  # noqa: F401
 from .spend import counted_call as _retry_gemini_call  # noqa: F401  -- counts, then _gemini's retry
 from ._gemini import generate_content_with_fallback, _is_model_unavailable  # noqa: F401
 from ._gemini import _GEMINI_MAX_RETRIES, _GEMINI_RETRY_DELAY  # noqa: F401
-# BACK-LLM-PROVIDER-1: always-Gemini client for the image path (report_image.py
-# _gen_native) -- must stay accessible via the _svc facade for late-binding.
+# Always-Gemini client for the persona report text (report_text.py).
 from ._gemini import _get_gemini_client  # noqa: F401
-# BACK-LLM-PROVIDER-2: always-OpenAI client for the image path (report_image.py
-# _gen_native) when settings.LLM_IMAGE_PROVIDER='openai' -- same late-binding
-# facade requirement as _get_gemini_client above.
-from ._gemini import _get_openai_client  # noqa: F401
 
 # ---------------------------------------------------------------------------
 # vocab: BACK-PARSER-VOCAB-1 -- live DB vocabulary for the 5 grounded axes
@@ -50,14 +45,9 @@ from ._gemini import _get_openai_client  # noqa: F401
 from .vocab import get_axis_vocab, _VOCAB_SNAPSHOT  # noqa: F401
 
 # ---------------------------------------------------------------------------
-# report_text / report_image / board_name: persona report, persona image,
-# board name
+# report_text / board_name: persona report, board name
 # ---------------------------------------------------------------------------
 from .report_text import generate_persona_report  # noqa: F401
-from .report_image import (  # noqa: F401
-    generate_persona_image,
-    build_image_report_from_facts,
-)
 from .board_name import (  # noqa: F401
     _NAME_FILTER_PRIORITY,
     _sanitise_board_name,
@@ -98,7 +88,5 @@ __all__ = [
     # Public functions + constants
     'get_axis_vocab',
     'generate_persona_report',
-    'generate_persona_image',
-    'build_image_report_from_facts',
     'generate_taste_board_name',
 ]

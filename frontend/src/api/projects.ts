@@ -114,10 +114,6 @@ export async function generateReport(projectId, { regenerate = false, clientLike
   }))
 }
 
-export async function generateReportImage(projectId, { regenerate = false, jobId, timeoutMs }: { regenerate?: boolean, jobId?: string, timeoutMs?: number } = {}) {
-  return callApi('POST', `/projects/${projectId}/report/generate-image/`, regenerate ? { regenerate: true, job_id: jobId } : undefined, true, timeoutMs)
-}
-
 /**
  * Recommended buildings for a board's persona report. Works for the owner AND
  * for viewers of a public board (the session-result endpoint is owner-only).
@@ -183,24 +179,4 @@ export async function getBoardBuildings(buildingIds, { throwOnError = false } = 
     if (throwOnError) throw err
     return []
   }
-}
-
-/**
- * Fetch a board's persona report image.
- *
- * Split from the board list on purpose: Project.report_image is base64 TEXT
- * (~200KB each) and the profile's board page holds up to 50, so the list ships
- * a `report_image_url` pointer and each card resolves it lazily. Same split the
- * /people feed uses (see api/people.js getBoardReportImage).
- *
- * Returns { image_data, mime_type }, or null when the board has none / is not
- * visible to the caller (backend answers 404). Callers must treat null as "no
- * image" and fall back — do not retry.
- */
-export async function getProjectReportImage(projectId) {
-    try {
-        return await callApi('GET', `/projects/${projectId}/report-image/`)
-    } catch {
-        return null
-    }
 }

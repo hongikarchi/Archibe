@@ -52,7 +52,7 @@ curl -s -o /dev/null -w '%{http_code}\n' $S/api/v1/discovery/    # 401
 ./archi.sh server log                                            # no errors
 ```
 
-By hand: sign in, search, swipe to a result, report picture, photo upload.
+By hand: sign in, search, swipe to a result, report, photo upload.
 
 ## 4. Migrations: before or after the API
 

@@ -25,15 +25,12 @@ def _board(profile):
 
 
 @pytest.fixture
-def paid(settings):
-    settings.REPORT_IMAGE_ENABLED = True
+def paid():
     with patch('apps.recommendation.services.generate_persona_report') as report, \
-            patch('apps.recommendation.services.generate_persona_image') as image, \
-            patch('apps.recommendation.services.build_image_report_from_facts', return_value={'x': 1}), \
             patch('apps.recommendation.views.taste_start.recognize_tags') as tags, \
             patch('apps.works.views._process_work') as work:
-        report.return_value = image.return_value = None
-        yield report, image, tags, work
+        report.return_value = None
+        yield report, tags, work
 
 
 @pytest.mark.django_db
@@ -43,7 +40,6 @@ def test_unlinked_account_starts_nothing_paid(paid, regenerate):
     pk = _board(profile).project_id
     for path, body in [
         (f'/api/v1/projects/{pk}/report/generate/', {'regenerate': regenerate}),
-        (f'/api/v1/projects/{pk}/report/generate-image/', {'regenerate': regenerate}),
         ('/api/v1/taste/recognize/', {'text': 'quiet concrete house'}),
         ('/api/v1/works/presign/', {'files': []}),
         ('/api/v1/works/', {'title': 'A'}),
@@ -65,8 +61,7 @@ def test_linked_account_reaches_the_paid_calls(paid):
     client, profile = _client('linked', False)
     pk = _board(profile).project_id
     client.post(f'/api/v1/projects/{pk}/report/generate/', {}, format='json')
-    client.post(f'/api/v1/projects/{pk}/report/generate-image/', {}, format='json')
-    assert paid[0].call_count == paid[1].call_count == 1
+    assert paid[0].call_count == 1
     assert client.post('/api/v1/works/', {'title': 'A'}, format='json').status_code == 400
 
 

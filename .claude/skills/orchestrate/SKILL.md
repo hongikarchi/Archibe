@@ -141,7 +141,7 @@ Summarize: what was implemented, the commit/PR, the app-test verdict, the workfl
 ## Algorithm work — externally owned
 Per `CLAUDE.md` `## Rules`, algorithm-side work (`engine*.py`, `taste_start/`, Topic 01-12 in `docs/algorithm.md`, IMP-1/7/8, A2 hyperparameter optimization) is owned by a separate collaborator — this skill does NOT decompose algorithm tuning into the workflow. Surface the ownership boundary and decline.
 
-LLM-module work (`services/report_text.py`, `services/report_image.py`, `services/board_name.py`, `services/_gemini.py`, persona report, `taste_start/jev_client.py` JEV tag recognition) stays in scope — decompose as a normal feature.
+LLM-module work (`services/report_text.py`, `services/board_name.py`, `services/_gemini.py`, persona report, `taste_start/jev_client.py` JEV tag recognition) stays in scope — decompose as a normal feature.
 
 ## Rules
 - **Never write source code yourself.** Launch the `feature` workflow. If `Workflow` appears unavailable, STOP and report — do not edit `backend/`/`frontend/` directly.

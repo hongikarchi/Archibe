@@ -38,9 +38,7 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
       }
 
     Each board card contains: project_id, name, date (created_at), visibility,
-    building_count, cover_image_url, thumbnails (up to 6),
-    has_report_image + report_image_url (pointer to the persona report
-    image; the card prefers it over cover_image_url).
+    building_count, cover_image_url, thumbnails (up to 6).
 
     Liked buildings only: building_count, cover and thumbnails come from
     liked_ids. Cover = first liked building
@@ -48,8 +46,6 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
     Image batch lookup is performed only for the paged slice to avoid N+1 at
     scale.
     """
-    from django.db.models import Exists, OuterRef
-
     from apps.recommendation.models import Project
 
     # Clamp pagination params
@@ -66,25 +62,14 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
 
     total_count = qs.count()
     offset = (page - 1) * page_size
-    # Defer the heavy columns (report_image is base64 TEXT, ~200KB/row); the
-    # card only needs a has-image flag, computed in SQL. Keep this list in sync
-    # with what build_board_items reads (a missed column costs a query per row).
-    paged_qs = (
-        qs.defer(
-            'report_image', 'report_image_mime', 'analysis_report',
-            'final_report', 'conversation_history', 'axis_scores',
-        )
-        .annotate(_has_image=Exists(
-            Project.objects
-            .filter(pk=OuterRef('pk'))
-            .exclude(report_image__isnull=True)
-            .exclude(report_image='')
-        ))
-        [offset: offset + page_size]
-    )
+    # Defer the heavy columns (report_image is base64 TEXT, ~200KB/row). Keep
+    # this list in sync with what build_board_items reads (a missed column costs
+    # a query per row).
+    paged_qs = qs.defer(
+        'report_image', 'report_image_mime', 'analysis_report',
+        'final_report', 'conversation_history', 'axis_scores',
+    )[offset: offset + page_size]
     projects = list(paged_qs)
-    for p in projects:
-        p._has_report_image = bool(p._has_image)
 
     has_more = offset + page_size < total_count
     next_page = page + 1 if has_more else None

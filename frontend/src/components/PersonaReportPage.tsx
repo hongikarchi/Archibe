@@ -305,7 +305,7 @@ export function ArchitectsSection({ architects = [], onOpenArchitect }: { archit
 /**
  * Props:
  *   canSaveImage      boolean      - the report is the viewer's own: show the save-picture button
- *   finalReport       object       - { persona_type, one_liner, description, pattern_paragraph, dominant_* }
+ *   finalReport       object       - { persona_type, description, pattern_paragraph, dominant_* }
  *   axisScores        object|null  - see TasteSpectrum
  *   personaArch       unknown      - raw persona_arch: the scene's arch and the line under the name
  *   meta              { buildingCount, reactionCount, ownerLabel?, onOwner? }

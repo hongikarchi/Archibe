@@ -107,8 +107,6 @@ check(f'{n} swipes until the taste is found, slowest {slowest:.2f} s', done, f'n
 call('the result', 'GET', path + 'result/', expect=lambda d: len(d['predicted_images']) == 20 and d['liked_images'])
 board = f'projects/{session["project_id"]}/'
 call('report text', 'POST', board + 'report/generate/', {}, expect=lambda d: d['final_report']['persona_type'] and d['axis_scores'])
-call('report picture', 'POST', board + 'report/generate-image/', {}, expect=lambda d: len(d['image_data']) > 1000)
-call('report picture, stored', 'GET', board + 'report-image/', expect=lambda d: d['mime_type'] == 'image/webp')
 
 photo = io.BytesIO()
 Image.linear_gradient('L').resize((800, 600)).convert('RGB').save(photo, 'JPEG')

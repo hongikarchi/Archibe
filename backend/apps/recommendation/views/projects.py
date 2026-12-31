@@ -16,7 +16,6 @@ from ..serializers import (
     ProjectPatchResponseSerializer,
     ProjectSerializer,
     ProjectSelfUpdateSerializer,
-    PublicProjectListSerializer,
 )
 from ..caches import (
     get_or_build_projects_list,
@@ -116,7 +115,8 @@ class ProjectListCreateView(APIView):
                         .select_related('user__user')
                         # PERF-1 change C: heavy LLM JSON not consumed by list view.
                         # BACK-LLM-2: conversation_history can be up to 64 KB — defer it too.
-                        .defer('analysis_report', 'conversation_history', 'axis_scores')
+                        .defer('analysis_report', 'conversation_history', 'axis_scores',
+                               'report_image', 'report_image_mime')
                         .annotate(
                             _latest_session_id=_latest_sid_sq,
                             _latest_like_count=_latest_lc_sq,
@@ -200,7 +200,10 @@ class ProjectDetailView(APIView):
         if cached is not None:
             return Response(cached)
 
-        project = get_object_or_404(Project.objects.select_related('user__user'), project_id=pk)
+        project = get_object_or_404(
+            Project.objects.select_related('user__user').defer('report_image', 'report_image_mime'),
+            project_id=pk,
+        )
         is_owner = profile and project.user_id == profile.pk
         if not is_owner and (project.visibility != 'public' or project.is_temp):
             return Response({'detail': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
@@ -246,7 +249,7 @@ class ProjectDetailView(APIView):
             # granted when the row belongs to the requesting user — a non-owner
             # request sees 404 without ever acquiring a row lock.
             # Defer the heavy blobs the PATCH never reads (report_image is
-            # ~270 KB base64); save() then writes only the loaded fields.
+            # ~270 KB base64 on older boards); save() then writes only the loaded fields.
             project = get_object_or_404(
                 Project.objects.select_for_update().filter(user=profile)
                 .defer('report_image', 'report_image_mime', 'analysis_report', 'conversation_history'),
@@ -424,9 +427,7 @@ class UserProjectsListView(APIView):
             .select_related('user__user')
             # PERF-1 change C: heavy LLM JSON not consumed by list view.
             # BACK-LLM-2: conversation_history can be up to 64 KB — defer it too.
-            # BACK-PRIVACY-1: report_image (~200KB base64) deferred as well — safe
-            # only because THIS endpoint serializes with PublicProjectListSerializer
-            # for every caller, which never reads the field.
+            # report_image (~200KB base64) is never serialized: don't load it.
             .defer('analysis_report', 'conversation_history', 'axis_scores',
                    'report_image', 'report_image_mime')
             .annotate(
@@ -446,11 +447,7 @@ class UserProjectsListView(APIView):
         has_more = len(chunk_plus_one) > page_size
         chunk = chunk_plus_one[:page_size]
         return Response({
-            # BACK-PRIVACY-1: PublicProjectListSerializer (not ProjectListSerializer)
-            # — this endpoint is AllowAny; must not leak report_image/_mime base64
-            # blobs to anonymous callers. Owner GET /projects/ keeps the full
-            # ProjectListSerializer (App.jsx:929 login project-sync needs it).
-            'results':  PublicProjectListSerializer(chunk, many=True, context={'request': request}).data,
+            'results':  ProjectListSerializer(chunk, many=True, context={'request': request}).data,
             'total':    None,   # deprecated — frontend uses has_more
             'page':     page,
             'has_more': has_more,

@@ -12,20 +12,17 @@ describe('localizeReport', () => {
   test('per-field fallback: uses i18n[language] field when present, falls back to top-level field when a field is missing from the block', () => {
     const report = {
       persona_type: 'TOP-LEVEL TYPE',
-      one_liner: 'TOP-LEVEL LINE',
       pattern_paragraph: 'TOP-LEVEL PATTERN',
       description: 'TOP-LEVEL DESC',
       dominant_programs: ['museum'],
       i18n: {
         ko: {
           persona_type: 'KO TYPE',
-          one_liner: 'KO LINE',
           // pattern_paragraph intentionally omitted — should fall back to top-level
           description: 'KO DESC',
         },
         en: {
           persona_type: 'EN TYPE',
-          one_liner: 'EN LINE',
           pattern_paragraph: 'EN PATTERN',
           description: 'EN DESC',
         },
@@ -34,7 +31,6 @@ describe('localizeReport', () => {
 
     const ko = localizeReport(report, 'ko')
     assert.equal(ko.persona_type, 'KO TYPE')
-    assert.equal(ko.one_liner, 'KO LINE')
     assert.equal(ko.pattern_paragraph, 'TOP-LEVEL PATTERN') // fallback: missing from ko block
     assert.equal(ko.description, 'KO DESC')
     // dominant_* untouched
@@ -42,7 +38,6 @@ describe('localizeReport', () => {
 
     const en = localizeReport(report, 'en')
     assert.equal(en.persona_type, 'EN TYPE')
-    assert.equal(en.one_liner, 'EN LINE')
     assert.equal(en.pattern_paragraph, 'EN PATTERN')
     assert.equal(en.description, 'EN DESC')
   })
@@ -50,7 +45,6 @@ describe('localizeReport', () => {
   test('missing i18n block entirely: returns the report unchanged (old flat-model reports)', () => {
     const report = {
       persona_type: 'Old School',
-      one_liner: 'a legacy one-liner',
       pattern_paragraph: 'legacy pattern',
       description: 'legacy description',
     }
@@ -61,17 +55,15 @@ describe('localizeReport', () => {
   test('missing language in i18n block: falls back to top-level fields for every text field', () => {
     const report = {
       persona_type: 'TOP TYPE',
-      one_liner: 'TOP LINE',
       pattern_paragraph: 'TOP PATTERN',
       description: 'TOP DESC',
       i18n: {
-        ko: { persona_type: 'KO TYPE', one_liner: 'KO LINE', pattern_paragraph: 'KO PATTERN', description: 'KO DESC' },
+        ko: { persona_type: 'KO TYPE', pattern_paragraph: 'KO PATTERN', description: 'KO DESC' },
         // no 'en' block
       },
     }
     const result = localizeReport(report, 'en')
     assert.equal(result.persona_type, 'TOP TYPE')
-    assert.equal(result.one_liner, 'TOP LINE')
     assert.equal(result.pattern_paragraph, 'TOP PATTERN')
     assert.equal(result.description, 'TOP DESC')
   })

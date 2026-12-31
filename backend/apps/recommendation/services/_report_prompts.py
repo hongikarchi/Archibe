@@ -215,8 +215,8 @@ architect names in their original spelling.
 
 ## dominant_programs / dominant_styles / dominant_materials
 Single top-level arrays (NOT per-language, NOT nested under ko/en) -- always
-English regardless of report language, since they feed image generation, not
-the reader. dominant_programs values MUST come from this exact 14-value enum:
+English regardless of report language, since they are data
+fields, not reader text. dominant_programs values MUST come from this exact 14-value enum:
 {program_enum}
 
 {example}

@@ -27,7 +27,7 @@ run `./tools/install-hooks.sh` directly instead.
 
 | Role | Owner | Primary territory |
 |---|---|---|
-| **A** | Algorithm | `backend/apps/recommendation/engine*.py`, `backend/apps/recommendation/services/{report_text,report_image,board_name,_gemini}.py`, `backend/config/settings.py` (RECOMMENDATION dict only), `backend/tests/` (algorithm tests: `test_topic*`, `test_imp*`, `test_confidence`, etc.) |
+| **A** | Algorithm | `backend/apps/recommendation/engine*.py`, `backend/apps/recommendation/services/{report_text,board_name,_gemini}.py`, `backend/config/settings.py` (RECOMMENDATION dict only), `backend/tests/` (algorithm tests: `test_topic*`, `test_imp*`, `test_confidence`, etc.) |
 | **B** | Post-swipe SNS | `backend/apps/social/`, `backend/apps/profiles/`, `frontend/src/pages/UserProfilePage.tsx`, `BoardDetailPage.tsx`, `frontend/src/api/social.ts`, `frontend/src/api/profiles.ts`, `frontend/src/components/profile/` (BoardCard, BioPersonaFlipCard, DescriptionAboutFlipCard, ProjectCard, ArticleCard, InfoCol) |
 | **C** (admin) | Everything else | `backend/apps/accounts/`, `backend/apps/recommendation/views/sessions.py`, `views/projects.py`, `views/swipe.py`, `views/reports.py`, `views/telemetry.py`, `frontend/src/pages/SwipePage.tsx`, `TasteStartPage.tsx`, `DiscoveryPage.tsx`, `LoginPage.tsx`, `ResultsPage.tsx`, Django admin, deployment config |
 

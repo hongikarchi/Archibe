@@ -4,42 +4,17 @@ test_gemini_model_migration.py -- Tests for Gemini 3.1 model migration.
 Covers:
   1. settings defaults and env override for GEMINI_TEXT_MODEL / GEMINI_IMAGE_MODEL.
   2. generate_content_with_fallback: primary model used; NotFound triggers fallback.
-  3. generate_persona_image: WebP conversion, primary NotFound -> fallback, no image
-     part returns None, Pillow-failure path retains native mime.
-  4. No assertions remain for the old hardcoded 'gemini-2.5-flash' string.
+  3. No assertions remain for the old hardcoded 'gemini-2.5-flash' string.
 
 No real Gemini API calls are made; all SDK interactions are mocked.
 """
-import base64
-import struct
-import zlib
 
 import pytest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 from google.api_core import exceptions as gax_exceptions
 from google.genai import errors as genai_errors
 
 from django.test import override_settings
-
-
-# ---------------------------------------------------------------------------
-# Minimal valid 1x1 PNG helper (so Pillow can actually open it)
-# ---------------------------------------------------------------------------
-
-def _make_1x1_png():
-    """Return a valid 1x1 white PNG as bytes."""
-    def _chunk(tag, data):
-        c = zlib.crc32(tag + data) & 0xFFFFFFFF
-        return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', c)
-
-    signature = b'\x89PNG\r\n\x1a\n'
-    ihdr_data = struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0)
-    ihdr = _chunk(b'IHDR', ihdr_data)
-    raw_row = b'\x00\xff\xff\xff'  # filter byte + RGB
-    compressed = zlib.compress(raw_row)
-    idat = _chunk(b'IDAT', compressed)
-    iend = _chunk(b'IEND', b'')
-    return signature + ihdr + idat + iend
 
 
 # ---------------------------------------------------------------------------
@@ -59,14 +34,6 @@ class TestGeminiSettingsDefaults:
     def test_text_model_fallback_default(self):
         from django.conf import settings
         assert settings.GEMINI_TEXT_MODEL_FALLBACK == 'gemini-2.5-flash'
-
-    def test_image_model_fallback_default(self):
-        from django.conf import settings
-        assert settings.GEMINI_IMAGE_MODEL_FALLBACK == 'gemini-2.5-flash-image'
-
-    def test_image_format_default(self):
-        from django.conf import settings
-        assert settings.GEMINI_IMAGE_FORMAT == 'webp'
 
     def test_text_model_env_override(self):
         with override_settings(GEMINI_TEXT_MODEL='gemini-custom-text'):
@@ -249,219 +216,3 @@ class TestGenerateContentWithFallback:
 
         models = [c.kwargs.get('model') for c in mock_client.models.generate_content.call_args_list]
         assert 'gemini-test-fallback' not in models  # 429 never falls back to another model
-
-
-# ---------------------------------------------------------------------------
-# 3. generate_persona_image
-# ---------------------------------------------------------------------------
-
-def _make_inline_data(raw_bytes, mime='image/png'):
-    idata = MagicMock()
-    idata.data = raw_bytes
-    idata.mime_type = mime
-    return idata
-
-
-def _make_image_response(raw_bytes, mime='image/png'):
-    """Build a fake Gemini response with a single image part."""
-    part = MagicMock()
-    part.inline_data = _make_inline_data(raw_bytes, mime)
-    content = MagicMock()
-    content.parts = [part]
-    candidate = MagicMock()
-    candidate.content = content
-    resp = MagicMock()
-    resp.candidates = [candidate]
-    return resp
-
-
-class TestGeneratePersonaImage:
-
-    _SAMPLE_REPORT = {
-        'dominant_styles': ['Modernist'],
-        'dominant_programs': ['Housing'],
-        'dominant_materials': ['concrete'],
-        'one_liner': 'serene and monumental',
-    }
-
-    def _patch_client(self, monkeypatch, side_effect):
-        """Patch _get_client and retry sleep; return mock client."""
-        mock_client = MagicMock()
-        mock_client.models.generate_content.side_effect = side_effect
-        monkeypatch.setattr('apps.recommendation.services._get_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._get_gemini_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._gemini.time.sleep', lambda _: None)
-        return mock_client
-
-    def test_webp_conversion_success(self, monkeypatch):
-        """Happy path: PNG bytes -> WebP output, mime 'image/webp'."""
-        raw_png = _make_1x1_png()
-        resp = _make_image_response(raw_png, 'image/png')
-
-        self._patch_client(monkeypatch, [resp])
-
-        with override_settings(
-            GEMINI_IMAGE_MODEL='gemini-img-primary',
-            GEMINI_IMAGE_MODEL_FALLBACK='gemini-img-fallback',
-            GEMINI_IMAGE_FORMAT='webp',
-        ):
-            from apps.recommendation.services import generate_persona_image
-            result = generate_persona_image(self._SAMPLE_REPORT)
-
-        assert result is not None
-        assert result['mime_type'] == 'image/webp'
-        # Must be valid base64
-        decoded = base64.b64decode(result['image_data'])
-        # WebP magic bytes: RIFF....WEBP
-        assert decoded[:4] == b'RIFF'
-        assert decoded[8:12] == b'WEBP'
-
-    def test_primary_not_found_uses_fallback(self, monkeypatch):
-        """Primary model NotFound -> fallback model used for image generation."""
-        raw_png = _make_1x1_png()
-        fallback_resp = _make_image_response(raw_png, 'image/png')
-
-        # Track which models were called
-        called_models = []
-
-        def _fake_gc(**kwargs):
-            called_models.append(kwargs.get('model'))
-            if kwargs['model'] == 'gemini-img-primary':
-                raise gax_exceptions.NotFound('not found')
-            return fallback_resp
-
-        mock_client = MagicMock()
-        mock_client.models.generate_content.side_effect = _fake_gc
-        monkeypatch.setattr('apps.recommendation.services._get_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._get_gemini_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._gemini.time.sleep', lambda _: None)
-
-        with override_settings(
-            GEMINI_IMAGE_MODEL='gemini-img-primary',
-            GEMINI_IMAGE_MODEL_FALLBACK='gemini-img-fallback',
-            GEMINI_IMAGE_FORMAT='webp',
-        ):
-            from apps.recommendation.services import generate_persona_image
-            result = generate_persona_image(self._SAMPLE_REPORT)
-
-        assert result is not None
-        assert 'gemini-img-primary' in called_models
-        assert 'gemini-img-fallback' in called_models
-
-    def test_primary_genai_client_error_uses_fallback(self, monkeypatch):
-        """Image primary raising the LIVE errors.ClientError(404) -> fallback model used
-        (real production error type, not the self-raised gax.NotFound)."""
-        raw_png = _make_1x1_png()
-        fallback_resp = _make_image_response(raw_png, 'image/png')
-        called_models = []
-
-        def _fake_gc(**kwargs):
-            called_models.append(kwargs.get('model'))
-            if kwargs['model'] == 'gemini-img-primary':
-                raise genai_errors.ClientError(404, {'error': {'message': 'not found'}})
-            return fallback_resp
-
-        mock_client = MagicMock()
-        mock_client.models.generate_content.side_effect = _fake_gc
-        monkeypatch.setattr('apps.recommendation.services._get_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._get_gemini_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._gemini.time.sleep', lambda _: None)
-
-        with override_settings(
-            GEMINI_IMAGE_MODEL='gemini-img-primary',
-            GEMINI_IMAGE_MODEL_FALLBACK='gemini-img-fallback',
-            GEMINI_IMAGE_FORMAT='webp',
-        ):
-            from apps.recommendation.services import generate_persona_image
-            result = generate_persona_image(self._SAMPLE_REPORT)
-
-        assert result is not None
-        assert 'gemini-img-fallback' in called_models
-
-    def test_no_image_part_returns_none(self, monkeypatch):
-        """Response with no inline_data returns None."""
-        part = MagicMock()
-        part.inline_data = None
-        content = MagicMock()
-        content.parts = [part]
-        candidate = MagicMock()
-        candidate.content = content
-        resp = MagicMock()
-        resp.candidates = [candidate]
-
-        self._patch_client(monkeypatch, [resp, resp])  # both models return no image
-
-        with override_settings(
-            GEMINI_IMAGE_MODEL='gemini-img-primary',
-            GEMINI_IMAGE_MODEL_FALLBACK='gemini-img-fallback',
-            GEMINI_IMAGE_FORMAT='webp',
-        ):
-            from apps.recommendation.services import generate_persona_image
-            result = generate_persona_image(self._SAMPLE_REPORT)
-
-        assert result is None
-
-    def test_pillow_failure_retains_native_mime(self, monkeypatch):
-        """When Pillow conversion fails, native mime_type is retained."""
-        raw_png = _make_1x1_png()
-        resp = _make_image_response(raw_png, 'image/png')
-
-        self._patch_client(monkeypatch, [resp])
-
-        # Make Pillow raise an exception
-        with patch(
-            'apps.recommendation.services.report_image._to_webp',
-            return_value=(raw_png, None),
-        ):
-            with override_settings(
-                GEMINI_IMAGE_MODEL='gemini-img-primary',
-                GEMINI_IMAGE_MODEL_FALLBACK='gemini-img-fallback',
-                GEMINI_IMAGE_FORMAT='webp',
-            ):
-                from apps.recommendation.services import generate_persona_image
-                result = generate_persona_image(self._SAMPLE_REPORT)
-
-        assert result is not None
-        # When _to_webp returns (raw, None), mime falls back to native_mime
-        assert result['mime_type'] == 'image/png'
-
-    def test_native_format_skips_webp(self, monkeypatch):
-        """GEMINI_IMAGE_FORMAT=native skips WebP conversion."""
-        raw_png = _make_1x1_png()
-        resp = _make_image_response(raw_png, 'image/png')
-
-        self._patch_client(monkeypatch, [resp])
-
-        with override_settings(
-            GEMINI_IMAGE_MODEL='gemini-img-primary',
-            GEMINI_IMAGE_MODEL_FALLBACK='gemini-img-fallback',
-            GEMINI_IMAGE_FORMAT='native',
-        ):
-            from apps.recommendation.services import generate_persona_image
-            result = generate_persona_image(self._SAMPLE_REPORT)
-
-        assert result is not None
-        assert result['mime_type'] == 'image/png'
-
-    def test_none_report_returns_none(self):
-        """None report short-circuits immediately."""
-        from apps.recommendation.services import generate_persona_image
-        assert generate_persona_image(None) is None
-
-    def test_both_models_fail_returns_none(self, monkeypatch):
-        """Both image models raise NotFound -> generate_persona_image returns None."""
-        mock_client = MagicMock()
-        mock_client.models.generate_content.side_effect = gax_exceptions.NotFound('not found')
-        monkeypatch.setattr('apps.recommendation.services._get_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._get_gemini_client', lambda: mock_client)
-        monkeypatch.setattr('apps.recommendation.services._gemini.time.sleep', lambda _: None)
-
-        with override_settings(
-            GEMINI_IMAGE_MODEL='gemini-img-primary',
-            GEMINI_IMAGE_MODEL_FALLBACK='gemini-img-fallback',
-            GEMINI_IMAGE_FORMAT='webp',
-        ):
-            from apps.recommendation.services import generate_persona_image
-            result = generate_persona_image(self._SAMPLE_REPORT)
-
-        assert result is None

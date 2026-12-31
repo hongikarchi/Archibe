@@ -65,11 +65,12 @@ class UserProfile(models.Model):
     persona_summary = models.JSONField(
         default=dict,
         blank=True,
-        # {persona_type, one_liner, styles[], programs[]} — Phase 17 LLM-derived (future).
+        # {persona_type, styles[], programs[]} — Phase 17 LLM-derived (future).
         # Empty dict at PROF2 v0; populated by Phase 17 reverse-Q classifier later.
     )
     # -- App-preference fields (design-system PR2) --
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='github-light')
+    # font: no longer read/written, removal is a separate decision.
     font = models.CharField(max_length=20, choices=FONT_CHOICES, default='plex')
     language = models.CharField(max_length=5, choices=LANGUAGE_CHOICES, default='ko')
 

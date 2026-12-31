@@ -51,7 +51,7 @@ both secrets. Or, as the user chose on 2026-12-26, the secret `archi/neon-owner`
 | 8 | `./archi.sh deploy-api` | `healthy`, and nothing listed as missing | 3 |
 | 9 | `./archi.sh deploy-site` | `now shows releases/...`, without a `NOTE` about Google sign-in | 3 |
 
-Then try the site: sign-in, search, swipe, report picture, photo upload. What is written there now is **thrown away** by step 11.
+Then try the site: sign-in, search, swipe, report, photo upload. What is written there now is **thrown away** by step 11.
 From step 6 on `down` needs a longer sentence, and the database cannot be deleted by accident (`./archi.sh protect`, done automatically).
 
 **Undo:** nothing on Neon, R2 or Railway has changed.
@@ -67,7 +67,7 @@ Agree on the time first. Merges to `main`, migrations and Make DB loads are stop
 | 12 | operator | `./archi.sh server people` | `every row the same; photos copied. The API is stopped` | 5 |
 | 13 | operator | `./archi.sh server open` | `both databases are live`. It refuses when a needed value is missing, or when the API runs with older settings: then steps 8, 12, 13 | 1 |
 | 14 | operator | `./archi.sh server start` | `healthy` | 1 |
-| 15 | user | try the new address: Google sign-in, search, swipe, report picture, profile photo, upload of a work | all six work | 5 |
+| 15 | user | try the new address: Google sign-in, search, swipe, report, profile photo, upload of a work | all six work | 5 |
 | 16 | user, Vercel | project > CDN > [Routing Rules](https://vercel.com/docs/routing/project-routing-rules) > rule `move-to-aws`: path pattern `/:path*`, Redirect 307 to `NEW-ADDRESS/:path*` > **Publish**. It can be saved and tried with Test Rules the day before. Not the Firewall redirect: that one sends every old link to the first page | an old `/user/ID` link opens the same page on the new address. **The site is up again** | 2 |
 | 17 | operator, 10 minutes after step 11 | `./archi.sh server photos` | `verify` finds no difference. Upload permits that Railway gave out just before it stopped are over by then | 2 |
 

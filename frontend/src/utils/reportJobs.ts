@@ -1,6 +1,6 @@
 /**
  * utils/reportJobs.ts
- * Shared in-flight store for persona-report generation (sibling of reportImageJobs).
+ * Shared in-flight store for persona-report generation.
  *
  * Several independent triggers can generate the same board's report (swipe-end in
  * App, the results page repair, the board page auto-generate, the manual
@@ -14,8 +14,7 @@
  *  - firstReport(id) generate() for a screen that shows no report yet, plus a check
  *    of a stored report the server hands back instead (`cached`).
  * `afterSuccess` (regenerate leader only) runs once when the new report has
- * landed; it runs even if the caller unmounted. It must NOT be used to regenerate
- * the persona image: the image is regenerated only by the owner's refresh button.
+ * landed; it runs even if the caller unmounted.
  *
  * regenFailed(id) is true when the last regeneration failed (an older report is
  * still what the user sees) and stays so until a regeneration succeeds. A 'first'

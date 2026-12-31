@@ -62,45 +62,6 @@ export function teamFitScore(myVector: unknown, theirVector: unknown): number | 
   return COMPLEMENT_WEIGHT * complement + (1 - COMPLEMENT_WEIGHT) * align
 }
 
-const AXIS_LABELS = ['작업 방식', '역할 성향', '협업 방식', '접근 태도', '결정 속도']
-
-/**
- * 받침 유무로 주격 조사를 고른다. 축 이름이 '방식'(받침 O) / '태도'(받침 X)로
- * 섞여 있어 고정 조사를 쓰면 "접근 태도이" 같은 문장이 나온다.
- */
-function subjectParticle(word: string) {
-  const last = word.charCodeAt(word.length - 1)
-  if (last < 0xac00 || last > 0xd7a3) return '이'   // 한글이 아니면 보수적으로
-  return (last - 0xac00) % 28 === 0 ? '가' : '이'
-}
-
-/**
- * 카드에 붙일 한 줄 근거. 점수를 만든 가장 큰 요인을 고른다.
- *
- * 판정이 아니라 제안이므로 단정적인 표현("좋은 팀")을 피하고 관찰만 적는다.
- */
-export function fitReason(myVector: unknown, theirVector: unknown): string | null {
-  if (!Array.isArray(myVector) || !Array.isArray(theirVector)) return null
-
-  const complementGaps = COMPLEMENT_AXES.map(i => ({ i, v: normalizedGap(myVector[i], theirVector[i]) }))
-  const alignGaps = ALIGN_AXES.map(i => ({ i, v: normalizedGap(myVector[i], theirVector[i]) }))
-
-  const bestComplement = complementGaps.reduce((a, b) => (b.v > a.v ? b : a))
-  const bestAlign = alignGaps.reduce((a, b) => (b.v < a.v ? b : a))
-
-  // 보완이 뚜렷하면 그쪽을, 아니면 일치를 말한다.
-  if (bestComplement.v >= 0.5) {
-    const w = AXIS_LABELS[bestComplement.i]
-    return `${w}${subjectParticle(w)} 서로 반대예요`
-  }
-  if (bestAlign.v <= 0.25) {
-    const wa = AXIS_LABELS[bestAlign.i]
-    return `${wa}${subjectParticle(wa)} 잘 맞아요`
-  }
-  const wb = AXIS_LABELS[bestAlign.i]
-  return `${wb}${subjectParticle(wb)} 비슷해요`
-}
-
 /** 적합도 내림차순 정렬. 원본 배열은 건드리지 않는다. */
 export function sortByFit<T extends { vector?: unknown }>(people: T[], myVector: unknown): T[] {
   return [...people].sort((a, b) => {

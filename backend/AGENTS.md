@@ -43,7 +43,7 @@ Loaded on top of the root `AGENTS.md` when working under `backend/`.
 ## LLM providers
 - Parse + board-name: `LLM_PROVIDER=openai` / `gpt-5.4-mini` strict schema in prod
   (env flip, 2026-08-05); code default Gemini (rollback = delete the env var).
-  Persona text + images: Gemini, pinned in code. Report prose rules:
+  Persona text: Gemini, pinned in code. Report prose rules:
   `docs/report-writing.md`.
 
 ## Tests and checks

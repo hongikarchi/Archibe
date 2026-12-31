@@ -121,7 +121,7 @@ class TestFlags:
         body = admin_client.get(BASE + 'flags/').json()
         items = {f['key']: f for f in body['flags']}
         for key in ('MESSAGING_ENABLED', 'FOLLOW_ENABLED', 'PERF_TIMING_ENABLED', 'PREWARM_ENABLED', 'DB_POOL_ENABLED',
-                    'LLM_PROVIDER', 'LLM_IMAGE_PROVIDER'):
+                    'LLM_PROVIDER'):
             assert key in items
         hangul = re.compile('[가-힣]')
         for f in items.values():

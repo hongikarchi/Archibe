@@ -194,7 +194,7 @@ class TestUserProfileSelfUpdateView:
     @pytest.mark.django_db
     def test_patch_self_does_not_update_persona_summary(self, user_and_profile, auth_client_for):
         """PATCH with persona_summary is silently ignored (Phase 17 LLM-derived, not in serializer)."""
-        payload = {'persona_summary': {'persona_type': 'The Hacker', 'one_liner': 'test'}}
+        payload = {'persona_summary': {'persona_type': 'The Hacker', 'description': 'test'}}
         response = auth_client_for.patch('/api/v1/users/me/', payload, format='json')
         assert response.status_code == 200
         # persona_summary should remain empty dict (not user-settable)

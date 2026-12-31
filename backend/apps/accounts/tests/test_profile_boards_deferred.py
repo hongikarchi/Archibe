@@ -24,25 +24,16 @@ def _run(profile, is_owner=False):
 
 
 @pytest.mark.django_db
-def test_has_report_image_flag_and_url():
+def test_heavy_columns_are_not_loaded():
     profile = _owner()
-    with_img = Project.objects.create(
+    Project.objects.create(
         user=profile, name='with', visibility='public', report_image='BIGBASE64',
         report_image_mime='image/png', liked_ids=['bld_000001'],
     )
-    empty = Project.objects.create(user=profile, name='empty', visibility='public', report_image='')
-    none_img = Project.objects.create(user=profile, name='none', visibility='public', report_image=None)
-
-    boards, _ = _run(profile)
-    by_id = {i['project_id']: i for i in boards['items']}
-    a = by_id[str(with_img.pk)]
-    assert a['has_report_image'] is True
-    assert a['report_image_url'] == f'/api/v1/projects/{with_img.pk}/report-image/'
-    for b in (empty, none_img):
-        item = by_id[str(b.pk)]
-        assert item['has_report_image'] is False
-        assert item['report_image_url'] == ''
-    assert boards['total_count'] == 3
+    boards, ctx = _run(profile)
+    assert not any('"report_image' in q['sql'] for q in ctx.captured_queries)
+    [item] = boards['items']
+    assert 'has_report_image' not in item and 'report_image_url' not in item
 
 
 @pytest.mark.django_db

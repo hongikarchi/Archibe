@@ -205,7 +205,6 @@ Success:
 
 - `/api/v1/analysis/sessions/{id}/result/` returns liked and predicted images.
 - Top cards show image, title, rank, metadata.
-- Report page remains usable if persona image generation is slow or fails.
 
 Failure:
 
@@ -258,7 +257,7 @@ Implemented:
 - Recommended architects section.
 - `/board/:boardId/report` persona report page.
 - Radar chart and spectrum bars for axis scores: form, materiality, scale, energy, tradition.
-- Persona image generation/regeneration.
+- Persona arch scene, save the picture (own report only).
 
 Primary scenario:
 
@@ -266,7 +265,7 @@ Primary scenario:
 2. Rename board, refresh, verify name persists.
 3. Open board report if report exists.
 4. Verify radar chart and spectrum bars render.
-5. Generate or regenerate persona image.
+5. Check the arch scene and save the picture.
 6. In a second account, open public board URL and react/unreact.
 7. Flip board private, verify second account can no longer open or react.
 
@@ -397,7 +396,6 @@ Use these as web-test warnings, not automatic hard fails unless repeated.
 - Session create first Taste card: under 30s hard timeout; warning above 10s.
 - Swipe API: target p50 under 500ms and p95 under 1500ms after warm-up.
 - Result fetch: under 8s.
-- Persona image generation: non-blocking; text report remains usable if image fails.
 
 ## Current Automation Gap
 

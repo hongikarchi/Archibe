@@ -9,7 +9,6 @@ import assert from 'node:assert/strict'
 import {
   COMPLEMENT_WEIGHT,
   teamFitScore,
-  fitReason,
   sortByFit,
 } from './teamFit.ts'
 
@@ -73,23 +72,6 @@ describe('벡터가 없으면 null (크래시 금지)', () => {
   ]) {
     test(label, () => assert.equal(teamFitScore(a, b), null))
   }
-})
-
-describe('fitReason — 한국어 조사', () => {
-  test("받침 없는 '태도' 뒤에는 '가'", () => {
-    // 3·4축 아주 가깝고 1·2축도 가까워 일치 문장이 나오는 케이스
-    const r = fitReason(ME, [0.6, -0.3, 0.5, 0.7, 0])
-    assert.ok(!r.includes('태도이'), `조사 오류: ${r}`)
-  })
-
-  test("받침 있는 '방식' 뒤에는 '이'", () => {
-    const r = fitReason(ME, [-1, -0.3, 0.5, 0.7, 0])
-    assert.ok(r.includes('방식이'), `조사 오류: ${r}`)
-  })
-
-  test('벡터가 없으면 null', () => {
-    assert.equal(fitReason(ME, null), null)
-  })
 })
 
 describe('sortByFit', () => {

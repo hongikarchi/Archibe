@@ -233,9 +233,6 @@ REST_FRAMEWORK = {
         'reaction_write': '60/min',
         # Social board feed: one feed call per page (infinite scroll) ...
         'people_feed': '60/min',
-        # ... plus one lazy report-image call per card (<=30 per page), so a
-        # few fast pages stay under the cap while a scraper loop is bounded.
-        'people_board_image': '180/min',
         # BACK-CONTEST-2: contest interest toggle.
         'contest_interest': '60/min',
         # NOTE (BACK-THROTTLE-2): entries below whose throttle CLASS also sets a
@@ -257,7 +254,7 @@ REST_FRAMEWORK = {
         'avatar_upload': '10/min',
         # HIGH-THROTTLE-1: LLM-endpoint throttles (audit 2026-07-17) — provider-
         # agnostic; parse path serves settings.LLM_PROVIDER (openai in prod, #290),
-        # report/image are Gemini-pinned. Effective values = class attrs in
+        # report text is Gemini-pinned. Effective values = class attrs in
         # apps/recommendation/throttles.py (see NOTE above).
         'llm_search':       '10/min',
         # Daily cap on paid JEV taste recognitions (registry; effective value = class attr).
@@ -265,8 +262,6 @@ REST_FRAMEWORK = {
         'project_recommendations': '30/min',
         'report_generate':  '10/hour',
         'report_generate_day': '30/day',
-        'report_image':     '5/hour',
-        'report_image_day': '20/day',
         # Discovery promote-to-taste (registry; effective value = class attr).
         'promote_to_taste': '20/min',
         # MESSAGING (FULL-MESSAGING-1): registry only — effective values are class attrs
@@ -612,16 +607,11 @@ CLOUDFLARE_ACCOUNT_ID = os.getenv('CLOUDFLARE_ACCOUNT_ID', '')
 GEMINI_API_KEY              = os.getenv('GEMINI_API_KEY', '')
 GEMINI_TEXT_MODEL           = os.getenv('GEMINI_TEXT_MODEL', 'gemini-3.1-flash-lite')
 GEMINI_TEXT_MODEL_FALLBACK  = os.getenv('GEMINI_TEXT_MODEL_FALLBACK', 'gemini-2.5-flash')
+# Reads the pictures of uploaded works (apps/works/services.py).
 GEMINI_IMAGE_MODEL          = os.getenv('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image')
-GEMINI_IMAGE_MODEL_FALLBACK = os.getenv('GEMINI_IMAGE_MODEL_FALLBACK', 'gemini-2.5-flash-image')
-GEMINI_IMAGE_FORMAT         = os.getenv('GEMINI_IMAGE_FORMAT', 'webp')   # webp|native
-# Off: POST report/generate-image/ makes no new persona image (stored ones are still
-# served). The arch character drawn by the frontend replaces the image (#638). The
-# generation code is kept while #641 decides how per-report arches are made.
-REPORT_IMAGE_ENABLED = os.getenv('REPORT_IMAGE_ENABLED', 'false').lower() == 'true'
 # BACK-LLM-PROVIDER-1: A/B provider switch for the TEXT-PARSE path only
-# (apps.recommendation.services._gemini). Image generation always uses Gemini
-# regardless of this flag (see _get_gemini_client() in _gemini.py).
+# (apps.recommendation.services._gemini). The persona report text always uses
+# Gemini regardless of this flag (see _get_gemini_client() in _gemini.py).
 LLM_PROVIDER      = os.getenv('LLM_PROVIDER', 'gemini')  # gemini|openai
 OPENAI_API_KEY    = os.getenv('OPENAI_API_KEY', '')
 OPENAI_TEXT_MODEL = os.getenv('OPENAI_TEXT_MODEL', 'gpt-5.6-luna')
@@ -637,23 +627,12 @@ _OPENAI_EFFORT_ALLOWED = ('', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh
 OPENAI_REASONING_EFFORT = os.getenv('OPENAI_REASONING_EFFORT', '')
 if OPENAI_REASONING_EFFORT not in _OPENAI_EFFORT_ALLOWED:
     OPENAI_REASONING_EFFORT = ''
-# BACK-LLM-PROVIDER-2: separate A/B provider switch for the IMAGE-GEN path
-# (services/report_image.py _gen_native), independent of LLM_PROVIDER above so text/image
-# providers mix freely (e.g. LLM_PROVIDER=openai + LLM_IMAGE_PROVIDER=gemini).
-LLM_IMAGE_PROVIDER = os.getenv('LLM_IMAGE_PROVIDER', 'gemini')  # gemini|openai
-OPENAI_IMAGE_MODEL = os.getenv('OPENAI_IMAGE_MODEL', 'gpt-image-2')
-_OPENAI_IMAGE_QUALITY_ALLOWED = ('low', 'medium', 'high')
-OPENAI_IMAGE_QUALITY = os.getenv('OPENAI_IMAGE_QUALITY', 'medium')  # low|medium|high
-if OPENAI_IMAGE_QUALITY not in _OPENAI_IMAGE_QUALITY_ALLOWED:
-    OPENAI_IMAGE_QUALITY = 'medium'
-
 # Paid AI calls in one day (UTC), all accounts together. Counted in
 # apps.recommendation.services.spend; when a total is used up, the feature
 # answers as it does when the provider is down.
 PAID_CALLS_PER_DAY = {
     'tags':  int(os.getenv('PAID_TAG_CALLS_PER_DAY', '5000')),    # taste-start tag recognition
     'text':  int(os.getenv('PAID_TEXT_CALLS_PER_DAY', '1000')),   # reports, board names
-    'image': int(os.getenv('PAID_IMAGE_CALLS_PER_DAY', '300')),   # report pictures
     'works': int(os.getenv('PAID_WORKS_CALLS_PER_DAY', '300')),   # reading uploaded works
 }
 HF_TOKEN          = os.getenv('HF_TOKEN', '')

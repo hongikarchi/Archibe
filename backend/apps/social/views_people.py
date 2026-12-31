@@ -1,4 +1,4 @@
-"""apps.social.views_people — Social feed (per-BOARD) + per-board report image.
+"""apps.social.views_people — Social feed (per-BOARD).
 
 GET /api/v1/people/
 
@@ -17,7 +17,7 @@ Candidate pool (every condition is a hard requirement):
   * Project.visibility='public' (keeps private reports private), is_temp=False.
   * the board has a persona report (final_report, except SQL NULL / JSON null /
     {}) OR a non-empty report_image (some older boards have only the image;
-    new boards get no image). See _HAS_REPORT_OR_IMAGE.
+    images are no longer made or served). See _HAS_REPORT_OR_IMAGE.
   * owner has a PersonalityProfile with discovery_opt_in=True (the user's own
     hide-me switch; also what supplies the vector / type_code).
   * owner is not blocked by / blocking the requester (blocked_profile_ids,
@@ -71,14 +71,6 @@ two describe ONLY the requester, independent of filter / cursor / page:
 
 Errors: 404 no UserProfile, 403 {detail:'assessment_required'} when the
 requester has no PersonalityProfile, 400 on bad params / cursor.
-
-GET /api/v1/people/boards/<project_id>/report-image/
-
-Serves one board's persona image. Split off the feed on purpose:
-Project.report_image is base64 TEXT, and inlining a page of them would make the
-feed megabytes wide; the client lazy-fetches per card. Only public, non-temp
-boards that actually have an image are served — everything else is a uniform
-404 so the endpoint never confirms that a private board exists.
 """
 import base64
 import json
@@ -146,9 +138,6 @@ _HAS_REPORT_OR_IMAGE = (
 class PeopleFeedThrottle(UserRateThrottle):
     scope = 'people_feed'
 
-
-class PeopleBoardImageThrottle(UserRateThrottle):
-    scope = 'people_board_image'
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -461,50 +450,4 @@ class PeopleDiscoveryView(APIView):
             'next_cursor': next_cursor,
             'me_discoverable': me_discoverable,
             'me_hint': me_hint,
-        })
-
-
-class PeopleBoardReportImageView(APIView):
-    """GET /api/v1/people/boards/<project_id>/report-image/ — one board's image.
-
-    Public + non-temp + has image, else a uniform 404 (private / missing / no
-    image are indistinguishable on purpose). Mirrors the feed pool: the owner
-    must be discovery-opted-in and not blocked either way with the requester;
-    the requester's own board is always fetchable, even when opted out.
-    Callers treat 404 as "no image"
-    and fall back; they do not retry. Same {image_data, mime_type} shape and
-    no server-side caching as the per-project image endpoint (the payload is a
-    single DB column read; HTTP/CDN caching is the client's concern).
-    """
-    permission_classes = [IsAuthenticated]
-    throttle_classes = [PeopleBoardImageThrottle]
-
-    def get(self, request, project_id):
-        project = (
-            Project.objects
-            .filter(project_id=project_id, visibility='public', is_temp=False)
-            .exclude(report_image__isnull=True)
-            .exclude(report_image='')
-            .values('report_image', 'report_image_mime', 'user_id')
-            .first()
-        )
-        if project is not None:
-            requester_profile = getattr(request.user, 'profile', None)
-            if requester_profile is None:
-                project = None
-            elif project['user_id'] != requester_profile.pk:
-                opted_in = PersonalityProfile.objects.filter(
-                    user_id=project['user_id'], discovery_opt_in=True,
-                ).exists()
-                if (not opted_in
-                        or project['user_id'] in blocked_profile_ids(requester_profile)):
-                    project = None
-        if project is None:
-            return Response(
-                {'detail': 'No public report image for this board.'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        return Response({
-            'image_data': project['report_image'],
-            'mime_type': project['report_image_mime'] or 'image/png',
         })

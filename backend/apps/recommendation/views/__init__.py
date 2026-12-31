@@ -43,8 +43,6 @@ from .discovery import (
 )
 from .reports import (
     ProjectReportGenerateView,
-    ProjectReportImageView,
-    ProjectReportImageFetchView,
 )
 from .telemetry import (
     ImageLoadTelemetryView,
@@ -86,8 +84,6 @@ __all__ = [
     'DiscoveryFeedbackView',
     'DiscoveryPromoteView',
     'ProjectReportGenerateView',
-    'ProjectReportImageView',
-    'ProjectReportImageFetchView',
     'ImageLoadTelemetryView',
     'ImageLoadTelemetryThrottle',
     'RecommendedArchitectsView',

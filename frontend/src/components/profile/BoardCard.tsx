@@ -40,7 +40,7 @@ export default function BoardCard({
   const isPrivate = board.visibility === 'private'
   const count = board.building_count ?? 0
   const countText = t(count === 1 ? 'board.buildingCountOne' : 'board.buildingCountMany', { n: count })
-  const meta = `${ownerLabel || t(isPrivate ? 'board.private' : 'board.public')} · ${countText}`
+  const meta = `${ownerLabel || t(isPrivate ? 'board.private' : 'board.public')}, ${countText}`
 
   function handleClick() {
     if (selectMode) {

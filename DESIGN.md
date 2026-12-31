@@ -141,6 +141,7 @@ Other themes (the theme switcher changes this in lockstep):
 The arch and the scene behind it look the same in all four themes, because the arch
 is the product's character (user decision 2026-12-31). These are the only colors
 that do not change with the theme; keep them in one place, with the arch component.
+One exception: the four circle colors behind an initial in the message list (§8.16).
 
 ```yaml
 arch-body:    "#0B0C0E"
@@ -744,7 +745,8 @@ cards, saved reports, social cards and profile boards.
   move left by 8% of the scene width so the object fits.
 - A tall thing on the head never touches the top of the scene: the arch gets a little
   smaller instead.
-- Colors: §1.5. The happy face (curved eyes) is only for "taste found" moments.
+- Colors: §1.5. The happy face (curved eyes) is only for good news about taste: taste
+  found, ten likes, limit reached. The sad face slumps and is only for "analysis failed".
 - One arch per view, except lists where each card has its own.
 - It moves slowly and in small steps (sway, peek, walk). With
   `prefers-reduced-motion: reduce` it stands still.
@@ -764,6 +766,12 @@ in words, the labelled pentagon and "다시 진단하기". Flat: `--accent-1-fil
 darker shade of it (§1.2) for the pentagon, white for the person's shape. Tapping the photo
 side still changes the photo.
 
+- **Not assessed yet**: an empty pentagon with a grey dashed outline, nothing inside.
+  Provisional (2026-12-31): a special arch per personality type is planned.
+- **Another person**: their shape is white, the viewer's own shape is a dashed outline over
+  it in the sheet. Without a visible result there is only the photo: no dots, no hint, and
+  the page does not say why.
+
 ### 8.15 Arch Scene and Stage Cards
 **Scene** — a flat drawing in three layers: sky, a ground strip at the bottom (20 to 35%
 of the height), and the arch standing on the ground with a flat ellipse shadow under it.
@@ -776,8 +784,12 @@ found, ten likes collected, limit reached, analysing, failed):
 - Centered Jua title (`--fs-display`) and one 16px line, both white.
 - Buttons at the bottom, 14px from the sides: white primary, plus one quieter button.
 - Two plain cards peek out below it, lighter shades of the same accent.
-- Eyes: happy for "taste found", flat for "failed", open for the rest.
-- Fireworks above the arch: only on "ten likes collected". "Limit reached" has none (2026-12-31).
+- Eyes: happy for "taste found", "ten likes" and "limit reached", sad for "failed", open for
+  "analysing".
+- Above the arch: fireworks on "ten likes collected" only ("limit reached" has none,
+  2026-12-31), three pulsing dots while analysing, four falling lines when it failed. They
+  are part of the drawing: fixed colors, no motion with `prefers-reduced-motion: reduce`.
+- A button does exactly what swiping the card to its side does.
 
 ### 8.16 Screens
 What is specific to a screen. Everything else follows the parts above. Page side padding
@@ -790,12 +802,14 @@ is 16px; titles and running text sit 22px from the edge.
 | **Swipe** | Progress bar under the top bar, photo card deck (§8.6) |
 | **Taste found** | Stage card with the full progress bar above it |
 | **Result cards** | Page background `--color-tint-page`. Three cards side by side, 10px apart, the next one peeking in: scene + name + description + spectrum; accent card with the pattern text; closing scene card with the save button |
-| **Report** | One scroll on `--color-tint-page`, the top bar stays in place: scene with a button that saves the picture, then white and accent sections. Name (`--fs-display`), persona arch sentence (§8.12), spectrum, pattern, buildings |
+| **Report** | One scroll on `--color-tint-page`, the top bar stays in place: scene with a button that saves the picture (own report only), then white and accent sections. Name (`--fs-display`), persona arch sentence (§8.12), spectrum, pattern, buildings |
 | **Report sheets** | Wrong word and wrong card open the same kind of bottom sheet; the user picks what is wrong and sends it. On a wrong card the tags stand in two labelled rows, "이 건물에 있다고 나온 태그" and "없다고 나온 태그", without ✓ or ✕ (2026-12-31); an empty row is hidden |
 | **Discovery** | Photo card deck; stage cards for ten likes, limit, analysing, failed |
-| **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list |
+| **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list. Competitions: accent-tint cards with a status pill and a large Jua "D-11"; closed ones on surface-2 |
 | **Messages, empty** | Scene in a `--radius-lg` card: a small arch carries a notebook and wanders slowly (15s loop). Title, one line, button "소셜에서 사람 찾기" to `/people` |
+| **Messages** | One rounded card per conversation: unread on `--accent-tint` with a count, read on a quiet surface. Without a photo the circle shows a white initial on one of four fixed colors |
 | **Profile** | Photo circle 148px that flips to the pentagon (§8.14), name, counts, then board cards in two columns |
+| **Assessment** | Progress bar (§8.13) under the top bar, question card with five pill answers; result as an accent card like the pentagon sheet |
 
 ---
 

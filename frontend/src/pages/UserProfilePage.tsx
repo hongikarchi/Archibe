@@ -14,7 +14,6 @@ import { getMyPersonality } from '../api/personality.ts'
 import WorkDetailModal from '../components/WorkDetailModal.tsx'
 import ProfileHero from './userProfile/ProfileHero.tsx'
 import BoardGrid from './userProfile/BoardGrid.tsx'
-import PentagonChart from '../components/PentagonChart.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
@@ -558,7 +557,7 @@ export default function UserProfilePage() {
       {topBar}
 
       {/* Unified responsive container (max-width 1100) */}
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '32px 20px 40px' }}>
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '28px 20px 40px' }}>
 
         {/* FULL-MESSAGING-1: in-flow (NOT fixed) so it can never overlap the
             fixed PageTopControls rails; both render nothing while the
@@ -566,7 +565,7 @@ export default function UserProfilePage() {
             (own-profile messaging lives on the /messages tab). Shown for either
             flag: block is the only defence against unwanted followers. */}
         {!isMe && (messagingEnabled || followEnabled) && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '-12px 0 12px', minHeight: 44, alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', position: 'absolute', top: 8, right: 16, zIndex: 1, minHeight: 44, alignItems: 'center' }}>
             <UserActionsMenu
               userId={effectiveUserId}
               name={userHandle(user) || t('messaging.unknownUser')}
@@ -585,152 +584,32 @@ export default function UserProfilePage() {
           }}
           isMe={isMe}
           onUploadingChange={setAvatarUploading}
+          myPersonality={myPersonality}
+          myPersonalityState={myPersonalityState}
           onAvatarUpdated={(updatedUser) => setUser(prev => ({ ...prev, avatar_url: updatedUser.avatar_url }))}
         />
 
-        {/* ── Personality section ────────────────────────────────────────── */}
-        {(() => {
-          function vectorFrom(p) {
-            if (!p) return null
-            return [p.axis_1, p.axis_2, p.axis_3, p.axis_4, p.axis_5]
-          }
-
-          // isMe + no personality → CTA to assessment
-          if (isMe && !user.personality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', justifyContent: 'center' }}>
-                <button
-                  type="button"
-                  onClick={() => navigate('/assessment')}
-                  className={styles.personalityCtaSecondary}
-                >
-                  {t('profilePersonality.takeAssessment')}
-                </button>
-              </div>
-            )
-          }
-
-          // isMe + has personality → interactive pentagon (myVector only, no overlay)
-          if (isMe && user.personality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <PentagonChart
-                  myVector={vectorFrom(user.personality)}
-                  interactive={true}
-                  onAxisClick={() => navigate('/people')}
-                  size={180}
-                />
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)', margin: 0 }}>
-                  {t('profilePersonality.typeSuffix', { type: user.personality.type_code })}
-                </p>
-                {/* Retest. The backend already upserts (PersonalityProfile
-                    .update_or_create + profile-cache eviction), so this needs no
-                    API of its own — the only thing missing was a way back into
-                    the assessment once a profile existed.
-
-                    No confirm step on purpose: nothing is overwritten until the
-                    new run is submitted, so abandoning midway leaves the current
-                    result intact and there is nothing to protect against.
-
-                    Same styling as the `성향 진단 받기` CTA in the sibling branch
-                    above (isMe + no personality) so the two states read as one
-                    pair; placed under the type label to keep the chart primary. */}
-                <button
-                  type="button"
-                  onClick={() => navigate('/assessment')}
-                  style={{ marginTop: 4 }}
-                  className={styles.personalityCtaSecondary}
-                >
-                  {t('profilePersonality.retake')}
-                </button>
-              </div>
-            )
-          }
-
-          // !isMe + both have personality → overlay comparison
-          if (!isMe && user?.personality && myPersonality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <PentagonChart
-                  myVector={vectorFrom(myPersonality)}
-                  theirVector={vectorFrom(user.personality)}
-                  size={180}
-                />
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)', margin: 0, fontStyle: 'italic' }}>
-                  {t('profilePersonality.legend')}
-                </p>
-                {/* Follow CTA — reflects users/<id>/follow/ (follow / follow
-                    back, following + message); renders nothing while the
-                    follow flag is OFF or the target is not followable. */}
-                <FollowCta
-                  userId={effectiveUserId}
-                  name={userHandle(user)}
-                  avatarUrl={user?.avatar_url}
-                  buttonClassName={styles.personalityCtaPrimary}
-                  hidden={blockedPeer}
-                />
-              </div>
-            )
-          }
-
-          // !isMe + they have personality, I don't → single graph + CTA
-          if (!isMe && user?.personality && !myPersonality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <PentagonChart
-                  theirVector={vectorFrom(user.personality)}
-                  size={180}
-                />
-                {/* Only a confirmed 404 means "never assessed"; while loading or
-                    after a failed fetch, don't push assessed users to retake. */}
-                {myPersonalityState === 'ready' && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/assessment')}
-                    className={styles.personalityCtaPrimary}
-                  >
-                    {t('profilePersonality.checkMine')}
-                  </button>
-                )}
-                {/* Follow has no assessment prerequisite: rendered regardless of
-                    my own assessment state. */}
-                <FollowCta
-                  userId={effectiveUserId}
-                  name={userHandle(user)}
-                  avatarUrl={user?.avatar_url}
-                  buttonClassName={styles.personalityCtaPrimary}
-                  hidden={blockedPeer}
-                />
-              </div>
-            )
-          }
-
-          // !isMe + their personality is null/hidden (not assessed or opted
-          // out): FollowCta alone (it renders nothing for unfollowable targets;
-          // block vs opt-out is deliberately not revealed).
-          if (!isMe && !user?.personality && followEnabled) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <FollowCta
-                  userId={effectiveUserId}
-                  name={userHandle(user)}
-                  avatarUrl={user?.avatar_url}
-                  buttonClassName={styles.personalityCtaPrimary}
-                  hidden={blockedPeer}
-                />
-              </div>
-            )
-          }
-
-          return null
-        })()}
-        {/* ── End personality section ────────────────────────────────────── */}
+        {/* Follow CTA — reflects users/<id>/follow/ (follow / follow back,
+            following + message); renders nothing while the follow flag is OFF
+            or the target is not followable (block vs opt-out is deliberately
+            not revealed). No assessment prerequisite. */}
+        {!isMe && (
+          <div className={styles.followArea}>
+            <FollowCta
+              userId={effectiveUserId}
+              name={userHandle(user)}
+              avatarUrl={user?.avatar_url}
+              buttonClassName={styles.followBtn}
+              hidden={blockedPeer}
+            />
+          </div>
+        )}
 
         {/* Tab bar — Boards | Studios | Created (all visible to any
             viewer, design-parity user-other.html; edit affordances inside
             each panel stay isMe-gated) */}
         <Tabs
-          style={{ marginTop: 8, marginBottom: 20 }}
+          style={{ marginBottom: 20 }}
           tabs={[
             { id: 'boards', label: t('profileB3.tabBoards') },
             { id: 'studios', label: t('profileB3.tabStudios') },

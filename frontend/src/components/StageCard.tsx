@@ -13,17 +13,18 @@ import s from './StageCard.module.css'
 interface StageCardProps {
   title: string
   body: ReactNode
-  mood?: 'open' | 'happy' | 'flat'
+  mood?: 'open' | 'happy' | 'flat' | 'sad'
   actions?: ReactNode
   leanStore?: CardLeanStore | null // side being dragged toward
   rock?: boolean // nudges now and then to invite a swipe
+  above?: ReactNode // decoration that starts at the arch's crown; takes no room
   children?: ReactNode
 }
 
 const DRAG_STARTS = ['mousedown', 'touchstart', 'touchmove', 'touchend']
 const stop = (e: Event) => e.stopPropagation()
 
-export default function StageCard({ title, body, mood = 'open', actions, leanStore, rock = false, children }: StageCardProps) {
+export default function StageCard({ title, body, mood = 'open', actions, leanStore, rock = false, above, children }: StageCardProps) {
   const { width, height } = useCardSize()
   const lean = useCardLean(leanStore)
   const actionsRef = useRef<HTMLDivElement>(null)
@@ -49,9 +50,10 @@ export default function StageCard({ title, body, mood = 'open', actions, leanSto
       <div className={s.stage}>
         {children}
         <div className={s.room}>
-          <div className={s.stand}>
+          <div className={above ? `${s.stand} ${s.withAbove}` : s.stand}>
             <span className={s.ground} />
             <span className={s.shadow} />
+            {above && <div className={s.above} aria-hidden="true">{above}</div>}
             <Arch size="100%" mood={mood} white className={s.arch} />
           </div>
         </div>

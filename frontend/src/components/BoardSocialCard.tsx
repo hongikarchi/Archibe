@@ -9,7 +9,7 @@
  *   toggles the like and never expands the card.
  * Expanded — the SAME element grows to span the full grid row as a rounded
  *   panel holding ONLY the read-only viewer persona report (PersonaReportBody)
- *   in an internal scroller, with a glass X pinned top-right. Data comes from
+ *   in an internal scroller, with a round X pinned top-right. Data comes from
  *   the page (`report` = usePublicBoardReport state).
  *
  * The page owns expand state, FLIP animation and like state; this component is
@@ -145,7 +145,7 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
             aria-label={t('socialBoard.closeCard')}
             aria-expanded="true"
           >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
             </svg>
@@ -173,6 +173,7 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
             )}
             {report?.status === 'ready' && reportData && (
               <PersonaReportBody
+                canSaveImage={isMe}
                 finalReport={reportData.finalReport}
                 axisScores={reportData.axisScores}
                 personaArch={reportData.personaArch}
@@ -197,7 +198,7 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
                     onClick={handleHeart}
                     aria-pressed={liked}
                   >
-                    <HeartIcon size={14} />
+                    <HeartIcon size={18} />
                     {t('socialBoard.likeTaste', { n: board.reaction_count ?? 0 })}
                   </button>
                 )}

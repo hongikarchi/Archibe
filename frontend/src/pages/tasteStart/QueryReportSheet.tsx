@@ -38,13 +38,10 @@ export default function QueryReportSheet({ round, language, t, onClose, onSubmit
           return (
             <button
               key={k} type="button" aria-pressed={on}
-              className={`${btn.chip} ${rs.strongPick}`}
+              className={btn.chip}
               onClick={() => setPicked(on ? picked.filter(x => x !== k) : [...picked, k])}
             >
-              <span style={{ textDecoration: on ? 'line-through' : 'none' }}>
-                {tg.polarity === 'exclude' ? '− ' : ''}{tagLabel(tg, language)}
-              </span>
-              <span aria-hidden="true">×</span>
+              {tg.polarity === 'exclude' ? '− ' : ''}{tagLabel(tg, language)}
             </button>
           )
         })}

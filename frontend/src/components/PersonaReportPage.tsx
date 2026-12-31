@@ -125,8 +125,9 @@ function MetaRow({ meta }: { meta?: ReportMeta | null }) {
   )
 }
 
-/** The scene at the top of the report, with the button that saves it as an image. */
-function ReportScene({ personaArch, fileName }: { personaArch: unknown; fileName?: string }) {
+/** The scene at the top of the report. `canSave` adds the button that saves it as an
+ *  image (the viewer's own report only). */
+function ReportScene({ personaArch, fileName, canSave }: { personaArch: unknown; fileName?: string; canSave: boolean }) {
   const { t } = useTranslation()
   const boxRef = useRef<HTMLDivElement>(null)
   const [saving, setSaving] = useState(false)
@@ -154,7 +155,7 @@ function ReportScene({ personaArch, fileName }: { personaArch: unknown; fileName
   return (
     <div ref={boxRef} className={`${palette.palette} ${s.scene}`}>
       <ArchScene arch={personaArch} archShare={0.44} groundShare={0.21} />
-      <button type="button" className={s.saveImage} onClick={save} disabled={saving}>{t('persona.saveImage')}</button>
+      {canSave && <button type="button" className={s.saveImage} onClick={save} disabled={saving}>{t('persona.saveImage')}</button>}
       <Toast message={failed ? t('persona.saveImageFailed') : null} />
     </div>
   )
@@ -303,6 +304,7 @@ export function ArchitectsSection({ architects = [], onOpenArchitect }: { archit
 /* ── Body ───────────────────────────────────────────────────────────────── */
 /**
  * Props:
+ *   canSaveImage      boolean      - the report is the viewer's own: show the save-picture button
  *   finalReport       object       - { persona_type, one_liner, description, pattern_paragraph, dominant_* }
  *   axisScores        object|null  - see TasteSpectrum
  *   personaArch       unknown      - raw persona_arch: the scene's arch and the line under the name
@@ -322,6 +324,7 @@ export function ArchitectsSection({ architects = [], onOpenArchitect }: { archit
  *   footerSlot        ReactNode    - rendered after the last section (owner: delete board)
  */
 export interface PersonaReportBodyProps {
+  canSaveImage?: boolean
   finalReport?: FinalReport | null
   axisScores?: AxisScoresMap | null
   personaArch?: unknown
@@ -340,7 +343,7 @@ export interface PersonaReportBodyProps {
 }
 
 export function PersonaReportBody({
-  finalReport, axisScores, personaArch,
+  canSaveImage = false, finalReport, axisScores, personaArch,
   meta, likedBuildings = [], recommendations = [], onOpenBuilding,
   architects = [], onOpenArchitect, topNotice = null, actionsSlot = null,
   metaSlot = null, titleSlot = null, likedSlot = null, footerSlot = null,
@@ -372,7 +375,7 @@ export function PersonaReportBody({
     <div ref={rootRef} className={`${s.body} ${s.report}`}>
       {topNotice && <div className={s.topNotice}>{topNotice}</div>}
 
-      <ReportScene personaArch={personaArch} fileName={report.persona_type} />
+      <ReportScene personaArch={personaArch} fileName={report.persona_type} canSave={canSaveImage} />
 
       {/* Persona + taste */}
       <section className={s.hero}>

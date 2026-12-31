@@ -25,7 +25,7 @@ export default function DeadlineBadge({ contest, now }: DeadlineBadgeProps) {
   return (
     <span className={`${styles.badge} ${styles.open}`}>
       {label}
-      <span className={styles.kind}> · {t(`contest.kind.${next.kind}`)}</span>
+      <span className={styles.kind}> {t(`contest.kind.${next.kind}`)}</span>
     </span>
   )
 }

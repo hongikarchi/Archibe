@@ -48,6 +48,36 @@
   animation: none;
 }
 
+/* Failed: breathes in, sinks, and stays low for a while. */
+.slump {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: slump 5.2s ease-in-out infinite both;
+}
+
+.eyesSad {
+  animation: sad 5.2s ease-in-out infinite both;
+}
+
+.still .slump,
+.still .eyesSad {
+  animation: none;
+}
+
+@keyframes slump {
+  0%, 100% { transform: scale(1.02, 0.96); }
+  12% { transform: scale(0.98, 1.04); }
+  26%, 34%, 70%, 82% { transform: scale(1.08, 0.82); }
+  42% { transform: rotate(-2.5deg) scale(1.08, 0.82); }
+  52% { transform: rotate(2.5deg) scale(1.08, 0.82); }
+  62% { transform: rotate(-1.5deg) scale(1.08, 0.82); }
+}
+
+@keyframes sad {
+  0%, 12%, 100% { transform: translateY(-0.2px); }
+  26%, 82% { transform: translateY(0.75px); }
+}
+
 @keyframes waddle {
   0%, 100% { transform: rotate(-8deg); }
   25%, 75% { transform: translateY(-3%) rotate(0); }
@@ -61,7 +91,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .walker,
-  .eyesOpen {
+  .eyesOpen,
+  .slump,
+  .eyesSad {
     animation: none;
+  }
+  .slump {
+    transform: scale(1.08, 0.82);
   }
 }

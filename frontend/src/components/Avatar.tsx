@@ -11,9 +11,13 @@ interface AvatarProps {
   src?: string | null
   name?: string | null
   size?: number
+  tint?: number | null // user id: picks a fixed color for the initial's circle
 }
 
-export default function Avatar({ src, name, size = 40 }: AvatarProps) {
+// White initials read on all of these; the same in every theme (DESIGN.md §8.16, Messages).
+const TINTS = ['#1B6FE8', '#2F7D4F', '#8A5A3C', '#46505E']
+
+export default function Avatar({ src, name, size = 40, tint = null }: AvatarProps) {
   const initial = (name || '?').trim().charAt(0).toUpperCase() || '?'
 
   if (src) {
@@ -43,13 +47,14 @@ export default function Avatar({ src, name, size = 40 }: AvatarProps) {
         width: size,
         height: size,
         borderRadius: '50%',
-        background: 'var(--color-surface-2)',
-        border: '1px solid var(--color-border-soft)',
+        background: tint == null ? 'var(--color-surface-2)' : TINTS[tint % TINTS.length],
+        border: tint == null ? '1px solid var(--color-border-soft)' : 0,
+        boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
-        color: 'var(--color-text-muted)',
+        color: tint == null ? 'var(--color-text-muted)' : '#FFFFFF',
         fontSize: Math.round(size * 0.42),
         fontWeight: 600,
       }}

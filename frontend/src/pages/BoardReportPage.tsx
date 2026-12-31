@@ -329,6 +329,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       backLabel={isOwner ? t('board.profile') : t('board.back')}
       onRetry={handleRetry}
       onProfile={() => navigate(isOwner ? '/user/me' : '/people')}
+      canSaveImage={isOwner}
       finalReport={report}
       axisScores={axisScores}
       personaArch={personaArch}

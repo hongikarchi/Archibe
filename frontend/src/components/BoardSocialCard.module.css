@@ -4,7 +4,7 @@
 
    Off-scale values (intentional, scoped to this file):
    - scrollbar B (approved mock persona-report-final ③): 10px wide, 2px
-     transparent-border inset thumb, 48px min thumb, track margin 56px 0 18px so
+     transparent-border inset thumb, 48px min thumb, track margin 66px 0 24px so
      the pinned X never covers the thumb and the rounded bottom corners never clip
      it. Thumb #d0d7de / hover #8c959f (light), #3b434d (dark themes) have no
      matching token (--color-border* are translucent), hence --sb-* locals. */
@@ -62,33 +62,39 @@
   height: 640px;
   max-height: calc(var(--page-height) - 160px);
   min-height: 360px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  background: var(--color-bg);
-  border: 1px solid var(--color-border-soft);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  background: var(--color-card);
+  box-shadow: 0 0 0 2px var(--accent-tint);
   cursor: default;
 }
 
-/* Glass close, pinned top-right of the panel (outside the scroller). */
+/* Phone: 16px from the screen edges, 4px wider than the tile grid on each side. */
+@media (max-width: 600px) {
+  .exp {
+    justify-self: stretch;
+    width: auto;
+    margin-inline: -4px;
+  }
+}
+
+/* Close, pinned top-right of the panel (outside the scroller), on the scene. */
 .close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  right: 14px;
   z-index: 3;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
+  background: var(--scene-ink);
+  color: var(--scene-plate);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   touch-action: manipulation;
 }
 .close:focus-visible,
@@ -135,20 +141,22 @@
   fill: currentColor;
 }
 
-/* "이 취향 좋아요 · n" — reuses the feed like (same handler as the tile heart). */
+/* "이 취향 좋아요" — reuses the feed like (same handler as the tile heart). */
 .likePill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--color-border-soft);
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-text-dim);
+  background: var(--color-strong-fill);
+  color: var(--color-strong-text);
   font-family: inherit;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
   cursor: pointer;
   touch-action: manipulation;
   transition:
@@ -156,6 +164,10 @@
     color var(--motion-fast) var(--motion-ease);
 }
 .likePill.on {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.likePill.on svg {
   color: var(--color-destructive);
 }
 
@@ -180,7 +192,7 @@
 }
 .detail::-webkit-scrollbar-track {
   background: transparent;
-  margin: 56px 0 18px;
+  margin: 66px 0 24px;
 }
 .detail::-webkit-scrollbar-thumb {
   min-height: 48px;
@@ -204,21 +216,23 @@
   padding: 28px 8px;
   text-align: center;
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .note p {
   margin: 0 0 10px;
 }
 .retry {
-  padding: 8px 18px;
-  border: 1px solid var(--color-border);
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   color: var(--color-text);
-  font-size: 13px;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
   font-family: inherit;
   cursor: pointer;
 }
 .retry:hover {
-  border-color: var(--accent-1);
+  background: color-mix(in srgb, var(--color-surface-2), var(--color-text) 6%);
 }

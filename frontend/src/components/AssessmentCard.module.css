@@ -1,11 +1,34 @@
-/**
- * AssessmentCard.module.css — interaction states only.
- *
- * The option button's BASE appearance (padding, radius, font, background,
- * border, min-height) comes from `questionOptionStyle` in cardShell.js. This
- * file adds only what an inline style cannot express — :hover / :active /
- * :disabled / selected — per DESIGN.md §4's hybrid rule.
- */
+/* AssessmentCard — flat question card with pill answers (DESIGN.md §3.1). */
+
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 20px;
+  padding: 28px 18px;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.badge {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  color: var(--color-text-muted);
+}
+
+.question {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+  color: var(--color-text);
+  word-break: keep-all;
+}
 
 .options {
   display: flex;
@@ -22,19 +45,33 @@
 
 .options::-webkit-scrollbar { display: none; }
 
+/* Room for the focus ring inside the scrolling list. */
+.options {
+  padding: 4px;
+}
+
 .option {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
   transition:
-    border-color var(--motion-fast) var(--motion-ease),
     background var(--motion-fast) var(--motion-ease),
     transform var(--motion-normal) var(--motion-ease);
 }
 
 .option:hover:not(:disabled) {
-  border-color: var(--accent-1);
-  background: color-mix(in srgb, var(--accent-1) 6%, var(--color-surface));
+  background: color-mix(in srgb, var(--accent-1) 12%, var(--color-bg));
   transform: translateY(-1px);
 }
 
@@ -51,14 +88,15 @@
   cursor: default;
 }
 
-.optionSelected {
-  border-color: var(--accent-1);
-  background: color-mix(in srgb, var(--accent-1) 12%, var(--color-surface));
+.optionSelected,
+.optionSelected:hover:not(:disabled) {
+  background: var(--accent-1-fill);
+  color: white;
 }
 
 .val {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
   color: var(--accent-1-text);
   min-width: 28px;
   text-align: center;
@@ -66,10 +104,26 @@
 }
 
 .label {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--color-text);
+  font-size: var(--fs-body);
   line-height: 1.3;
+}
+
+.optionSelected .val {
+  color: white;
+}
+
+/* The smallest card (416px high) still shows all five answers. */
+@media (max-height: 720px) {
+  .card {
+    gap: 12px;
+    padding-block: 14px;
+  }
+  .options {
+    gap: 5px;
+  }
+  .option {
+    min-height: 44px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

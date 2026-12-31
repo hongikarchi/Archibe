@@ -13,7 +13,7 @@ import type { PersonaArch } from '../utils/personaArch.ts'
  */
 interface ArchProps {
   size: number | string // width: px, or a CSS length such as '100%'
-  mood?: 'open' | 'happy' | 'flat'
+  mood?: 'open' | 'happy' | 'flat' | 'sad' // sad also slumps
   onDark?: boolean // grey body, dark themes only
   white?: boolean // white body: on an accent card, or peeking over a sheet
   parts?: PersonaArch | null
@@ -44,7 +44,7 @@ export default function Arch({ size, mood = 'open', onDark = false, white = fals
       style={{ ...(typeof size !== 'number' && { width: size, height: 'auto' }), ...paint, ...style } as CSSProperties}
     >
       {title && <title id={titleId}>{title}</title>}
-      <g className={s.walker}>
+      <g className={mood === 'sad' ? s.slump : s.walker}>
         {parts && <ArchHeadPart parts={parts} behind />}
         {patterned ? (
           <>
@@ -70,6 +70,9 @@ export default function Arch({ size, mood = 'open', onDark = false, white = fals
         )}
         {mood === 'flat' && (
           <path className={s.eyesLine} d="M9.9 11.5h1.5M12.6 11.5h1.5" strokeWidth=".6" strokeLinecap="round" />
+        )}
+        {mood === 'sad' && (
+          <path className={`${s.eyesLine} ${s.eyesSad}`} d="M9.7 11.75 11.2 11.05M12.8 11.05 14.3 11.75" strokeWidth=".62" strokeLinecap="round" />
         )}
       </g>
       {/* Outside the walker: the thing stays put while the arch walks. */}

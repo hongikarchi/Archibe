@@ -1,7 +1,7 @@
 import { useCallback, useRef, useSyncExternalStore } from 'react'
 
 /**
- * Drag "lean" of a ChoiceCard ('left' | 'right' | null).
+ * Drag "lean" of a stage card ('left' | 'right' | null).
  *
  * Lives in a tiny external store instead of React state on purpose: the vendored
  * swipe lib re-runs its gesture effect whenever a callback prop changes identity
@@ -13,7 +13,7 @@ import { useCallback, useRef, useSyncExternalStore } from 'react'
  * Usage (owner):  const lean = useCardLeanSource()
  *   <SwipeGestureFrame onSwipeRequirementFulfilled={lean.onFulfilled}
  *                      onSwipeRequirementUnfulfilled={lean.onUnfulfilled}>
- *     <ChoiceCard leanStore={lean.store} />
+ *     <StageCard leanStore={lean.store} />
  * Usage (card):   const lean = useCardLean(leanStore)
  */
 export type CardLean = 'left' | 'right' | null

@@ -1,11 +1,26 @@
+import Arch from '../../components/Arch.tsx'
 import ps from '../TasteStartPage.module.css'
 import { CARD_W, CARD_MAX_H } from './shared.ts'
 
-export function LoadingBlock({ label }) {
+/* The arch with a short line, its feet tucked behind the card below. */
+export function ArchSays({ text, arch = true, lean = 0 }) {
   return (
-    <div role="status" aria-label={label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0' }}>
-      <div className={ps.skelBlock} style={{ width: CARD_W, aspectRatio: '280 / 380', maxHeight: CARD_MAX_H, borderRadius: 'var(--radius-md)' }} />
-      <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)' }}>{label}</span>
+    <div className={ps.says} style={{ width: `calc(${CARD_W} + 28px)` }}>
+      {arch && (
+        <span className={ps.saysArch} style={{ transform: `rotate(${lean / 7}deg)` }}>
+          <Arch size={54} onDark />
+        </span>
+      )}
+      <span className={ps.bubble}>{text}</span>
+    </div>
+  )
+}
+
+export function LoadingBlock({ label, arch = true }) {
+  return (
+    <div role="status" aria-label={label}>
+      <ArchSays text={label} arch={arch} />
+      <div className={ps.skelBlock} style={{ position: 'relative', width: CARD_W, margin: '0 auto', aspectRatio: '280 / 380', maxHeight: CARD_MAX_H, borderRadius: 'var(--radius-md)' }} />
     </div>
   )
 }
@@ -13,11 +28,7 @@ export function LoadingBlock({ label }) {
 export function UserBubble({ text }) {
   return (
     <div style={{ alignSelf: 'flex-end', maxWidth: '85%' }}>
-      <div style={{
-        padding: '10px 14px', borderRadius: 16, borderBottomRightRadius: 4,
-        fontSize: 13, lineHeight: 1.5, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-        background: 'var(--color-user-bubble)', color: 'var(--color-user-bubble-text)',
-      }}>{text}</div>
+      <div className={ps.userBubble}>{text}</div>
     </div>
   )
 }

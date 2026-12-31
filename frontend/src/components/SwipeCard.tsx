@@ -498,7 +498,6 @@ export default function SwipeCard({ card, onGalleryClose }: SwipeCardProps) {
           position: 'absolute', inset: 0,
           backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
           borderRadius: 'var(--radius-md)', overflow: 'hidden',
-          boxShadow: '0 25px 50px rgba(0,0,0,0.6)',
         }}>
           {/* Photo / Skeleton / Fallback */}
           {imgFailed ? (
@@ -670,7 +669,6 @@ export default function SwipeCard({ card, onGalleryClose }: SwipeCardProps) {
           backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
           transform: 'rotateY(180deg)',
           borderRadius: 'var(--radius-md)', overflow: 'hidden',
-          boxShadow: '0 25px 50px rgba(0,0,0,0.6)',
           background: '#000',
         }}>
           {/* Vertical scroll of full-width images */}

@@ -30,7 +30,8 @@ import styles from './PageTopControls.module.css'
  * 2-theme shortcut; "selected" shows only on an exact theme match.
  *
  * Positioning is OWNED by this component. `band` adds a page-colored fade under
- * the rails for pages whose content scrolls beneath them.
+ * the rails for pages whose content scrolls beneath them. `onTint`: card-colored
+ * circles, for the tinted page behind result cards and the report.
  */
 interface PageTopControlsProps {
   leading?: ReactNode
@@ -41,11 +42,12 @@ interface PageTopControlsProps {
   refreshDisabled?: boolean
   showPreferences?: boolean
   band?: boolean
+  onTint?: boolean
 }
 
 export default function PageTopControls({
   leading = null, trailing = null, refresh = true, onRefresh, confirmRefresh = false, refreshDisabled = false,
-  showPreferences = false, band = false,
+  showPreferences = false, band = false, onTint = false,
 }: PageTopControlsProps) {
   const pageRefresh = useContext(PageRefreshContext)
   const { theme, setTheme } = useTheme()
@@ -61,6 +63,7 @@ export default function PageTopControls({
     : t('profile.notifications')
 
   const stop = (e: SyntheticEvent) => e.stopPropagation()
+  const railClass = onTint ? `${styles.controls} ${styles.onTint}` : styles.controls
 
   function handleBellClick() {
     // Same Discovery leave-warning gate as TabBar.
@@ -97,7 +100,7 @@ export default function PageTopControls({
         onPointerDown={stop}
         onMouseDown={stop}
         onTouchStart={stop}
-        className={styles.controls}
+        className={railClass}
         style={showPreferences ? pillLeftRailStyle : leftRailStyle}
       >
         {leading}
@@ -146,7 +149,7 @@ export default function PageTopControls({
         onPointerDown={stop}
         onMouseDown={stop}
         onTouchStart={stop}
-        className={styles.controls}
+        className={railClass}
         style={showPreferences ? pillRightRailStyle : rightRailStyle}
       >
       {showPreferences ? (

@@ -1,15 +1,7 @@
 /* ResultCards — the 3-card swipeable result view (FULL-REPORT-UI-1 WP3, #445).
  *
- * Source of truth: archi-tinder-mock/persona-report-all.html (vCards, VCARD_CSS,
- * emptyBlock/cardState). DESIGN.md §11 off-scale values live HERE, do not round:
- *   E1  13px body text            (.desc, .pattern)
- *   E5  card shadow 0 8px 24px rgba(0,0,0,.12)   (.card, .stateBox)
- *   E7  letter-spacing -.02em name, .14em eyebrow (.name, .eyebrow)
- *   E8  reveal 700ms, name settle 900ms, stagger via --d (.rv, .name)
- * Tag chips reuse PersonaReportPage.module.css (E2).
- *
- * Card box = the Swipe card area: width/height come from useCardSize()
- * (--cw / --ch set inline), horizontally centred like SwipeDeck.
+ * Layout: DESIGN.md §8.16 "Result cards". Card box = the Swipe card area:
+ * width/height come from useCardSize() (--cw / --ch set inline).
  */
 
 .page {
@@ -18,7 +10,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  background: var(--color-bg);
+  background: var(--color-tint-page);
   padding: 20px 0 var(--tabbar-clearance);
   box-sizing: border-box;
   position: relative;
@@ -34,12 +26,11 @@
   align-items: center;
   justify-content: center;
   word-break: keep-all;
-  --rc-reveal: 700ms;   /* E8 */
-  --rc-settle: 900ms;   /* E8 */
+  --rc-reveal: 700ms;   /* §3.5a */
+  --rc-settle: 900ms;   /* §3.5a */
 }
 
 /* ── Carousel ───────────────────────────────────────────────────────────── */
-/* viewport = card width + 16px side margin + 16px (peek 8px = 16 - gap 8) */
 .viewport {
   width: min(100%, calc(var(--cw) + 32px));
   flex: none;
@@ -48,30 +39,25 @@
 .car {
   position: relative;
   display: flex;
-  gap: 8px;
+  gap: 10px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scroll-padding-left: 16px;
-  padding: 24px 0 40px 16px;
-  margin: -8px 0 -26px;              /* room for the shadow without moving the card */
+  padding: 8px 0 8px 16px;
   scrollbar-width: none;
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
 }
 .car::-webkit-scrollbar { display: none; }
-.car::after { content: ''; flex: 0 0 8px; }   /* trailing space so the last card can snap */
+.car::after { content: ''; flex: 0 0 38px; }   /* trailing space so the last card can snap */
 
 .card {
-  flex: 0 0 var(--cw);
+  flex: 0 0 calc(var(--cw) - 32px);
   height: var(--ch);
   box-sizing: border-box;
   scroll-snap-align: start;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); /* E5 */
-  padding: 28px 24px 24px;
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
@@ -79,216 +65,173 @@
   flex-direction: column;
 }
 .card::-webkit-scrollbar { display: none; }
-.cardEnd { justify-content: center; align-items: center; text-align: center; }
+.card > * { flex: none; }
 
 /* ── Per-card reveal (first time the card becomes active) ──────────────── */
 .rv {
+  margin: 0;
   opacity: 0;
   transform: translateY(26px);
   transition:
     opacity var(--rc-reveal) var(--motion-ease-out) var(--d, 0s),
-    transform var(--rc-reveal) var(--motion-ease-out) var(--d, 0s),
-    letter-spacing var(--rc-settle) var(--motion-ease-out) var(--d, 0s);
+    transform var(--rc-reveal) var(--motion-ease-out) var(--d, 0s);
 }
 .pop { transform: translateY(10px) scale(0.85); }
 .seen .rv { opacity: 1; transform: none; }
-.name { letter-spacing: 0.14em; }
+.name { letter-spacing: 0.14em; transition: letter-spacing var(--rc-settle) var(--motion-ease-out) var(--d, 0s); }
 .seen .name { letter-spacing: -0.02em; }
 
 @media (prefers-reduced-motion: reduce) {
   .rv { opacity: 1; transform: none; transition: none; }
-  .name { letter-spacing: -0.02em; }
+  .name { letter-spacing: -0.02em; transition: none; }
 }
 
-/* ── Card text ──────────────────────────────────────────────────────────── */
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0 0 14px;
-  color: var(--color-text-muted);
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-bold);
-  letter-spacing: 0.14em; /* E7 */
-  text-transform: uppercase;
+/* ── Card 1: scene, persona, spectrum ───────────────────────────────────── */
+.cardFirst { background: var(--color-card); }
+.topScene { position: relative; height: calc(var(--ch) * 0.4); }
+.firstBody { padding: 16px 22px 22px; }
+.name,
+.title {
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
 }
-
-
 .name {
-  margin: 0 0 12px;
+  display: inline;
+  margin: 0;
   color: var(--color-text);
-  font-size: var(--fs-title);
-  font-weight: var(--fw-bold);
-  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .archLine {
-  margin: 0 0 14px;
-  color: var(--color-text);
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
   font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-  line-height: 1.6;
-  word-break: keep-all;
-}
-.desc {
-  margin: 0 0 18px;
-  color: var(--color-text);
-  font-size: 13px; /* E1 */
-  line-height: 1.75;
-}
-.mainSlot { flex: 1; min-height: 170px; display: flex; flex-direction: column; }
-
-.h2 {
-  margin: 0 0 12px;
-  color: var(--color-text);
-  font-size: var(--fs-heading);
-  font-weight: var(--fw-bold);
-  line-height: 1.2;
-}
-.pattern {
-  margin: 0 0 14px;
-  color: var(--color-text);
-  font-size: 13px; /* E1 */
-  line-height: 1.7;
-}
-.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
-.h3 {
-  margin: 0 0 12px;
-  padding-top: 18px;
-  border-top: 1px solid var(--color-border-soft);
-  color: var(--color-text);
-  font-size: var(--fs-emphasis);
-  font-weight: var(--fw-bold);
-  letter-spacing: -0.01em;
+  line-height: 1.55;
 }
 .legacy {
-  margin: 0 0 8px;
+  margin: 8px 0 0;
   color: var(--color-text);
   font-size: var(--fs-caption);
   line-height: 1.6;
 }
+.firstBody > :last-child { margin-top: 14px; }
 
-/* ── Closing card ───────────────────────────────────────────────────────── */
-.thumb {
-  position: relative;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 18px;
-  flex: none;
-  border-radius: var(--radius-sm);
-}
-.doneTitle {
-  margin: 0 0 8px;
-  color: var(--color-text);
-  font-size: var(--fs-heading);
+/* ── Card 2: pattern, arch on the darker ground ─────────────────────────── */
+.cardAccent { background: var(--accent-1-fill); color: #fff; }
+.accentBody { padding: 28px 24px 16px; }
+.pattern {
+  margin: 10px 0 14px;
+  font-size: var(--fs-emphasis);
   font-weight: var(--fw-bold);
-  line-height: 1.2;
+  line-height: 1.6;
 }
-.doneName {
-  margin: 0 0 6px;
-  color: var(--color-text);
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.desc {
+  margin: 16px 0 0;
   font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
+  line-height: 1.6;
+}
+/* Gives up height first; below its minimum the card scrolls. */
+.card > .accentGround {
+  position: relative;
+  flex: 0 1 200px;
+  min-height: 130px;
+  margin-top: auto;
+}
+
+/* ── Card 3: closing scene ──────────────────────────────────────────────── */
+/* The scene is not themed: ink text on the sky in every theme. */
+.cardEnd { background: var(--scene-sky); color: var(--scene-ink); text-align: center; }
+.endText { padding: 34px 24px 8px; }
+.doneName {
+  margin: 6px 0 0;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
 }
 .doneBody {
-  margin: 0 0 28px;
-  max-width: 280px;
-  color: var(--color-text);
+  margin: 8px 0 0;
   font-size: var(--fs-body);
-  line-height: 1.7;
+  line-height: 1.6;
 }
-.cta {
+.card > .endScene { position: relative; flex: 1 0 210px; }
+.endAction { padding: 0 16px 20px; }
+/* Ink button with white text in every theme. */
+.card .sceneBtn {
   width: 100%;
-  min-height: 44px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: var(--accent-1-fill);
-  color: #fff;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  font-family: inherit;
-  cursor: pointer;
+  min-height: 56px;
+  background: var(--scene-ink);
+  color: var(--scene-plate);
 }
+.card .sceneBtn:hover:not(:disabled) { background: color-mix(in srgb, var(--scene-ink), var(--scene-plate) 8%); }
+.card .sceneBtn:focus-visible { outline-color: var(--scene-ink); }
 
 /* ── Dots ───────────────────────────────────────────────────────────────── */
 .dots {
-  position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 6px;
+  margin-top: 8px;
 }
 .dot {
-  height: 6px;
-  width: 6px;
+  position: relative;
+  width: 9px;
+  height: 9px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-border);
+  background: var(--accent-1);
+  opacity: 0.35;
   cursor: pointer;
-  transition: width 0.25s var(--motion-ease), background 0.25s var(--motion-ease);
+  transition: width var(--motion-normal) var(--motion-ease), opacity var(--motion-normal) var(--motion-ease);
 }
-.dotActive { width: 18px; background: var(--accent-1); }
+/* taller and wider hit area than the dot */
+.dot::after { content: ''; position: absolute; inset: -17px -3px; }
+.dotActive { width: 22px; opacity: 1; }
 
-/* ── State card (loading / failure / zero likes) — same box as the cards ── */
+/* ── State card (loading / failure / zero likes) ────────────────────────── */
 .stateBox {
+  --note-arch: min(190px, calc(var(--ch) * 0.32));
   width: var(--cw);
   height: var(--ch);
   flex: none;
   box-sizing: border-box;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-soft);
+  display: flex;
+  flex-direction: column;
   border-radius: var(--radius-lg);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); /* E5 */
-  overflow: hidden;
+  background: var(--color-card);
+  overflow-y: auto;
+  text-align: center;
+  scrollbar-width: none;
 }
-.skel { padding: 28px 24px; display: flex; flex-direction: column; }
-.skel > * { flex: none; }
-/* last block gives up height so the settle lines never push it out of the card */
-.skel > .skelFill { flex: 0 1 150px; min-height: 0; }
-.skelTags { display: flex; gap: 6px; margin-bottom: 24px; }
+.stateBox::-webkit-scrollbar { display: none; }
+/* auto margins centre the content and still let a tall one scroll from its top */
+.stateInner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: auto 0;
+  padding: 28px 24px;
+}
 
 /* ── Settle wait (last swipes still saving) ─────────────────────────────── */
-.settleSlow {
-  margin: -10px 0 16px;
-  font-size: var(--fs-caption);
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-.choices { margin: 0 0 22px; }
+.choices { margin-top: 20px; align-self: stretch; }
 .choiceNote {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-size: var(--fs-caption);
   line-height: 1.5;
   color: var(--color-text-muted);
 }
-.choiceActs { display: flex; gap: 8px; }
-.choiceBtn {
-  position: relative;
-  flex: 1;
-  height: 36px;
-  padding: 0 16px;
-  border-radius: var(--radius-pill);
-  font-family: inherit;
-  font-size: var(--fs-caption);
-  white-space: nowrap;
-  cursor: pointer;
+.choiceActs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.choiceActs > .choiceBtn { flex: 1 1 auto; min-height: 44px; padding: 0 16px; font-size: var(--fs-body); }
+/* completion: the skeleton below fades back */
+.done .stateInner > :last-child { opacity: 0.4; transition: opacity var(--motion-slow) var(--motion-ease-out); }
+.done .stateInner > :last-child > * { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .done .stateInner > :last-child { transition: none; }
 }
-/* 44px hit area around the 36px visual */
-.choiceBtn::after { content: ''; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }
-.choiceWait {
-  border: 1px solid var(--color-border-soft);
-  background: var(--color-bg);
-  color: var(--color-text-muted);
-  font-weight: var(--fw-medium);
-}
-.choiceSave {
-  border: 0;
-  background: var(--color-cta-neutral);
-  color: white;
-  font-weight: var(--fw-semibold);
-}
+
 /* "Showing the previous report" line above the cards. */
 .oldLine {
   display: flex;
@@ -296,7 +239,6 @@
   justify-content: center;
   box-sizing: border-box;
   max-width: min(100%, calc(var(--cw) + 32px));
-  margin-bottom: -8px;
   padding: 0 16px;
 }
 .oldText {
@@ -304,17 +246,4 @@
   font-size: var(--fs-caption);
   line-height: 1.5;
   color: var(--color-text-muted);
-}
-.settleDone {
-  margin: 0 0 22px;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-medium);
-  color: var(--color-text-muted);
-}
-/* completion: the skeleton below fades back */
-.skelDone > div,
-.skelDone > div > div { animation: none; }
-.skelDone > div { opacity: 0.4; transition: opacity var(--motion-slow) var(--motion-ease-out); }
-@media (prefers-reduced-motion: reduce) {
-  .skelDone > div { transition: none; }
 }

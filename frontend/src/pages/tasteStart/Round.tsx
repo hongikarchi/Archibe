@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import fb from '../../components/TasteFeedback.module.css'
+import btn from '../../components/Button.module.css'
 import { buildChips, tagKey, keptCards } from '../../utils/tasteStart.ts'
 import CardStack from './CardStack.tsx'
 import { LoadingBlock, UserBubble } from './RoundBlocks.tsx'
@@ -7,26 +7,11 @@ import { tagLabel } from './shared.ts'
 import ps from '../TasteStartPage.module.css'
 
 function TagChip({ tag, matched, language, t }) {
-  const dim = !matched
+  const state = matched ? t('search.tasteTagMatched') : t('search.tasteTagMissed')
   return (
-    <span
-      title={matched ? t('search.tasteTagMatched') : t('search.tasteTagMissed')}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 4,
-        fontSize: 'var(--fs-caption)', fontWeight: 500, padding: '4px 10px', borderRadius: 999,
-        color: 'var(--accent-1-text)',
-        background: 'color-mix(in srgb, var(--accent-1) 10%, transparent)',
-        border: '1px solid color-mix(in srgb, var(--accent-1) 22%, transparent)',
-        opacity: dim ? 0.5 : 1,
-        textDecoration: dim ? 'line-through' : 'none',
-      }}
-    >
-      <span aria-hidden="true">{matched ? '✓' : '✕'}</span>
+    <span title={state} className={ps.tag} style={{ opacity: matched ? 1 : 0.5 }}>
       {tagLabel(tag, language)}
-      <span style={{
-        position: 'absolute', width: 1, height: 1, margin: -1, padding: 0,
-        overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap', border: 0,
-      }}>{` (${matched ? t('search.tasteTagMatched') : t('search.tasteTagMissed')})`}</span>
+      <span className={ps.srOnly}>{` (${state})`}</span>
     </span>
   )
 }
@@ -37,6 +22,8 @@ export default function Round({ round, isLatest, language, t, busy, starting, on
   const n = round.cards.length
   const reports = round.reports || {}
   const kept = keptCards(round.cards, reports).length
+  // One arch per view: only the latest round gets it.
+  const say = isLatest && n > 0 ? t(`search.tastePicked${Math.min(n, 3)}`) : null
   return (
     <div id={`taste-round-${round.id}`} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <UserBubble text={round.text} />
@@ -50,7 +37,7 @@ export default function Round({ round, isLatest, language, t, busy, starting, on
           </div>
         )}
         {round.tags.length > 0 && (
-          <button type="button" className={fb.queryLink} onClick={() => onQuerySheet(round.id)}>
+          <button type="button" className={ps.queryLink} onClick={() => onQuerySheet(round.id)}>
             {round.queryReport ? t('search.tasteQueryLinkSent') : t('search.tasteQueryLink')}
           </button>
         )}
@@ -61,49 +48,45 @@ export default function Round({ round, isLatest, language, t, busy, starting, on
           {t('search.tasteNoCards')}
         </div>
       ) : busy ? (
-        <LoadingBlock label={t('search.tasteRoundLoading')} />
+        <LoadingBlock label={t('search.tasteRoundLoading')} arch={isLatest} />
       ) : (
         <>
           <CardStack
             round={round} index={round.index}
             onStep={dir => onStep(round.id, dir)}
             rankLabel={k => t('search.tasteRankLabel', { n: k })}
-            t={t} language={language} sheetOpen={sheetOpen}
+            t={t} language={language} sheetOpen={sheetOpen} say={say}
             onSubmitReport={(j, form) => onCardReport(round.id, j, form)}
             onCancelReport={j => onCardCancel(round.id, j)}
           />
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-            {front && front.total > 0 && (
-              <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)' }}>
-                {t('search.tasteTagsMatch', { n: front.total, m: front.hit })}
-              </div>
-            )}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 'var(--fs-caption)', color: 'var(--color-text-dim)' }}>
-              <span>{t('search.tasteCardPosition', { k: round.index + 1, n })}</span>
-              <span style={{ display: 'flex', gap: 5 }} aria-hidden="true">
-                {round.cards.map((_, j) => (
-                  <span key={j} style={{
-                    width: 6, height: 6, borderRadius: '50%',
-                    background: j === round.index ? 'var(--color-text)' : 'var(--color-surface-3)',
-                    boxShadow: reports[round.cards[j].card.image_id] ? '0 0 0 2px var(--color-destructive)' : 'none',
-                  }} />
-                ))}
-              </span>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, fontSize: 'var(--fs-body)', color: 'var(--color-text-muted)', fontWeight: 500 }}>
+            <span>{front && front.total > 0 && t('search.tasteTagsMatch', { n: front.total, m: front.hit })}</span>
+            <span className={ps.srOnly}>{t('search.tasteCardPosition', { k: round.index + 1, n })}</span>
+            <span style={{ display: 'flex', gap: 14, padding: '0 6px' }} aria-hidden="true">
+              {round.cards.map((_, j) => (
+                <span key={j} style={{
+                  width: 9, height: 9, borderRadius: '50%',
+                  background: 'var(--accent-1)', opacity: j === round.index ? 1 : 0.3,
+                  outline: reports[round.cards[j].card.image_id] ? '2px solid var(--color-destructive)' : 'none',
+                }} />
+              ))}
+            </span>
           </div>
         </>
       )}
 
       {isLatest && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 360, width: '100%', alignSelf: 'center' }}>
-          <button type="button" data-taste-cta="" className={ps.ctaPrimary} disabled={kept === 0 || busy || starting} onClick={() => onStart(round)} aria-busy={starting}>
-            {starting ? t('search.tasteStarting') : kept === n ? t('search.tasteStartSwiping') : t('search.tasteStartSwipingN', { n: kept })}
-          </button>
-          <button type="button" className={ps.ctaSecondary} disabled={busy || starting || round.exhausted} onClick={() => onFindAgain(round.id)}>
-            {t('search.tasteFindAgain')}
-          </button>
+        <div>
+          <div className={ps.actions}>
+            <button type="button" data-taste-cta="" className={`${btn.strong} ${ps.start}`} disabled={kept === 0 || busy || starting} onClick={() => onStart(round)} aria-busy={starting}>
+              {starting ? t('search.tasteStarting') : kept === n ? t('search.tasteStartSwiping') : t('search.tasteStartSwipingN', { n: kept })}
+            </button>
+            <button type="button" className={`${btn.secondary} ${ps.again}`} disabled={busy || starting || round.exhausted} onClick={() => onFindAgain(round.id)}>
+              {t('search.tasteFindAgain')}
+            </button>
+          </div>
           {round.exhausted && (
-            <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-dim)', textAlign: 'center' }}>
+            <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-dim)', textAlign: 'center', marginTop: 8 }}>
               {t('search.tasteNoMoreCards')}
             </div>
           )}

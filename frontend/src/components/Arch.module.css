@@ -6,6 +6,9 @@
   --arch-body-on-dark: #D9DDE3;
 }
 
+/* On an accent card or over a sheet the black body would sink into the background. */
+.white { --arch-body: #FFFFFF; }
+
 /* Black glares less than white: grey body only on the dark themes. */
 :global([data-theme="github-dark"]) .onDark,
 :global([data-theme="synthwave-84"]) .onDark {

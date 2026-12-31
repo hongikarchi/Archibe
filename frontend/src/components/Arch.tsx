@@ -15,6 +15,7 @@ interface ArchProps {
   size: number | string // width: px, or a CSS length such as '100%'
   mood?: 'open' | 'happy' | 'flat'
   onDark?: boolean // grey body, dark themes only
+  white?: boolean // white body: on an accent card, or peeking over a sheet
   parts?: PersonaArch | null
   still?: boolean
   title?: string // only when the arch is the sole content
@@ -22,7 +23,7 @@ interface ArchProps {
   style?: CSSProperties
 }
 
-export default function Arch({ size, mood = 'open', onDark = false, parts = null, still = false, title, className, style }: ArchProps) {
+export default function Arch({ size, mood = 'open', onDark = false, white = false, parts = null, still = false, title, className, style }: ArchProps) {
   const titleId = useId()
   const clipId = `arch-${useId().replace(/:/g, '')}`
   // The body of a persona arch other than 'basic': patterned, without an outline.
@@ -39,7 +40,7 @@ export default function Arch({ size, mood = 'open', onDark = false, parts = null
       role={title ? 'img' : undefined}
       aria-labelledby={title ? titleId : undefined}
       aria-hidden={title ? undefined : true}
-      className={[s.arch, onDark && !patterned ? s.onDark : '', still ? s.still : '', className].filter(Boolean).join(' ')}
+      className={[s.arch, white && !patterned ? s.white : '', onDark && !patterned ? s.onDark : '', still ? s.still : '', className].filter(Boolean).join(' ')}
       style={{ ...(typeof size !== 'number' && { width: size, height: 'auto' }), ...paint, ...style } as CSSProperties}
     >
       {title && <title id={titleId}>{title}</title>}

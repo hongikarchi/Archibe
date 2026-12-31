@@ -1,4 +1,5 @@
 import { useTranslation } from '../i18n/index.ts'
+import btn from './Button.module.css'
 import s from './FinishReportButton.module.css'
 
 /*
@@ -22,7 +23,7 @@ export default function FinishReportButton({ onClick, disabled, loading, label, 
   const { t } = useTranslation()
   return (
     <div className={s.wrap}>
-      <button type="button" className={s.btn} onClick={onClick} disabled={disabled}>
+      <button type="button" className={`${btn.cta} ${s.btn}`} onClick={onClick} disabled={disabled}>
         {loading ? (
           <>
             {loadingLabel != null && (

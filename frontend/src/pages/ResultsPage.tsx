@@ -177,10 +177,9 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
       <ResultStateCard
         kind="fail"
         title={t('results.reportMakeError')}
-        onRetry={canRetry ? handleReportRetry : undefined}
-        hint={canRetry ? t('results.retryHint') : undefined}
-        actionLabel={canRetry ? undefined : t('results.startExploring')}
-        onAction={canRetry ? undefined : startExploring}
+        body={canRetry ? t('results.reportErrorBody') : undefined}
+        actionLabel={canRetry ? t('results.retry') : t('results.startExploring')}
+        onAction={canRetry ? handleReportRetry : startExploring}
       />
     )
   } else if (!hasLikes) {

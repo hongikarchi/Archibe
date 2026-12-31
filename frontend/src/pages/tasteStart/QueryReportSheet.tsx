@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import Modal from '../../components/Modal.tsx'
-import fb from '../../components/TasteFeedback.module.css'
+import ReportSheet from '../../components/ReportSheet.tsx'
+import btn from '../../components/Button.module.css'
+import rs from '../../components/ReportSheet.module.css'
 import { tagKey } from '../../utils/tasteStart.ts'
 import { tagLabel } from './shared.ts'
-import ps from '../TasteStartPage.module.css'
 
 export default function QueryReportSheet({ round, language, t, onClose, onSubmit, onCancel }) {
   const prev = round.queryReport || null
@@ -25,42 +25,46 @@ export default function QueryReportSheet({ round, language, t, onClose, onSubmit
   }
 
   return (
-    <Modal open onClose={onClose} title={t('search.tasteQueryLink')} closeLabel={t('search.tasteReportClose')} zIndex={400} portal>
-      <p className={fb.sheetSub}>{prev ? t('search.tasteQuerySubPrev') : t('search.tasteQuerySub')}</p>
-      <div className={fb.sheetLabel}>{t('search.tasteQueryWrongTags')}</div>
-      <div className={fb.pick}>
+    <ReportSheet
+      title={t('search.tasteQueryTitle')}
+      sub={prev ? t('search.tasteQuerySubPrev') : t('search.tasteQuerySub')}
+      closeLabel={t('search.tasteReportClose')}
+      onClose={onClose}
+    >
+      <div className={rs.chips}>
         {allTags.map(tg => {
           const k = tagKey(tg)
           const on = picked.includes(k)
           return (
             <button
               key={k} type="button" aria-pressed={on}
-              className={`${fb.spk} ${on ? fb.spkSel : ''}`}
+              className={`${btn.chip} ${rs.strongPick}`}
               onClick={() => setPicked(on ? picked.filter(x => x !== k) : [...picked, k])}
-            >{tg.polarity === 'exclude' ? '− ' : ''}{tagLabel(tg, language)}</button>
+            >
+              <span style={{ textDecoration: on ? 'line-through' : 'none' }}>
+                {tg.polarity === 'exclude' ? '− ' : ''}{tagLabel(tg, language)}
+              </span>
+              <span aria-hidden="true">×</span>
+            </button>
           )
         })}
       </div>
-      <div className={fb.sheetLabel}>{t('search.tasteQueryMissing')}</div>
-      <textarea
-        className={fb.sheetTextarea} value={text} maxLength={500}
+      <input
+        className={rs.input} value={text} maxLength={500}
+        aria-label={t('search.tasteQueryPlaceholder')}
         placeholder={t('search.tasteQueryPlaceholder')}
         onChange={e => setText(e.target.value)}
       />
-      <div className={fb.sheetRow}>
-        {prev ? (
-          <button type="button" className={ps.ctaSecondary} disabled={sending} onClick={() => run(onCancel)}>
+      <div className={rs.actions}>
+        {prev && (
+          <button type="button" className={`${btn.secondary} ${rs.side}`} disabled={sending} onClick={() => run(onCancel)}>
             {t('search.tasteReportCancel')}
           </button>
-        ) : (
-          <button type="button" className={ps.ctaSecondary} onClick={onClose}>
-            {t('search.tasteReportClose')}
-          </button>
         )}
-        <button type="button" className={ps.ctaPrimary} disabled={!canSend} onClick={send}>
+        <button type="button" className={`${btn.cta} ${rs.main}`} disabled={!canSend} onClick={send}>
           {prev ? t('search.tasteReportEdit') : t('search.tasteQuerySend')}
         </button>
       </div>
-    </Modal>
+    </ReportSheet>
   )
 }

@@ -1,0 +1,120 @@
+/* ReportSheet — shell and parts shared by both report sheets. The element + role
+ * selectors outrank Modal.module.css whatever the stylesheet order. */
+
+/* The panel must not clip the arch, so the body scrolls instead of the panel. */
+div.sheet[role='dialog'] {
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  background: var(--color-card);
+  max-height: min(85vh, 100vh - 90px);
+  max-height: min(85dvh, 100dvh - 90px);
+}
+
+div.sheet[role='dialog'] > div:last-child {
+  min-height: 0;
+  overflow-y: auto;
+  /* room for focus rings inside the scroll box */
+  margin: 0 -6px;
+  padding: 0 6px 6px;
+  word-break: keep-all;
+}
+
+/* Desktop dialog is centered: leave room above it for the arch. */
+@media (min-width: 769px) {
+  div.sheet[role='dialog'] {
+    max-height: min(85vh, 100vh - 200px);
+    max-height: min(85dvh, 100dvh - 200px);
+  }
+}
+
+div.sheet[role='dialog'] > h2 {
+  margin: 0 0 4px;
+  padding-right: 52px;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 44px round close button */
+div.sheet[role='dialog'] > button {
+  --icon-btn-size: 44px;
+  --icon-size: 20px;
+  background: var(--color-surface-2);
+  border-color: transparent;
+  color: var(--color-text);
+}
+
+.peek {
+  position: absolute;
+  top: -78px;
+  left: 24px;
+  pointer-events: none;
+}
+
+/* No room above the sheet on a low screen or with the keyboard up. */
+.sheet:has(input:focus) .peek { display: none; }
+@media (max-height: 560px) {
+  .peek { display: none; }
+}
+
+.sub {
+  margin: 0 0 14px;
+  color: var(--color-text-muted);
+  font-size: var(--fs-emphasis);
+  line-height: 1.5;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips > button {
+  min-height: 44px;
+  font-weight: var(--fw-bold);
+}
+
+/* Chosen = strong fill (tags to remove, the reason). */
+.sheet .strongPick[aria-pressed='true'],
+.sheet .strongPick[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--color-strong-fill);
+  color: var(--color-strong-text);
+}
+
+.question {
+  margin: 16px 0 8px;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  color: var(--color-text);
+}
+
+.input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  height: 52px;
+  margin-top: 14px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--fs-emphasis);
+}
+.input::placeholder { color: var(--color-text-muted); }
+.input:focus { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.actions > .main { flex: 999 1 180px; }
+.actions > .side { flex: 1 0 auto; }

@@ -112,7 +112,7 @@ SCENARIOS = [
                               {"wait": 700}]),
     dict(id="12", slug="taste-start-swiping", stage="taste-start", title_ko="스와이프 시작",
          caption_ko="창을 닫고 ‘이 세 장으로 스와이프 시작’을 눌렀어요. 첫 카드가 나타났어요.",
-         route=None, actions=[{"click": "text=닫기", "optional": True}, {"scroll": 800},
+         route=None, actions=[{"click": 'button[aria-label="닫기"]', "optional": True}, {"scroll": 800},
                               {"click": "text=이 세 장으로 스와이프 시작"},
                               {"wait_url": "/swipe"}, {"wait": "text=탭해서 자세히 보기", "timeout": 30000}]),
 
@@ -144,7 +144,7 @@ SCENARIOS = [
          route=None, actions=[{"swipe": "right", "n": 5}, {"wait": 1200}]),
     dict(id="21", slug="swipe-exit", stage="swipe", title_ko="세션 나가기",
          caption_ko="왼쪽 위 ‘나가기’ 버튼을 눌렀어요. 새 프로젝트로 시작할지 홈으로 갈지 물어봐요.",
-         route=None, actions=[{"click": 'button[aria-label="Exit session"]'}, {"wait": 800}]),
+         route=None, actions=[{"click": 'button[aria-label="세션 종료"]'}, {"wait": 800}]),
 
     # ----------------------------------------------------------------- 4 result
     dict(id="22", slug="result-top", stage="result", title_ko="결과 첫 카드",

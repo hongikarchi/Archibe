@@ -25,6 +25,12 @@
 .controls > button > svg {
   stroke-width: 1.8;
 }
+.controls.onTint > button {
+  background: var(--color-card);
+}
+.controls.onTint > button:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
 .controls button:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 2px;

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode, SVGProps } from 'react'
 import { useTranslation } from '../../i18n/index.ts'
 import { userHandle } from '../../utils/userIdentity.ts'
-import Avatar from '../../components/Avatar.tsx'
+import { MetaLine, OwnerPill } from '../../components/PersonaReportPage.tsx'
+import btn from '../../components/Button.module.css'
 import BuildingTile from '../boardDetail/BuildingTile.tsx'
 import tileStyles from '../boardDetail/BuildingTile.module.css'
 import r from './boardReport.module.css'
@@ -60,7 +61,7 @@ export function ReportNotice({ text, busy, failed, onRegenerate }: { text?: Reac
   )
 }
 
-/** Owner meta row: lock/unlock icon pill (flashes its state label for 2s on toggle) · building count · ♥ count. */
+/** Owner meta row: building and like counts · visibility toggle pill. */
 interface OwnerMetaProps {
   isPublic: boolean
   buildingCount: number
@@ -70,67 +71,41 @@ interface OwnerMetaProps {
 }
 export function OwnerMeta({ isPublic, buildingCount, reactionCount, onToggleVisibility, disabled }: OwnerMetaProps) {
   const { t } = useTranslation()
-  const [flash, setFlash] = useState<'public' | 'private' | null>(null) // 'public' | 'private' | null
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(() => () => clearTimeout(timerRef.current), [])
-  const countLabel = t(buildingCount === 1 ? 'board.buildingCountOne' : 'board.buildingCountMany', { n: buildingCount })
-  // Label only while it still matches the (optimistic) state; a failed toggle reverts it.
-  const showFlash = !!flash && (flash === 'public') === isPublic
   return (
-    <p style={{ margin: '0 0 20px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, color: 'var(--color-text)', fontSize: 'var(--fs-caption)' }}>
+    <MetaLine buildingCount={buildingCount} reactionCount={reactionCount}>
       <button
         type="button"
         className={r.visBtn}
-        onClick={() => {
-          const next = isPublic ? 'private' : 'public'
-          clearTimeout(timerRef.current)
-          setFlash(next)
-          timerRef.current = setTimeout(() => setFlash(null), 2000)
-          onToggleVisibility(next)
-        }}
+        onClick={() => onToggleVisibility(isPublic ? 'private' : 'public')}
         disabled={disabled}
-        aria-label={isPublic ? t('board.makePrivate') : t('board.makePublic')}
+        aria-label={isPublic ? `${t('board.public')}, ${t('board.makePrivate')}` : `${t('board.private')}, ${t('board.makePublic')}`}
       >
-        <span className={r.visPill}>
-          <svg className={r.visIcon} width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"
-               stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-            <path d={isPublic ? 'M7 11V7a5 5 0 0 1 9.9-1' : 'M7 11V7a5 5 0 0 1 10 0v4'} />
-          </svg>
-          {showFlash && (
-            <span key={flash} className={r.visLabel}>
-              {isPublic ? t('board.nowPublic') : t('board.nowPrivate')}
-            </span>
-          )}
-        </span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+             stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+          <path d={isPublic ? 'M7 11V7a5 5 0 0 1 9.9-1' : 'M7 11V7a5 5 0 0 1 10 0v4'} />
+        </svg>
+        {isPublic ? t('board.public') : t('board.private')}
       </button>
-      <span>{countLabel} · ♥ {reactionCount}</span>
-    </p>
+    </MetaLine>
   )
 }
 
-/** Viewer meta row: owner link "@handle ›" · public · building count. */
+/** Viewer meta row: building and like counts · owner pill "@handle ›". */
 interface ViewerMetaProps {
-  owner?: { user_id?: number | string; avatar_url?: string | null; handle?: string; display_name?: string; [k: string]: any } | null
+  owner?: { user_id?: number | string; handle?: string; display_name?: string; [k: string]: any } | null
   isPublic: boolean
   buildingCount: number
+  reactionCount?: number
   onOpenOwner?: () => void
 }
-export function ViewerMeta({ owner, isPublic, buildingCount, onOpenOwner }: ViewerMetaProps) {
+export function ViewerMeta({ owner, isPublic, buildingCount, reactionCount, onOpenOwner }: ViewerMetaProps) {
   const { t } = useTranslation()
-  const countLabel = t(buildingCount === 1 ? 'board.buildingCountOne' : 'board.buildingCountMany', { n: buildingCount })
   const handle = userHandle(owner)
   return (
-    <p style={{ margin: '0 0 20px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, color: 'var(--color-text)', fontSize: 'var(--fs-caption)' }}>
-      {owner?.user_id && handle && (
-        <button type="button" className={r.ownerLink} onClick={onOpenOwner} aria-label={handle}>
-          <Avatar src={owner.avatar_url} name={handle} size={22} />
-          <span className={r.ownerName}>@{handle}</span>
-          <span aria-hidden="true">›</span>
-        </button>
-      )}
-      <span>· {isPublic ? t('board.public') : t('board.private')} · {countLabel}</span>
-    </p>
+    <MetaLine buildingCount={buildingCount} reactionCount={reactionCount} lead={isPublic ? undefined : t('board.private')}>
+      {owner?.user_id && handle && <OwnerPill label={`@${handle}`} onClick={onOpenOwner} />}
+    </MetaLine>
   )
 }
 
@@ -146,15 +121,15 @@ interface OwnerToolsProps {
 export function OwnerTools({ onResume, resumeDisabled, isEditMode, editDisabled, onToggleEdit, onShare }: OwnerToolsProps) {
   const { t } = useTranslation()
   return (
-    <div className={r.tools}>
+    <div className={r.toolRow}>
       {onResume && (
-        <button type="button" className={`${r.tool} ${r.toolDark}`} onClick={onResume} disabled={resumeDisabled}>
+        <button type="button" className={`${btn.strong} ${r.main}`} onClick={onResume} disabled={resumeDisabled}>
           {t('board.continueExploring')}
         </button>
       )}
       <button
         type="button"
-        className={`${r.icon} ${isEditMode ? r.iconActive : ''}`}
+        className={`${r.round} ${isEditMode ? r.roundActive : ''}`}
         onClick={onToggleEdit}
         disabled={editDisabled}
         aria-label={isEditMode ? t('board.cancel') : t('board.editBoard')}
@@ -162,14 +137,14 @@ export function OwnerTools({ onResume, resumeDisabled, isEditMode, editDisabled,
       >
         {isEditMode ? <IconClose /> : <IconEdit />}
       </button>
-      <button type="button" className={r.icon} onClick={onShare} aria-label={t('board.share')}>
+      <button type="button" className={r.round} onClick={onShare} aria-label={t('board.share')}>
         <IconShare />
       </button>
     </div>
   )
 }
 
-/** Viewer tools row: reaction pill + share. */
+/** Viewer tools row: reaction button + share. */
 interface ViewerToolsProps {
   isReacted?: boolean
   reactionCount?: number
@@ -182,10 +157,10 @@ export function ViewerTools({ isReacted, reactionCount, pending, error, onToggle
   const { t } = useTranslation()
   return (
     <>
-      <div className={r.tools}>
+      <div className={r.toolRow}>
         <button
           type="button"
-          className={`${r.tool} ${isReacted ? r.toolReacted : ''}`}
+          className={`${btn.strong} ${r.main}`}
           onClick={onToggleReaction}
           disabled={pending}
           aria-pressed={isReacted}
@@ -193,7 +168,7 @@ export function ViewerTools({ isReacted, reactionCount, pending, error, onToggle
           <IconHeart filled={isReacted} />
           <span>{t('socialBoard.likeTaste', { n: reactionCount })}</span>
         </button>
-        <button type="button" className={r.icon} onClick={onShare} aria-label={t('board.share')}>
+        <button type="button" className={r.round} onClick={onShare} aria-label={t('board.share')}>
           <IconShare />
         </button>
       </div>

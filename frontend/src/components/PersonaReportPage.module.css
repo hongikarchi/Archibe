@@ -1,22 +1,15 @@
 /* PersonaReportPage — shared persona report page (FULL-REPORT-UI-1 / #445).
  *
- * Source of truth: archi-tinder-mock/persona-report-all.html (reportPage and
- * helpers). DESIGN.md §11 "Pending exceptions" E1-E10 are INTENTIONALLY
- * off-scale and live in this one file so they can be promoted to tokens later:
- *   E1  13px body text            (.pattern, .description)
- *   E2  12px tags, 4px 12px       (.tag)
- *   E3  28px page gutter          (--rp-gutter)
- *   E5  rank pill shadow          (.pill)
- *   E6  rank pill / 128px building card  (--rp-card-w, .pill*)
- *   E7  letter-spacing -.02em name, .14em eyebrow
- *   E8  reveal 700ms, name settle 900ms, stagger via --d
- * Do not round these to the type / spacing scale.
+ * Layout: DESIGN.md §8.16 "Report" — one scroll on the tinted page: the scene,
+ * then white and accent sections. The .body / .section / .h2 / .row / .card /
+ * .tags classes are also the shell of the pages that use the Report* exports;
+ * what is only for the persona report sits under .report.
  */
 
 .page {
   height: var(--page-height);
   overflow-y: auto;
-  background: var(--color-bg);
+  background: var(--color-tint-page);
 }
 
 .column {
@@ -26,14 +19,20 @@
 }
 
 /* Root of the report body (also used standalone by the PersonaReport wrapper). */
-.body,
-.skel {
-  --rp-gutter: 28px;     /* E3 */
-  --rp-card-w: 128px;    /* E6 */
-  --rp-reveal: 700ms;    /* E8 */
-  --rp-settle: 900ms;    /* E8 */
+.body {
+  --rp-gutter: 28px;
+  --rp-card-w: 128px;
+  --rp-reveal: 700ms;    /* §3.5a */
+  --rp-settle: 900ms;    /* §3.5a */
   word-break: keep-all;
 }
+.report {
+  --rp-gutter: 22px;
+  --rp-card-w: 150px;
+}
+.report > section,
+.cardBlock { background: var(--color-card); }
+.cardBlock { overflow: hidden; }
 
 /* ── Reveal on scroll (DESIGN.md §3.5a) ─────────────────────────────────── */
 .rv {
@@ -41,89 +40,102 @@
   transform: translateY(26px);
   transition:
     opacity var(--rp-reveal) var(--motion-ease-out) var(--d, 0s),
-    transform var(--rp-reveal) var(--motion-ease-out) var(--d, 0s),
-    letter-spacing var(--rp-settle) var(--motion-ease-out) var(--d, 0s);
+    transform var(--rp-reveal) var(--motion-ease-out) var(--d, 0s);
 }
 .rv.in { opacity: 1; transform: none; }
 .pop { transform: translateY(10px) scale(0.85); }
 .pop.in { transform: none; }
-.name { letter-spacing: 0.14em; }
-.name.in { letter-spacing: -0.02em; }
+.personaName { letter-spacing: 0.14em; }
+.in > .personaName { letter-spacing: -0.02em; }
 
 @media (prefers-reduced-motion: reduce) {
   .rv { opacity: 1; transform: none; transition: none; }
-  .name { letter-spacing: -0.02em; }
+  .personaName { letter-spacing: -0.02em; }
 }
 
+/* ── Scene + save button ─────────────────────────────────────────────────── */
+.scene { position: relative; height: 264px; }
+.saveImage {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--scene-ink);
+  color: var(--scene-plate);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+}
+.saveImage:disabled { opacity: 0.5; cursor: default; }
+.saveImage:focus-visible { outline: 2px solid var(--scene-ink); outline-offset: 3px; }
+
 /* ── Hero ────────────────────────────────────────────────────────────────── */
-.hero { padding: 20px var(--rp-gutter) 26px; }
-.topNotice { padding: 14px var(--rp-gutter) 0; }
+.hero { padding: 22px var(--rp-gutter) 28px; }
+.topNotice { padding: 0 16px 12px; }
 .actions { margin-top: 18px; }
 
 .meta {
-  margin: 0 0 20px;
+  margin: 0 0 8px;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  color: var(--color-text);
-  font-size: var(--fs-caption);
+  justify-content: space-between;
+  gap: 12px;
 }
-
-.ownerLink {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-.ownerLink:hover { color: var(--accent-1-text); }
-.ownerLink:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: 4px; }
-
-.eyebrow {
-  margin: 0 0 8px;
+.metaText {
+  min-width: 0;
+  margin: 0;
   color: var(--color-text-muted);
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-bold);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.eyebrowLead {
-  margin: 0 0 14px;
-  letter-spacing: 0.14em; /* E7 */
-}
-
-.personaName {
-  margin: 0 0 12px;
-  font-size: var(--fs-title);
-  font-weight: var(--fw-bold);
-  line-height: 1.2;
-  color: var(--color-text);
-}
-.archLine {
-  margin: 0 0 22px;
-  color: var(--color-text);
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-  line-height: 1.6;
-  word-break: keep-all;
 }
-.description {
-  margin: 0;
+.metaPill {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
   color: var(--color-text);
-  font-size: 13px; /* E1 */
-  line-height: 1.8;
-  letter-spacing: -0.005em;
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.metaPill:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+
+.nameRow { margin: 0 0 8px; }
+.personaName {
+  display: inline;
+  margin: 0;
+  transition: letter-spacing var(--rp-settle) var(--motion-ease-out) var(--d, 0s);
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .personaName { transition: none; }
+}
+.archLine {
+  margin: 0 0 16px;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  line-height: 1.6;
 }
 
-/* ── Arch scene ──────────────────────────────────────────────────────────── */
-.sceneBox { position: relative; height: 240px; margin-bottom: 22px; border-radius: var(--radius-md); }
-/* Result-card variant (ResultCards): grows to fill the card, min 170px. */
-.sceneFill { flex: 1 1 auto; height: auto; min-height: 170px; margin-bottom: 0; }
-
+/* ── Sections ────────────────────────────────────────────────────────────── */
 .section { padding: 26px var(--rp-gutter); }
 /* Section heading: small bold title + flexible hairline */
 .h2 {
@@ -131,26 +143,59 @@
   align-items: center;
   gap: 12px;
   margin: 0 0 14px;
-  font-size: 14px; /* E1 +1 */
+  font-size: var(--fs-body);
   font-weight: var(--fw-bold);
   letter-spacing: -0.01em;
   color: var(--color-text);
 }
 .h2::after { content: ''; flex: 1; height: 1px; background: var(--color-border-soft); }
+/* Every heading inside the persona report, the edit grid's too. */
+.report h2 {
+  margin: 0 0 12px;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-regular);
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.report h2::after { content: none; }
+
+/* Accent section (pattern analysis). */
+.report > .accent {
+  padding-top: 30px;
+  padding-bottom: 32px;
+  background: var(--accent-1-fill);
+  color: #fff;
+}
+.report .accent h2 { color: inherit; }
 .pattern {
-  margin: 0 0 16px;
-  color: var(--color-text);
-  font-size: 13px; /* E1 */
-  line-height: 1.75;
+  margin: 0 0 14px;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+  line-height: 1.6;
+}
+.description {
+  margin: 18px 0 0;
+  font-size: var(--fs-body);
+  line-height: 1.65;
+}
+/* White chip on an accent ground, here and on the result card. */
+.whiteChip {
+  padding: 3px 13px;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  color: color-mix(in srgb, var(--accent-1-fill) 70%, #000);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  line-height: 1.55;
 }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag {
   border-radius: var(--radius-pill);
   background: var(--color-surface-2);
   color: var(--color-text);
-  font-weight: var(--fw-regular);
-  font-size: 12px;        /* E2 */
-  padding: 4px 12px;      /* E2 */
+  font-size: var(--fs-caption);
+  padding: 4px 12px;
   line-height: 1.4;
 }
 
@@ -161,57 +206,37 @@
   line-height: 1.6;
 }
 
-/* Recommended architects: simple row list, hairline between rows. */
-.archList { display: flex; flex-direction: column; }
+/* Recommended architects: tinted rows. */
+.archList { display: flex; flex-direction: column; gap: 8px; }
 .archRow {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  padding: 14px 0;
+  padding: 12px 16px 12px 12px;
   border: 0;
-  background: none;
+  border-radius: var(--radius-md);
+  background: var(--accent-tint);
   color: var(--color-text);
   font-family: inherit;
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
 }
-.archRow + .archRow { border-top: 1px solid var(--color-border-soft); }
-.archRow:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: var(--radius-sm); }
+.archRow:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
 .archAvatar {
   position: relative;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-pill);
   overflow: hidden;
   background: var(--color-surface-2);
 }
-.archAvatarImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.archText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.archName {
-  font-size: 15px;
-  font-weight: var(--fw-bold);
-  color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.archSub {
-  font-size: var(--fs-caption);
-  color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.archGo {
-  margin-left: auto;
-  flex: 0 0 auto;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-bold);
-  color: var(--color-text);
-}
+.archText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.archName { font-size: var(--fs-emphasis); font-weight: var(--fw-bold); line-height: 1.35; }
+.archSub { color: var(--accent-tint-text); font-size: var(--fs-caption); }
+.archGo { flex: 0 0 auto; font-size: var(--fs-heading); }
 
 /* ── Building rows ──────────────────────────────────────────────────────── */
 /* The row bleeds to the page edges; padding restores the gutter. */
@@ -225,66 +250,108 @@
 }
 .row::-webkit-scrollbar { display: none; }
 
+/* 4:5 card shell (ReportCard). */
 .card {
   position: relative;
-  flex: 0 0 var(--rp-card-w); /* E6 */
+  flex: 0 0 var(--rp-card-w);
   aspect-ratio: 4 / 5;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--color-surface-2);
   cursor: pointer;
 }
 .cardImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.cardScrim { position: absolute; inset: 0; background: linear-gradient(to top, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 58%); }
-.cardCap { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px 10px; }
-.cardTitle {
-  margin: 0;
-  color: #fff;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-bold);
-  line-height: 1.3;
+
+/* Building: photo with the name under it. */
+.tile { flex: 0 0 var(--rp-card-w); min-width: 0; cursor: pointer; }
+.tile:focus-visible { outline: 2px solid var(--accent-1); outline-offset: -2px; border-radius: var(--radius-md); }
+.photo {
+  position: relative;
+  aspect-ratio: 5 / 6;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface-2);
+}
+.tileName {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  margin: 8px 4px 0;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
-
-/* Rank pill: white in both themes so it reads on photos. */
-.pill {
+.rank {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 0 8px;
-  line-height: 20px; /* E6 */
+  top: 10px;
+  left: 10px;
+  padding: 2px 10px;
   border-radius: var(--radius-pill);
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18); /* E5 */
-  color: #1F2328;
+  background: var(--accent-1-fill);
+  color: #fff;
   font-size: var(--fs-caption);
   font-weight: var(--fw-bold);
 }
 
-/* ── Loading skeleton + state slot ──────────────────────────────────────── */
-.skel { max-width: 680px; margin: 0 auto; padding: 20px var(--rp-gutter); }
-.skelLabel {
-  margin: 0 0 20px;
-  color: var(--color-text);
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
+/* ── State card: basic arch, title, lines ───────────────────────────────── */
+.stateColumn { display: flex; flex-direction: column; }
+.stateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: 0 16px;
+  padding: 48px 24px;
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  text-align: center;
+  word-break: keep-all;
 }
-.bar {
-  border-radius: 8px;
+.stateColumn .stateCard {
+  min-height: min(612px, calc(var(--page-height) - 76px - var(--tabbar-clearance)));
+}
+.noteStand { position: relative; flex: none; margin-bottom: 36px; }
+.noteArch { position: relative; display: block; }
+.noteShadow {
+  position: absolute;
+  left: 0;
+  bottom: -9px;
+  width: 100%;
+  height: 18px;
+  border-radius: 50%;
   background: var(--color-surface-2);
-  animation: pulse 1.6s var(--motion-ease) infinite;
 }
-.skelImg {
-  height: 240px;
-  border-radius: var(--radius-md);
+.noteTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-family-title);
+  font-size: var(--fs-title);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
+}
+.noteBody,
+.noteHint {
+  margin: 8px 0 0;
+  max-width: 300px;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+  line-height: 1.6;
+}
+.noteHint { font-size: var(--fs-caption); }
+.noteAction { flex: none; min-width: 200px; margin-top: 24px; }
+.noteAction + .noteAction { margin-top: 8px; }
+
+.lines { display: flex; flex-direction: column; align-items: center; align-self: stretch; gap: 12px; margin-top: 32px; }
+.bar {
+  height: 14px;
+  border-radius: var(--radius-xs);
   background: var(--accent-tint);
   animation: pulse 1.6s var(--motion-ease) infinite;
-  margin-bottom: 22px;
 }
-.stateSlot { height: 640px; max-height: calc(var(--page-height) - 120px); min-height: 360px; }
 
 @keyframes pulse {
   0%, 100% { opacity: 0.55; }
@@ -292,7 +359,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar, .skelImg { animation: none; }
+  .bar { animation: none; }
 }
 
 /* Count next to a section heading (board detail "좋아요한 건물 12"). */

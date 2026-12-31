@@ -302,6 +302,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
         owner={board?.user}
         isPublic={isPublic}
         buildingCount={buildings.length}
+        reactionCount={reaction.reactionCount}
         onOpenOwner={() => { if (board?.user?.user_id) navigate(`/user/${board.user.user_id}`) }}
       />
     ),
@@ -332,7 +333,6 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       axisScores={axisScores}
       personaArch={personaArch}
       meta={{
-        visibility: board?.visibility,
         buildingCount: buildings.length,
         reactionCount: reaction.reactionCount,
       }}

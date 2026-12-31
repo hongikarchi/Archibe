@@ -749,7 +749,7 @@ cards, saved reports, social cards and profile boards.
 - It moves slowly and in small steps (sway, peek, walk). With
   `prefers-reduced-motion: reduce` it stands still.
 - It is decoration for screen readers (`aria-hidden`), unless it is the only content.
-- One sentence that describes the persona arch stands under the report name and in the share
+- A prepared text (no AI) that says why the arch looks as it does stands under the report name and in the share
   text. It is made from the same parts, so it always matches the picture and carries no AI
   label. Without a stored arch the place stays empty.
 

@@ -503,6 +503,27 @@ export const locales = {
         legacyHint: '기존 입력: {role}',
       },
     },
+    personaArch: {
+      body: {
+        basic: '까만 몸통', wood: '나무로 지은 몸통', stone: '돌을 쌓은 몸통', brick: '벽돌을 쌓은 몸통', earth: '흙을 다진 몸통',
+        concrete: '콘크리트 몸통', glass: '유리로 된 몸통', metal: '금속판 몸통', plaster: '하얀 회벽 몸통',
+      },
+      colorBody: { sunny: '노란 몸통', coral: '산호색 몸통', mint: '민트색 몸통', violet: '보라색 몸통' },
+      head: {
+        vine: '흘러내린 덩굴 정원', little: '머리 위 작은 풀', roof: '기와지붕', chimney: '굴뚝', antenna: '안테나',
+        castle: '성곽', pinwheel: '바람개비', bird: '머리에 앉은 새',
+      },
+      side: {
+        mailbox: '우편함', easel: '그림', suitcase: '여행 가방', books: '책', lamp: '스탠드 조명', bench: '벤치',
+        ball: '공', bell: '종', cone: '교통 콘', plant: '작은 나무', streetlamp: '가로등',
+      },
+      sentence: {
+        headAndSide: '{body}에 {head} 있고, 옆에 {side} 둔 아치예요.',
+        headOnly: '{body}에 {head} 있는 아치예요.',
+        sideOnly: '{body} 옆에 {side} 둔 아치예요.',
+        bodyOnly: '{body}의 아치예요.',
+      },
+    },
     persona: {
       tasteSection:      '취향 분석',
       reportRegenerating: '재생성 중',
@@ -1743,6 +1764,27 @@ export const locales = {
       gateOldIdBtn:          'Connect Google',
       oldIdStillWorks:       'You can still sign in with your ID.',
       toastGoogleLinked:     'Google account connected.',
+    },
+    personaArch: {
+      body: {
+        basic: 'a black body', wood: 'a wooden body', stone: 'a stone body', brick: 'a brick body', earth: 'a rammed-earth body',
+        concrete: 'a concrete body', glass: 'a glass body', metal: 'a metal body', plaster: 'a white plaster body',
+      },
+      colorBody: { sunny: 'a yellow body', coral: 'a coral body', mint: 'a mint body', violet: 'a violet body' },
+      head: {
+        vine: 'a hanging vine garden', little: 'a little grass on its head', roof: 'a tiled roof', chimney: 'a chimney',
+        antenna: 'an antenna', castle: 'a castle tower', pinwheel: 'a pinwheel', bird: 'a bird on its head',
+      },
+      side: {
+        mailbox: 'a mailbox', easel: 'a painting', suitcase: 'a suitcase', books: 'a stack of books', lamp: 'a floor lamp',
+        bench: 'a bench', ball: 'a ball', bell: 'a bell', cone: 'a traffic cone', plant: 'a small tree', streetlamp: 'a street lamp',
+      },
+      sentence: {
+        headAndSide: 'An arch with {body} and {head}, next to {side}.',
+        headOnly: 'An arch with {body} and {head}.',
+        sideOnly: 'An arch with {body}, next to {side}.',
+        bodyOnly: 'An arch with {body}.',
+      },
     },
     persona: {
       tasteSection:      'Taste Analysis',

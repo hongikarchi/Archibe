@@ -20,6 +20,7 @@ import {
 } from '../components/PersonaReportPage.tsx'
 import Toast from '../components/Toast.tsx'
 import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
+import { describePersonaArch } from '../utils/personaArch.ts'
 import PageShell from '../components/PageShell.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
@@ -83,6 +84,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
       ...shareContent({
         name: localName || board?.name, defaultName: t('board.defaultName'),
         personaType: report?.persona_type, aiMark: t('ai.shareMark'),
+        archSentence: describePersonaArch(board?.persona_arch, language),
       }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
@@ -133,6 +135,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
             <Skeleton radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '4 / 3' }} />
           ) : (
             <BoardCover
+              arch={board?.persona_arch}
               aiTitle={isTitleFromPersona({ boardName, personaType: report?.persona_type })}
               title={coverTitle}
             />

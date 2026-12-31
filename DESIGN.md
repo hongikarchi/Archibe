@@ -152,6 +152,11 @@ scene-shadow: "#4C9464"   # flat ellipse under the arch
 The grey body exists because white glares on the dark background. Every other arch
 keeps its colors in dark themes.
 
+These are the colors of the **basic arch** and its scene. A **persona arch** (§8.12) has
+its own body, window and scene colors, matched to its body. They are fixed drawing data,
+the same in all four themes, and live only in `frontend/src/components/archColors.ts` and
+`archParts.tsx`.
+
 ---
 
 ## 2. Typography
@@ -631,7 +636,7 @@ A board on the profile, and a person's board in the social list, is an **arch ca
 ```yaml
 aspect:        "2 / 3"          # two columns, 14px gap
 radius:        "var(--radius-md)"
-background:    "scene sky, ground 104px or more, so the arch stands above the plate"   # §1.5
+background:    "scene sky, ground 104px or more, so the arch stands above the plate"   # §1.5, matched to the persona arch
 arch:          "60% of the card width, standing on the ground"
 label-plate:   "white, 8px inside the card edges, radius var(--radius-sm), padding 9px 12px"
 label-title:   "--fs-body / 700, two lines at most"
@@ -639,7 +644,8 @@ label-meta:    "--fs-caption, muted: 공개, 건물 10개"
 ```
 - The plate is white in every theme, with ink text, because the scene is not themed.
 - The card is flat: no border, shadow or lift.
-- Every board gets one, with or without a report. A building photo is not a fallback.
+- Every board gets one. With a report it is the persona arch, without one the basic arch
+  (§8.12). A building photo is not a fallback.
 
 ### 8.8 Loading State (Skeleton + Spinner combination)
 - **Card / list skeletons** → **Skeleton** (mimics the real layout with radius +
@@ -717,17 +723,29 @@ A small arch-shaped robot: two legs, a window for a face, two eyes. It is the ap
 icon turned into a character, and it replaces the AI-made building picture on result
 cards, saved reports, social cards and profile boards.
 
-- **One component, one basic picture for everyone, for now.** Each report will get its
-  own arch, put together from pre-drawn parts by rule (issue #641, user decision
-  2026-12-31). Keep the picture in one place so it can be swapped. Do not build a
-  material-to-arch mapping before those rules exist.
+- **Two kinds, one component.** The **persona arch** (페르소나 아치) belongs to one report:
+  body, something on its head and an object beside it, put together from pre-drawn parts by
+  rule, never by an image AI. The **basic arch** (기본 아치) is the black one. Do not call
+  either of them "내 아치".
+- Persona arch: report, result cards, board cards in the social list and on the profile,
+  board cover. Basic arch: search, chat result, loading, taste found, empty messages, and
+  boards without a report.
+- Which parts a report gets is decided on the server and stored with the report. The rules:
+  `docs/decisions/2026-12-31-persona-arch-rules.md`. No value or an unknown body draws the
+  basic arch; an unknown thing on the head or beside it is left out.
+- A new part needs a drawing, a rule, a sentence in Korean and English, and the user's OK.
+- The object beside the arch stands still while the arch walks; arch and shadow then
+  move left by 8% of the scene width so the object fits.
+- A tall thing on the head never touches the top of the scene: the arch gets a little
+  smaller instead.
 - Colors: §1.5. The happy face (curved eyes) is only for "taste found" moments.
 - One arch per view, except lists where each card has its own.
 - It moves slowly and in small steps (sway, peek, walk). With
   `prefers-reduced-motion: reduce` it stands still.
 - It is decoration for screen readers (`aria-hidden`), unless it is the only content.
-- The place under the report name, where the AI one-line summary was, stays empty until
-  the per-report arch ships. A description that matches the picture goes there then.
+- One sentence that describes the persona arch stands under the report name and in the share
+  text. It is made from the same parts, so it always matches the picture and carries no AI
+  label. Without a stored arch the place stays empty.
 
 ### 8.13 Progress Bar
 10px high, pill, `--accent-tint` track, `--accent-1-fill` bar. Label left and percent
@@ -765,7 +783,7 @@ is 16px; titles and running text sit 22px from the edge.
 | **Swipe** | Progress bar under the top bar, photo card deck (§8.6) |
 | **Taste found** | Stage card with the full progress bar above it |
 | **Result cards** | Page background `--accent-tint`. Three cards side by side, 10px apart, the next one peeking in: scene + name + description + spectrum; accent card with the pattern text; closing scene card with the save button |
-| **Report** | One scroll on `--accent-tint`: scene with the save button on it, then white and accent sections. Name (`--fs-display`), arch description (empty until #641), spectrum, pattern, buildings |
+| **Report** | One scroll on `--accent-tint`: scene with the save button on it, then white and accent sections. Name (`--fs-display`), persona arch sentence (§8.12), spectrum, pattern, buildings |
 | **Report sheets** | Wrong word and wrong card open the same kind of bottom sheet; the user picks what is wrong and sends it |
 | **Discovery** | Photo card deck; stage cards for ten likes, limit, analysing, failed |
 | **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list |
@@ -804,7 +822,7 @@ is 16px; titles and running text sit 22px from the edge.
 | Project Card Hover | **no effect (swipe UX)** | §8.6 ✅ |
 | Project Card Text legibility | **bottom black gradient fade (front/back identical)** | §8.6 ✅ |
 | Motion Tokens | **Duration 4 tiers (fast/normal/slow/flip) + Easing 2 (standard/ease-out)** | §3.5 ✅ |
-| Character | **the arch replaces AI building pictures; one provisional picture** (2026-12-31) | §8.12 ✅ |
+| Character | **the arch replaces AI building pictures; one persona arch per report, by rule** (2026-12-31) | §8.12 ✅ |
 | Loading State | **Skeleton + Spinner combination (no shimmer)** | §8.8 ✅ |
 | Error / Empty | **3-tier: Empty component / Inline Error / Toast** | §8.9 ✅ |
 | Modal / Sheet | **auto per environment: mobile Bottom Sheet, desktop Centered Modal** | §8.10 ✅ |

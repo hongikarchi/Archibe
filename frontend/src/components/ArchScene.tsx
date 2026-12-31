@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactNode } from 'react'
 import Arch from './Arch.tsx'
 import s from './ArchScene.module.css'
-import archStyles from './Arch.module.css'
-import type { SampleArch } from '../utils/sampleArches.ts'
+import { readPersonaArch, sceneOf } from '../utils/personaArch.ts'
+import { ARCH_HEAD_RISE } from './archColors.ts'
 
 /*
  * ArchScene — the arch standing on the ground under the sky (DESIGN.md §8.15).
@@ -14,7 +14,7 @@ interface ArchSceneProps {
   groundShare?: number // ground height / scene height (content may raise it)
   floorMin?: number    // px; keeps one horizon across cards with a label plate
   still?: boolean
-  sample?: SampleArch  // development only: an example picture with its own scene colors
+  arch?: unknown       // raw persona_arch of the board; anything unknown = basic arch
   mood?: 'open' | 'happy' | 'flat'
   className?: string
   style?: CSSProperties
@@ -22,25 +22,26 @@ interface ArchSceneProps {
 }
 
 export default function ArchScene({
-  archShare = 0.36, groundShare = 0.25, floorMin, still = false, sample, mood = 'open', className, style, children,
+  archShare = 0.36, groundShare = 0.25, floorMin, still = false, arch, mood = 'open', className, style, children,
 }: ArchSceneProps) {
+  const parts = readPersonaArch(arch)
+  const colors = parts && sceneOf(parts)
   return (
     <div
-      className={[s.scene, children ? s.labelled : '', className].filter(Boolean).join(' ')}
+      className={[s.scene, children ? s.labelled : '', parts?.side ? s.beside : '', className].filter(Boolean).join(' ')}
       style={{
         '--arch': `${archShare * 100}cqw`,
         '--ground': groundShare,
         '--floor-min': floorMin ? `${floorMin}px` : undefined,
-        ...(sample && { '--scene-sky': sample.sky, '--scene-ground': sample.ground, '--scene-shadow': sample.shadow }),
+        ...(colors && { '--scene-sky': colors.sky, '--scene-ground': colors.ground, '--scene-shadow': colors.shadow }),
+        ...(parts?.head && { '--head-rise': ARCH_HEAD_RISE[parts.head] }),
         ...style,
       } as CSSProperties}
     >
       <div className={s.stage} aria-hidden="true">
         <div className={s.stand}>
           <span className={s.shadow} />
-          {sample
-            ? <img src={sample.src} alt="" draggable={false} className={`${s.sample} ${still ? '' : archStyles.walker}`} />
-            : <Arch size="100%" mood={mood} still={still} className={s.arch} />}
+          <Arch size="100%" mood={mood} still={still} parts={parts} className={s.arch} />
         </div>
       </div>
       <div className={s.floor}>{children}</div>

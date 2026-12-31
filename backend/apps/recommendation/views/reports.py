@@ -19,6 +19,7 @@ from ..discovery_feed import DISCOVERY_REPORT_MARK, is_discovery_draft
 from ..report_name import followed_board_name
 from ..report_signature import liked_count, liked_signature
 from ..services.axis_scores import compute_axis_scores
+from ..services.persona_arch import persona_arch_for
 from ..throttles import (
     ReportGenerateDayThrottle, ReportGenerateThrottle, ReportImageDayThrottle, ReportImageThrottle,
 )
@@ -70,7 +71,7 @@ class ProjectReportGenerateView(APIView):
             # embedding-projection shape via the generate/regenerate path below.
             # cached: nothing was generated, so the board was not renamed either.
             return Response({'final_report': project.final_report, 'axis_scores': project.axis_scores,
-                             'cached': True})
+                             'persona_arch': project.persona_arch, 'cached': True})
 
         prev_gen = _generation_id(project.final_report)
         fr = project.final_report
@@ -153,7 +154,8 @@ class ProjectReportGenerateView(APIView):
             and isinstance(fr, dict)
             and fr.get('source_signature') == current_sig
         ):
-            return Response({'final_report': fr, 'axis_scores': project.axis_scores})
+            return Response({'final_report': fr, 'axis_scores': project.axis_scores,
+                             'persona_arch': project.persona_arch})
         return None
 
     @staticmethod
@@ -191,9 +193,9 @@ class ProjectReportGenerateView(APIView):
 
     @staticmethod
     def _stored_response(pk):
-        row = Project.objects.filter(project_id=pk).values('final_report', 'axis_scores').first()
+        row = Project.objects.filter(project_id=pk).values('final_report', 'axis_scores', 'persona_arch').first()
         if row and row['final_report']:
-            return Response({'final_report': row['final_report'], 'axis_scores': row['axis_scores']})
+            return Response(row)
         return None
 
     def _wait_for_leader(self, pk, lock_key, prev_sig, prev_gen=None, current_sig=None):
@@ -266,6 +268,13 @@ class ProjectReportGenerateView(APIView):
         # Empty sink (mocked/failed prefetch) -> None -> compute_axis_scores queries itself.
         axis_scores = compute_axis_scores(liked_id_strings, embeddings=embedding_sink or None)
 
+        # The arch is decoration: failing to decide it never fails the report.
+        try:
+            persona_arch = persona_arch_for(liked_id_strings, axis_scores)
+        except Exception:
+            logger.exception('Persona arch not decided (project=%s)', pk)
+            persona_arch = None
+
         # FULL-REPORT-UI-1: stamp which liked set this report was built from so
         # ProjectSerializer.report_stale can detect later liked-building changes.
         if isinstance(report, dict):
@@ -293,7 +302,8 @@ class ProjectReportGenerateView(APIView):
                 and stored.get('source_signature') == current_sig
                 and prev_sig != current_sig
             ):
-                return Response({'final_report': stored, 'axis_scores': locked.axis_scores})
+                return Response({'final_report': stored, 'axis_scores': locked.axis_scores,
+                                 'persona_arch': locked.persona_arch})
 
             # Board name follows the new persona name unless the user renamed it
             # (current name != OLD report's persona name). Decided from the
@@ -308,7 +318,8 @@ class ProjectReportGenerateView(APIView):
 
             locked.final_report = report
             locked.axis_scores = axis_scores
-            update_fields = ['final_report', 'axis_scores']
+            locked.persona_arch = persona_arch
+            update_fields = ['final_report', 'axis_scores', 'persona_arch']
             if new_name is not None:
                 locked.name = new_name
                 update_fields.append('name')
@@ -343,7 +354,8 @@ class ProjectReportGenerateView(APIView):
                 )
         except Exception:
             logger.exception('Report saved, but its diagnostic re-read failed (project=%s)', pk)
-        body = {'final_report': report, 'axis_scores': axis_scores, 'cached': False}
+        body = {'final_report': report, 'axis_scores': axis_scores, 'persona_arch': persona_arch,
+                'cached': False}
         if like_count_mismatch:
             body['like_count_mismatch'] = True
         return Response(body)

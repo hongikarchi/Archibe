@@ -11,7 +11,7 @@ import ArchScene from './ArchScene.tsx'
  * Thumbnail = a small still arch scene.
  */
 interface ReportReentryBannerProps {
-  project?: { backendId?: string; finalReport?: Record<string, unknown> | null; [k: string]: unknown } | null
+  project?: { backendId?: string; finalReport?: Record<string, unknown> | null; personaArch?: unknown; [k: string]: unknown } | null
   onSave?: () => void
   onDelete?: () => void
 }
@@ -24,7 +24,7 @@ export default function ReportReentryBanner({ project, onSave, onDelete }: Repor
     <div className={s.card}>
       <div className={s.top}>
         <div className={s.thumb}>
-          <ArchScene still archShare={0.6} />
+          <ArchScene still archShare={0.6} arch={project?.personaArch} />
         </div>
         <div className={s.text}>
           <p className={s.title}>{t('modalB3.reportBanner.body')}</p>

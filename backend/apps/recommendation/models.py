@@ -23,6 +23,9 @@ class Project(models.Model):
     report_image      = models.TextField(null=True, blank=True)   # base64 image data
     report_image_mime = models.CharField(max_length=32, null=True, blank=True)
     axis_scores       = models.JSONField(null=True, blank=True)   # 4-axis taste-spectrum scores (FULL-PERSONA-SPECTRUM 2026-09-27; legacy rows may still hold the old flat 5-axis shape -- displayed as-is, only upgraded to the new shape on report generate/regenerate, 2026-09-28)
+    # Parts of the persona arch drawn with the report (services/persona_arch.py).
+    # NULL = not decided (no report, or deciding failed).
+    persona_arch    = models.JSONField(null=True, blank=True)
     created_at      = models.DateTimeField(auto_now_add=True)
     updated_at      = models.DateTimeField(auto_now=True)
 

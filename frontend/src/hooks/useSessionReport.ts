@@ -115,10 +115,17 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
       // A failed generation must not promote the fetched (possibly stale) server
       // report to the local current report: keep only what the project already had,
       // so ResultsPage repair / the stale notice can recover.
-      const finalReport = reportData?.final_report || (generating ? (project.finalReport || null) : existingReport)
+      // Nothing generated: the server's report is fresh and wins over the local copy, so
+      // the text always matches the arch and scores that come with it.
+      const finalReport = reportData?.final_report
+        || (generating ? (project.finalReport || null) : (fetched?.final_report || existingReport))
       const axisScores = reportData?.axis_scores || (!generating ? fetched?.axis_scores : null) || null
+      // Taken from the same answer as the report; null (no arch) replaces an older one.
+      const archSource = reportData?.final_report ? reportData : (!generating && fetched?.final_report ? fetched : null)
+      const personaArch = archSource ? (archSource.persona_arch ?? null) : project.personaArch
       setProjects(prev => prev.map(p => p.id === localId ? {
         ...p,
+        ...(archSource ? { personaArch } : {}),
         ...(finalReport ? { finalReport } : {}),
         ...(axisScores ? { axisScores } : {}),
         // Counter only resets once there is a report known to be fresh (a failed
@@ -141,7 +148,7 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
       // FRONT-RESULTS-SAVE-1: prime the save target when the report lands on a temp
       // project, but leave the sheet closed; the ResultsPage CTA opens it.
       if (finalReport && project.isTemp) {
-        onTempReportReady({ backendId, finalReport, localId })
+        onTempReportReady({ backendId, finalReport, personaArch, localId })
       }
     } catch (err) {
       console.error(`[reportPath:ensureFreshReport] project=${backendId}`, err)

@@ -19,6 +19,7 @@ import { isLegacyAxisScores } from '../utils/axisScores.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
 import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
+import { describePersonaArch } from '../utils/personaArch.ts'
 
 /* ── BoardReportPage ────────────────────────────────────────────────────── */
 // The merged board page for boards WITH a persona report (chosen by BoardRoute at
@@ -49,6 +50,8 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
 
   const [localReport, setLocalReport] = useState(null)
   const [localAxisScores, setLocalAxisScores] = useState(null)
+  // undefined = nothing generated here; the fetched board's value counts.
+  const [localPersonaArch, setLocalPersonaArch] = useState<unknown>(undefined)
   const [genError, setGenError] = useState(false)
   const [recommendations, setRecommendations] = useState([])
   const genRef = useRef(false)
@@ -71,6 +74,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
   // localReport (auto-generated or regenerated) wins over the fetched board copy.
   const report = localReport || board?.final_report
   const axisScores = localAxisScores || board?.axis_scores || locationState?.axisScores || null
+  const personaArch = localPersonaArch !== undefined ? localPersonaArch : board?.persona_arch
   // Auto-generate condition, computed once and reused for both the effect
   // guard AND the render branch below — avoids the first-paint flash.
   // isOwner gate: viewing someone else's board must never trigger a write.
@@ -90,6 +94,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
         if (data?.final_report) {
           setLocalReport(data.final_report)
           setLocalAxisScores(data.axis_scores || null)
+          setLocalPersonaArch(data.persona_arch ?? null)
         } else {
           console.error(`[reportPath:BoardReportPage.autoGenerate] project=${boardId} response had no final_report`)
           setGenError(true)
@@ -123,6 +128,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
     onReportRegenerated: data => {
       setLocalReport(data.final_report)
       setLocalAxisScores(data.axis_scores || null)
+      setLocalPersonaArch(data.persona_arch ?? null)
       setRegenBaseline(deletedCountRef.current)
     },
   })
@@ -203,6 +209,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       ...shareContent({
         name: edit.localName || board?.name, defaultName: t('board.defaultName'),
         personaType: localized?.persona_type, aiMark: t('ai.shareMark'),
+        archSentence: describePersonaArch(personaArch, language),
       }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
@@ -323,6 +330,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       onProfile={() => navigate(isOwner ? '/user/me' : '/people')}
       finalReport={report}
       axisScores={axisScores}
+      personaArch={personaArch}
       meta={{
         visibility: board?.visibility,
         buildingCount: buildings.length,

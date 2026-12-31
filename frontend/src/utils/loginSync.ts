@@ -50,6 +50,7 @@ export function toLocalProjects(backendProjects: any[], allCards: any[]): any[] 
     predictedLikes: [],
     finalReport: p.final_report || null,
     axisScores: p.axis_scores || null,
+    personaArch: p.persona_arch ?? null,
     sessionId: p.latest_session_id || null,
     latestSessionMeta: p.latest_session_meta || null,
     createdAt: p.created_at,

@@ -120,7 +120,7 @@ class TestClientLikedCount:
         assert resp.status_code == 200
         sleep.assert_not_called()
         gen.assert_called_once()
-        assert set(resp.json()) == {'final_report', 'axis_scores', 'cached'}
+        assert set(resp.json()) == {'final_report', 'axis_scores', 'persona_arch', 'cached'}
 
     def test_first_generation_passes_disliked_ids(self, auth_client, user_profile):
         """First generation (regenerate absent) feeds disliked_ids like regeneration does."""

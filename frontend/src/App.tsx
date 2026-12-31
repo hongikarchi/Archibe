@@ -69,9 +69,9 @@ export default function App() {
   useConsentRequired() // re-render (and so re-guard) when /auth/me/ says consent is missing
   // SaveBoardModal — shown when report completes for a temp project
   const [showSaveModal, setShowSaveModal] = useState(false)
-  const [saveModalProject, setSaveModalProject] = useState(null) // { backendId, finalReport, localId }
+  const [saveModalProject, setSaveModalProject] = useState(null) // { backendId, finalReport, personaArch, localId }
   // Re-entry banner — temp project with completed report awaiting save action
-  const [tempCompletedProject, setTempCompletedProject] = useState(null) // { backendId, finalReport, localId }
+  const [tempCompletedProject, setTempCompletedProject] = useState(null) // { backendId, finalReport, personaArch, localId }
 
   const [activeProjectId, setActiveProjectId] = useState(() => {
     const id = sessionStorage.getItem('archithon_user')
@@ -237,7 +237,7 @@ export default function App() {
 
     setTempCompletedProject(
       tempWithReport
-        ? { backendId: tempWithReport.backendId, finalReport: tempWithReport.finalReport, localId: tempWithReport.id }
+        ? { backendId: tempWithReport.backendId, finalReport: tempWithReport.finalReport, personaArch: tempWithReport.personaArch, localId: tempWithReport.id }
         : null
     )
   }, [location.pathname, loginSyncing]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -268,7 +268,7 @@ export default function App() {
       // FRONT-RESULTS-SAVE-1: prime the target but do NOT open the sheet.
       // Auto-opening covered the report the user just waited for; saving is now
       // driven by the "저장하고 프로필로" CTA in ResultsPage.
-      setSaveModalProject({ backendId: project.backendId, finalReport: data.final_report, localId: project.id })
+      setSaveModalProject({ backendId: project.backendId, finalReport: data.final_report, personaArch: data.persona_arch, localId: project.id })
     }
   }
 
@@ -421,6 +421,7 @@ export default function App() {
         // report already exists (regenerate only if new likes arrive).
         ...(fetched?.final_report ? { finalReport: fetched.final_report } : {}),
         ...(fetched?.axis_scores ? { axisScores: fetched.axis_scores } : {}),
+        ...(fetched ? { personaArch: fetched.persona_arch ?? null } : {}),
         likesSinceResume: 0,
       }
       setProjects(prev => prev.find(p => p.id === id) ? prev : [...prev, syntheticProject])
@@ -464,6 +465,7 @@ export default function App() {
     setSaveModalProject({
       backendId,
       finalReport: project.finalReport,
+      personaArch: project.personaArch,
       localId: project.id,
     })
     setShowSaveModal(true)

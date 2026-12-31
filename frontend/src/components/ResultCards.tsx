@@ -1,21 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import type { FinalReport, AxisScoresMap } from '../types/api.ts'
-import { useReportImageJob, reportImageJobs } from '../hooks/useReportImageJob.ts'
-import { useRegeneration } from '../hooks/useRegeneration.tsx'
 import { useReportRegenState } from '../hooks/useReportJobs.ts'
 import { useCardSize } from '../hooks/useCardSize.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
-import { safeImageMime } from '../utils/imageMime.ts'
 import TasteSpectrum from './TasteSpectrum.tsx'
 import EmptyState from './EmptyState.tsx'
 import PageLogoHeader from './PageLogoHeader.tsx'
 import PageTopControls from './PageTopControls.tsx'
 import PageBackButton from './PageBackButton.tsx'
 import type { SettlePhase } from '../utils/settleWait.ts'
-import { ImageSlot } from './PersonaReportPage.tsx'
+import ArchScene from './ArchScene.tsx'
 import rp from './PersonaReportPage.module.css'
 import s from './ResultCards.module.css'
 import AiLabel from './AiLabel.tsx'
@@ -150,14 +147,10 @@ export function ResultStateCard({ kind, onAction, actionLabel, title, body, hint
 }
 
 /* ── Small pieces ───────────────────────────────────────────────────────── */
-function Thumb({ imageData, imageMime, jobStatus, regenerating }: { imageData?: string | null; imageMime?: string | null; jobStatus?: string; regenerating?: boolean }) {
-  const src = imageData ? `data:${safeImageMime(imageMime)};base64,${imageData}` : null
-  const generating = !src && (jobStatus === 'generating' || regenerating)
+function Thumb() {
   return (
-    <div className={`${s.rv} ${s.thumb}`} style={{ '--d': '0s' } as CSSProperties} aria-hidden="true">
-      {src && <img className={s.thumbImg} src={src} alt="" />}
-      {src && <AiLabel kind="image" short onPhoto style={{ position: 'absolute', top: 4, left: 4 }} />}
-      {generating && <div className={rp.skeletonPulse} />}
+    <div className={`${s.rv} ${s.thumb}`} style={{ '--d': '0s' } as CSSProperties}>
+      <ArchScene still archShare={0.6} />
     </div>
   )
 }
@@ -165,16 +158,14 @@ function Thumb({ imageData, imageMime, jobStatus, regenerating }: { imageData?: 
 /* ── Cards ──────────────────────────────────────────────────────────────── */
 /**
  * Props
- *   project   the project (finalReport, axisScores, reportImage, reportImageMime)
- *   backendId project UUID (image job + regeneration)
+ *   project   the project (finalReport, axisScores)
+ *   backendId project UUID (report regeneration state)
  *   ctaLabel  closing-card CTA text
  *   onCta     () => void
  */
 export interface ResultCardsProject {
   finalReport?: FinalReport | null
   axisScores?: AxisScoresMap | null
-  reportImage?: string | null
-  reportImageMime?: string | null
   [k: string]: unknown
 }
 
@@ -197,19 +188,8 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
   const axisScores = project?.axisScores || null
   const legacy = isLegacyAxisScores(axisScores)
 
-  // Image: same source + states as the shared report page. Image refresh is
-  // owner-only; a result screen is always the owner's.
-  const imageJob = useReportImageJob(backendId)
-  const imageData = imageJob.image || project?.reportImage || null
-  const imageMime = imageJob.image ? imageJob.mime : project?.reportImageMime
-  const regen = useRegeneration({ projectId: backendId, enabled: true, axisScores, withReport: false })
   // The new report failed and `project` still holds the older one.
   const reportRegen = useReportRegenState(backendId)
-
-  // Auto-start for legacy / previously failed boards (job must be idle; never after error/done).
-  useEffect(() => {
-    if (backendId && !imageData && imageJob.status === 'idle') reportImageJobs.start(backendId)
-  }, [backendId, imageData, imageJob.status])
 
   // Per-card reveal + dots: a card becomes "seen" the first time it is ≥60 % visible.
   useEffect(() => {
@@ -329,27 +309,19 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           <article className={cardCls(1)}>
             <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')} <AiLabel /></p>
             <h2 className={`${s.rv} ${s.name}`} style={delay(0.1)}>{report.persona_type}</h2>
-            <p className={`${s.rv} ${s.oneLiner}`} style={delay(0.3)}>{report.one_liner}</p>
             {report.description && (
               <p className={`${s.rv} ${s.desc}`} style={delay(0.45)}>{report.description}</p>
             )}
             <div className={`${s.rv} ${s.mainSlot}`} style={delay(0.6)}>
-              <ImageSlot
-                fill
-                boardId={backendId}
-                personaName={report.persona_type}
-                imageData={imageData}
-                imageMime={imageMime}
-                jobStatus={imageJob.status}
-                {...regen.imageProps}
-                t={t}
-              />
+              <div className={`${rp.sceneBox} ${rp.sceneFill}`}>
+                <ArchScene archShare={0.45} />
+              </div>
             </div>
           </article>
 
           {/* 3 — closing */}
           <article className={cardCls(2)}>
-            <Thumb imageData={imageData} imageMime={imageMime} jobStatus={imageJob.status} regenerating={regen.imageProps.imageRegenerating} />
+            <Thumb />
             <h2 className={`${s.rv} ${s.doneTitle}`} style={delay(0.1)}>{t('results.doneTitle')}</h2>
             <p className={`${s.rv} ${s.doneName}`} style={delay(0.2)}>{report.persona_type} <AiLabel short /></p>
             <p className={`${s.rv} ${s.doneBody}`} style={delay(0.3)}>{t('results.doneBody')}</p>
@@ -372,7 +344,6 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           />
         ))}
       </div>
-      {regen.overlay}
     </>
   )
 }

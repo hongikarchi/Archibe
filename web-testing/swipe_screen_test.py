@@ -45,7 +45,6 @@ RESULT = f"/analysis/sessions/{SID}/result/"
 START = "/analysis/sessions/"
 PROJECT = f"/projects/{PID}/"
 REPORT = f"/projects/{PID}/report/generate/"
-REPORT_IMAGE = f"/projects/{PID}/report/generate-image/"
 
 # Header/tab-bar background calls and the early Discover feed. Their timing is
 # not part of the swipe session, so they are answered but left out of the ordered call list.
@@ -549,16 +548,14 @@ def action_card_right_opens_results(w):
     w.wait_decoded("D")
     w.on("GET", RESULT, {"liked_images": [card("A")], "predicted_images": []})
     w.on("POST", REPORT, {"final_report": REPORT_BODY, "axis_scores": {}})
-    w.on("POST", REPORT_IMAGE, {"image_data": "aGk=", "mime_type": "image/png"})
     w.key("right")
     w.wait("results screen", lambda: w.page.url == f"{APP}/result/{SID}")
     w.wait("save button", lambda: w.page.get_by_role("button", name="Save and go to profile").count() > 0)
-    w.wait_calls("POST", REPORT_IMAGE, 1)
+    w.wait_calls("POST", REPORT, 1)
     w.settle()
     w.expect([
         swipe_call("A", ""),
         ("POST", REPORT, {"client_liked_count": 1}),
-        ("POST", REPORT_IMAGE, None),
     ], side=[("GET", RESULT, None)])
 
 
@@ -736,13 +733,12 @@ def http_403_ends_the_session(w):
 def completed_replies(w):
     w.on("GET", RESULT, {"liked_images": [card("A")], "predicted_images": []})
     w.on("POST", REPORT, {"final_report": REPORT_BODY, "axis_scores": {}})
-    w.on("POST", REPORT_IMAGE, {"image_data": "aGk=", "mime_type": "image/png"})
     w.on("GET", PROJECT, {"project_id": PID, "name": "Quiet Concrete", "final_report": REPORT_BODY,
                           "report_stale": False, "liked_ids": [{"id": bld("A")}], "is_temp": True})
 
 
 COMPLETION_CALLS = [("POST", REPORT, {"client_liked_count": 1}), ("GET", PROJECT, None)]
-COMPLETION_SIDE_CALLS = [("GET", RESULT, None), ("POST", REPORT_IMAGE, None)]
+COMPLETION_SIDE_CALLS = [("GET", RESULT, None)]
 
 
 def reach_results_of_completed_session(w):
@@ -793,11 +789,11 @@ def finish_while_last_swipe_is_saving(w):
     w.settle(500)
     w.expect([swipe_call("A", "BC"), ("GET", RESULT, None)])
     w.on("POST", REPORT, {"final_report": REPORT_BODY, "axis_scores": {}})
-    w.on("POST", REPORT_IMAGE, {"image_data": "aGk=", "mime_type": "image/png"})
     held.release(swipe_reply("D", n=1))
-    w.wait_calls("POST", REPORT_IMAGE, 1)
+    w.wait_calls("POST", REPORT, 1)
+    w.settle()
     w.expect([swipe_call("A", "BC"), ("GET", RESULT, None),
-              ("POST", REPORT, {"client_liked_count": 1}), ("POST", REPORT_IMAGE, None)])
+              ("POST", REPORT, {"client_liked_count": 1})])
 
 
 def finish_button_while_swipe_is_saving(w):
@@ -820,12 +816,11 @@ def finish_button_while_swipe_is_saving(w):
     # The results screen already asks for the result; the report waits for the save.
     w.expect([swipe_call("A", "BC"), swipe_call("B", "CD"), ("GET", RESULT, None)])
     w.on("POST", REPORT, {"final_report": REPORT_BODY, "axis_scores": {}})
-    w.on("POST", REPORT_IMAGE, {"image_data": "aGk=", "mime_type": "image/png"})
     held.release(swipe_reply("E", n=16))
-    w.wait_calls("POST", REPORT_IMAGE, 1)
+    w.wait_calls("POST", REPORT, 1)
     w.settle()
     w.expect([swipe_call("A", "BC"), swipe_call("B", "CD"), ("GET", RESULT, None),
-              ("POST", REPORT, {"client_liked_count": 2}), ("POST", REPORT_IMAGE, None)])
+              ("POST", REPORT, {"client_liked_count": 2})])
 
 
 def results_page_replaces_an_old_stored_report(w):
@@ -839,12 +834,11 @@ def results_page_replaces_an_old_stored_report(w):
     w.on("POST", REPORT, {"final_report": {**REPORT_BODY, "persona_type": "Old Report"}, "axis_scores": {}, "cached": True},
          {"final_report": REPORT_BODY, "axis_scores": {}})
     w.on("GET", PROJECT, {"project_id": PID, "report_stale": True, "liked_ids": [{"id": bld("A")}], "is_temp": True})
-    w.on("POST", REPORT_IMAGE, {"image_data": "aGk=", "mime_type": "image/png"})
     w.click("Finish & View Report →")
-    w.wait_calls("POST", REPORT_IMAGE, 1)
+    w.wait_calls("POST", REPORT, 2)
     w.settle()
     w.expect([swipe_call("A", "BC"), ("POST", REPORT, {"client_liked_count": 1}), ("GET", PROJECT, None),
-              ("POST", REPORT, {"regenerate": True, "client_liked_count": 1}), ("POST", REPORT_IMAGE, None)],
+              ("POST", REPORT, {"regenerate": True, "client_liked_count": 1})],
              side=[("GET", RESULT, None)])
     assert w.stored_project()["finalReport"]["persona_type"] == "Quiet Concrete"
 

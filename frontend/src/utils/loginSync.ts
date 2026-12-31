@@ -49,8 +49,6 @@ export function toLocalProjects(backendProjects: any[], allCards: any[]): any[] 
     swipedIds: [...extractLikedIds(p.liked_ids), ...(p.disliked_ids || [])],
     predictedLikes: [],
     finalReport: p.final_report || null,
-    reportImage: p.report_image || null,
-    reportImageMime: p.report_image_mime || null,
     axisScores: p.axis_scores || null,
     sessionId: p.latest_session_id || null,
     latestSessionMeta: p.latest_session_meta || null,

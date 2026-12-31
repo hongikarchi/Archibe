@@ -24,7 +24,7 @@ const ko = (): LegalDoc => ({
           ['프로필을 쓸 때 (선택)', '프로필 사진, 소개, MBTI, 외부 링크', '프로필 표시'],
           ['성향 검사를 할 때 (선택)', '답변으로 계산한 성향 결과', '성향 결과 표시, 비슷한 이용자 추천'],
           ['건축물을 보고 고를 때', '검색 문장, 좋아요와 넘기기 기록, 보드, 분석한 취향', '건축물 추천, 리포트 만들기'],
-          ['리포트를 만들 때', '리포트 글과 이미지', '리포트 표시와 저장'],
+          ['리포트를 만들 때', '리포트 글 (이전에 만든 이미지는 삭제할 때까지 보관)', '리포트 표시와 저장'],
           ['작업을 올릴 때 (선택)', '사진, 제목, 위치, 연도, 용도', '작업 표시, 건축 사진인지 확인'],
           ['다른 이용자와 연락할 때', '팔로우, 반응, 메시지, 차단과 신고 내용', '소통 기능, 안전한 이용'],
           ['의견을 보낼 때', '검색 문장, 의견 내용', '추천 품질 개선'],
@@ -62,7 +62,7 @@ const ko = (): LegalDoc => ({
         head: ['받는 곳', '맡긴 일', '지역'],
         rows: [
           ['Amazon Web Services', '서버, 데이터베이스, 파일 저장', '대한민국(서울)'],
-          ['Google', '리포트 글과 이미지 만들기, 올린 작업의 대표 사진 확인', '해외'],
+          ['Google', '리포트 글 만들기, 올린 작업의 대표 사진 확인', '해외'],
           ['TypeSafe AI', '검색 문장에서 취향 단어 찾기', operatorText('tagServiceCountry', 'ko')],
         ],
       },
@@ -76,7 +76,7 @@ const ko = (): LegalDoc => ({
       table: {
         head: ['받는 곳', '국가', '보내는 때와 정보', '목적과 보관 기간', '연락처'],
         rows: [
-          ['Google LLC (Gemini API)', '미국 등 Google 데이터센터가 있는 국가', '리포트를 만들 때: 고른 건축물의 특징. 작업을 올릴 때: 대표 사진 1장', '글과 이미지 만들기, 건축 사진 확인. Google이 부정 이용 확인에 필요한 기간 동안 보관', 'policies.google.com/privacy'],
+          ['Google LLC (Gemini API)', '미국 등 Google 데이터센터가 있는 국가', '리포트를 만들 때: 고른 건축물의 특징. 작업을 올릴 때: 대표 사진 1장', '글 만들기, 건축 사진 확인. Google이 부정 이용 확인에 필요한 기간 동안 보관', 'policies.google.com/privacy'],
           ['TypeSafe AI', operatorText('tagServiceCountry', 'ko'), '취향을 문장으로 검색할 때: 검색 문장', '취향 단어 찾기. 요청을 처리하는 동안', 'typesafe.ai'],
         ],
       },
@@ -145,7 +145,7 @@ const en = (): LegalDoc => ({
           ['You fill in your profile (optional)', 'Profile photo, introduction, MBTI, external links', 'Showing the profile'],
           ['You take the personality assessment (optional)', 'Result calculated from your answers', 'Showing the result, suggesting similar people'],
           ['You look at and choose buildings', 'Search text, likes and skips, boards, analysed taste', 'Recommendations and reports'],
-          ['You make a report', 'Report text and image', 'Showing and saving the report'],
+          ['You make a report', 'Report text (images made earlier are kept until deleted)', 'Showing and saving the report'],
           ['You upload work (optional)', 'Photos, title, location, year, use', 'Showing the work, checking that it is architecture'],
           ['You contact other users', 'Follows, reactions, messages, blocks and reports of abuse', 'Social features, safety'],
           ['You send feedback', 'Search text, your comment', 'Improving recommendations'],
@@ -181,7 +181,7 @@ const en = (): LegalDoc => ({
         head: ['Recipient', 'Task', 'Region'],
         rows: [
           ['Amazon Web Services', 'Servers, database, file storage', 'Republic of Korea (Seoul)'],
-          ['Google', 'Making report text and images, checking the cover photo of uploaded work', 'Abroad'],
+          ['Google', 'Making report text, checking the cover photo of uploaded work', 'Abroad'],
           ['TypeSafe AI', 'Finding taste words in search text', operatorText('tagServiceCountry', 'en')],
         ],
       },
@@ -193,7 +193,7 @@ const en = (): LegalDoc => ({
       table: {
         head: ['Recipient', 'Country', 'When and what', 'Purpose and period', 'Contact'],
         rows: [
-          ['Google LLC (Gemini API)', 'United States and other countries with Google data centres', 'When a report is made: features of the buildings you chose. When you upload work: its cover photo', 'Making text and images, checking for architecture. Kept by Google as long as needed to detect abuse', 'policies.google.com/privacy'],
+          ['Google LLC (Gemini API)', 'United States and other countries with Google data centres', 'When a report is made: features of the buildings you chose. When you upload work: its cover photo', 'Making text, checking for architecture. Kept by Google as long as needed to detect abuse', 'policies.google.com/privacy'],
           ['TypeSafe AI', operatorText('tagServiceCountry', 'en'), 'When you search with a sentence: the search text', 'Finding taste words. While the request is processed', 'typesafe.ai'],
         ],
       },

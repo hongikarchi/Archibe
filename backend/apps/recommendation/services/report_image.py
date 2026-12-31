@@ -195,7 +195,7 @@ def generate_persona_image(report):
         style = (report.get('dominant_styles') or ['Contemporary'])[0]
         program = (report.get('dominant_programs') or ['Housing'])[0]
         materials = ', '.join(report.get('dominant_materials') or ['concrete'])
-        one_liner = report.get('one_liner', 'serene and monumental')
+        one_liner = report.get('one_liner') or 'serene and monumental'
 
         prompt = (
             f"A photorealistic architectural photograph of a building. "

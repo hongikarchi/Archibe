@@ -9,6 +9,7 @@ Coverage:
     source; with final_report -> stored report passed through unchanged.
   - Concurrent (lock-held) second request never calls the model; waiter
     returns the leader's stored image / 500 / 202 per outcome.
+  - REPORT_IMAGE_ENABLED off: stored image or 410, no lock, no model call.
   - Report save and image save write disjoint columns (no clobber), in both
     orders, via the real views with stale in-memory Project instances.
 """
@@ -50,6 +51,11 @@ def _clear_cache():
     cache.clear()
     yield
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _image_generation_on(settings):
+    settings.REPORT_IMAGE_ENABLED = True
 
 
 def _make_project(user_profile, **kwargs):
@@ -388,3 +394,44 @@ class TestReportImageNoClobber:
         assert project.axis_scores == self._AXIS
         assert project.report_image == 'IMGDATA'
         assert project.report_image_mime == 'image/webp'
+
+
+# -- Image generation switched off (REPORT_IMAGE_ENABLED) --------------------
+
+@pytest.mark.django_db
+class TestReportImageGenerationOff:
+    @pytest.fixture(autouse=True)
+    def _image_generation_off(self, settings):
+        settings.REPORT_IMAGE_ENABLED = False
+
+    @pytest.mark.parametrize('body', [{}, {'regenerate': True}])
+    @pytest.mark.parametrize('report', [None, {'persona_type': 'T'}])
+    def test_410_without_lock_or_model_call(self, auth_client, user_profile, report, body):
+        project = _make_project(user_profile, final_report=report)
+        with patch('apps.recommendation.services.generate_persona_image') as gen, \
+             patch('apps.recommendation.services.build_image_report_from_facts') as facts, \
+             patch.object(reports_view.cache, 'add', wraps=cache.add) as add:
+            resp = auth_client.post(_url(project), body, format='json')
+        assert resp.status_code == 410
+        assert resp.json() == {'detail': 'Report images are no longer generated.'}
+        gen.assert_not_called()
+        facts.assert_not_called()
+        lock_key = reports_view._image_lock_key(project.project_id)
+        assert lock_key not in [c.args[0] for c in add.call_args_list]
+
+    def test_410_when_the_board_has_no_likes(self, auth_client, user_profile):
+        project = _make_project(user_profile, liked_ids=[])
+        assert auth_client.post(_url(project), {}, format='json').status_code == 410
+
+    @pytest.mark.parametrize('body', [{}, {'regenerate': True}])
+    def test_stored_image_is_returned(self, auth_client, user_profile, body):
+        project = _make_project(user_profile, report_image='OLD', report_image_mime='image/png')
+        with patch('apps.recommendation.services.generate_persona_image') as gen:
+            resp = auth_client.post(_url(project), body, format='json')
+        assert resp.status_code == 200
+        assert resp.json() == {'image_data': 'OLD', 'mime_type': 'image/png', 'prompt': None}
+        gen.assert_not_called()
+
+    def test_another_users_board_is_404(self, other_auth_client, user_profile):
+        project = _make_project(user_profile, report_image='OLD')
+        assert other_auth_client.post(_url(project), {}, format='json').status_code == 404

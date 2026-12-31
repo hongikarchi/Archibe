@@ -1,6 +1,5 @@
 import { useState, useRef } from 'react'
 import * as api from '../api/client.ts'
-import { reportImageJobs } from './useReportImageJob.ts'
 import { reportJobs } from './useReportJobs.ts'
 import { shouldRegenerateAfterSession, shouldFetchBoardBeforeReport, isReportKnownFresh, pickServerBoardName, regenClientLikedCount } from '../utils/reportStale.ts'
 import { createSwipeSettler } from '../utils/swipeSettle.ts'
@@ -66,11 +65,8 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
   // right-swipe). Re-fetches the board when it might own a report, then:
   //  - regen (report existed AND the liked set changed): regenerate through the
   //    shared reportJobs store (joins an already-running regeneration, so the
-  //    paths cannot double-POST). The persona image is NEVER regenerated here:
-  //    an existing image is kept as-is; only the owner's refresh button
-  //    (useRegeneration.confirmImage) regenerates it.
-  //  - allowFirst (swipe completion only): first generation, image starts
-  //    immediately in parallel (facts-based prompt, no report needed).
+  //    paths cannot double-POST).
+  //  - allowFirst (swipe completion only): first generation.
   // Never throws. `extraLikes` = a like not yet reflected in `project`.
   // A like still saving here (the user chose "save now") forces regeneration.
   async function ensureFreshReport(project, { extraLikes = 0, allowFirst = false } = {}) {
@@ -81,7 +77,7 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
     const pendingLikes = getPendingLikeCards().length
     try {
       // The fetch's report_stale flag is authoritative; a brand-new temp board (not
-      // resumed, no local report/image) cannot own a server report, so it skips the fetch.
+      // resumed, no local report) cannot own a server report, so it skips the fetch.
       const mustFetch = shouldFetchBoardBeforeReport(project)
       let fetchFailed = false
       const fetched = mustFetch ? await api.getProject(backendId, { throwOnError: true }).catch((err) => {
@@ -91,7 +87,6 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
         return null
       }) : null
       const existingReport = project.finalReport || fetched?.final_report || null
-      const existingImage = project.reportImage || fetched?.report_image || null
       const regen = shouldRegenerateAfterSession({
         hadReport: !!existingReport,
         newLikes: (project.likesSinceResume || 0) + extraLikes,
@@ -100,14 +95,6 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
         pendingLikes,
       })
       const generating = allowFirst ? (regen || !existingReport) : regen
-      const persistImage = img => {
-        if (!img?.image_data) return
-        setProjects(prev => prev.map(p => p.id === localId
-          ? { ...p, reportImage: img.image_data, reportImageMime: img.mime_type } : p))
-      }
-      // PersonaReport shows progress from the shared image-job store; this only
-      // persists the finished image into project state so remounts keep it.
-      if (allowFirst && !regen && !existingImage) reportImageJobs.start(backendId).then(persistImage)
       let reportData = null
       if (generating) {
         const run = regen
@@ -134,7 +121,6 @@ export function useSessionReport({ navigate, setProjects, onTempReportReady }) {
         ...p,
         ...(finalReport ? { finalReport } : {}),
         ...(axisScores ? { axisScores } : {}),
-        ...(!p.reportImage && existingImage ? { reportImage: existingImage, reportImageMime: fetched?.report_image_mime || p.reportImageMime } : {}),
         // Counter only resets once there is a report known to be fresh (a failed
         // regeneration, board fetch or check keeps the local fallback).
         ...(finalReport && isReportKnownFresh({ generating, generated: !!reportData && !reportData.maybeStale, fetchFailed }) ? { likesSinceResume: 0 } : {}),

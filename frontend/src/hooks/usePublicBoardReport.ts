@@ -12,8 +12,7 @@
  *             gone  = 401/403/404, not public any more, or no report (board turned
  *                     private / deleted since the feed loaded)
  *             error = any other failure (network, 5xx) -> retry()
- *   data    { board, finalReport, axisScores, reportImage, reportImageMime,
- *             likedBuildings, recommendations, architects, ownerId } | null
+ *   data    { board, finalReport, axisScores, likedBuildings, recommendations, architects, ownerId } | null
  *   retry   () => void  re-fetch the current board after an 'error'
  *
  * Recommendations / architects degrade to [] on failure (the sections hide).
@@ -48,8 +47,6 @@ async function fetchPublicReport(boardId) {
       board: project,
       finalReport: project.final_report,
       axisScores: project.axis_scores || null,
-      reportImage: project.report_image || null,
-      reportImageMime: project.report_image_mime || null,
       likedBuildings: buildings,
       recommendations,
       architects,

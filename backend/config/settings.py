@@ -615,6 +615,10 @@ GEMINI_TEXT_MODEL_FALLBACK  = os.getenv('GEMINI_TEXT_MODEL_FALLBACK', 'gemini-2.
 GEMINI_IMAGE_MODEL          = os.getenv('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image')
 GEMINI_IMAGE_MODEL_FALLBACK = os.getenv('GEMINI_IMAGE_MODEL_FALLBACK', 'gemini-2.5-flash-image')
 GEMINI_IMAGE_FORMAT         = os.getenv('GEMINI_IMAGE_FORMAT', 'webp')   # webp|native
+# Off: POST report/generate-image/ makes no new persona image (stored ones are still
+# served). The arch character drawn by the frontend replaces the image (#638). The
+# generation code is kept while #641 decides how per-report arches are made.
+REPORT_IMAGE_ENABLED = os.getenv('REPORT_IMAGE_ENABLED', 'false').lower() == 'true'
 # BACK-LLM-PROVIDER-1: A/B provider switch for the TEXT-PARSE path only
 # (apps.recommendation.services._gemini). Image generation always uses Gemini
 # regardless of this flag (see _get_gemini_client() in _gemini.py).

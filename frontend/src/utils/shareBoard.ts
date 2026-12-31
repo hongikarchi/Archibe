@@ -4,13 +4,14 @@
  * copy otherwise (same behaviour as BoardDetailPage's handleShare).
  *   onCopied / onCopyFailed  () => void   toast hooks for the clipboard path
  */
-/** Share sheet title and text; text from a report says that AI wrote it. */
-export function shareContent({ name, defaultName, personaType, oneLiner, aiMark }: {
-  name?: string | null; defaultName: string; personaType?: string; oneLiner?: string; aiMark: string
+/** Share sheet title and text. A persona name is AI-written, so whatever carries it says so. */
+export function shareContent({ name, defaultName, personaType, aiMark }: {
+  name?: string | null; defaultName: string; personaType?: string; aiMark: string
 }) {
-  const title = (name || defaultName) + (personaType ? ` · ${personaType}` : '')
-  const body = oneLiner || name || ''
-  const text = oneLiner || personaType ? `${body} (${aiMark})`.trim() : body
+  const title = (name || defaultName) + (personaType ? ` · ${personaType} (${aiMark})` : '')
+  const body = name?.trim() || personaType || ''
+  // A board auto-named after the persona carries the same AI-written words.
+  const text = body && body === personaType ? `${body} (${aiMark})` : body
   return { title, text }
 }
 

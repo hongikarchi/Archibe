@@ -434,6 +434,10 @@ class ProjectReportImageView(APIView):
       - absent -> deterministic Python taste facts of the project's liked /
         disliked buildings (services.build_image_report_from_facts) -- no LLM.
 
+    With settings.REPORT_IMAGE_ENABLED off (the default) nothing is generated:
+    an owned board answers with its stored image, even for {regenerate: true},
+    else 410. The other responses below apply only when it is on.
+
     Responses:
       200 {image_data, mime_type, prompt}  stored image (prompt null) or fresh.
       202 {status: 'in_progress', retry_after}  another request is generating
@@ -485,6 +489,12 @@ class ProjectReportImageView(APIView):
         project = Project.objects.filter(project_id=pk, user=profile).first() if profile else None
         if not project:
             return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        if not settings.REPORT_IMAGE_ENABLED:
+            return self._stored_response(pk) or Response(
+                {'detail': 'Report images are no longer generated.'},
+                status=status.HTTP_410_GONE,
+            )
 
         liked_id_strings = _liked_id_only(project.liked_ids)
         if not project.final_report and not liked_id_strings:

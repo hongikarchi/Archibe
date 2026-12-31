@@ -8,7 +8,7 @@ import s from './Arch.module.css'
  * never pass colors or materials.
  */
 interface ArchProps {
-  size: number // width in px
+  size: number | string // width: px, or a CSS length such as '100%'
   mood?: 'open' | 'happy' | 'flat'
   onDark?: boolean // grey body, dark themes only
   still?: boolean
@@ -22,15 +22,15 @@ export default function Arch({ size, mood = 'open', onDark = false, still = fals
   return (
     <svg
       viewBox="4 3.9 16 16.2"
-      width={size}
-      height={size * 16.2 / 16}
+      width={typeof size === 'number' ? size : undefined}
+      height={typeof size === 'number' ? size * 16.2 / 16 : undefined}
       overflow="visible"
       focusable="false"
       role={title ? 'img' : undefined}
       aria-labelledby={title ? titleId : undefined}
       aria-hidden={title ? undefined : true}
       className={[s.arch, onDark ? s.onDark : '', still ? s.still : '', className].filter(Boolean).join(' ')}
-      style={style}
+      style={typeof size === 'number' ? style : { width: size, height: 'auto', ...style }}
     >
       {title && <title id={titleId}>{title}</title>}
       <g className={s.walker}>

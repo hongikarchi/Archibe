@@ -149,7 +149,8 @@ class TestProjectRecommendations:
 
 
 @pytest.mark.django_db
-def test_failed_image_regeneration_keeps_stored_image(auth_client, user_profile):
+def test_failed_image_regeneration_keeps_stored_image(auth_client, user_profile, settings):
+    settings.REPORT_IMAGE_ENABLED = True
     project = Project.objects.create(
         user=user_profile, name='Img',
         liked_ids=[{'id': 'L1', 'intensity': 1.0}],

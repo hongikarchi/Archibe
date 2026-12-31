@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useBoard, useBoardSessionResult } from '../hooks/useBoard.ts'
-import { getProjectReportImage } from '../api/projects.ts'
-import { useRegeneration } from '../hooks/useRegeneration.tsx'
-import { useReportImageJob } from '../hooks/useReportImageJob.ts'
 import { useBoardEdit } from '../hooks/useBoardEdit.ts'
 import { useBoardReaction } from '../hooks/useBoardReaction.ts'
 import BuildingTile from './boardDetail/BuildingTile.tsx'
@@ -14,7 +11,6 @@ import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { resolveCoverTitle, isNameDirty, isTitleFromPersona } from '../utils/boardCoverTitle.ts'
-import { safeImageMime } from '../utils/imageMime.ts'
 import s from './BoardDetailPage.module.css'
 import {
   OwnerMeta, ViewerMeta, OwnerTools, ViewerTools, TitleEdit, EditGrid, DeleteFooter,
@@ -52,19 +48,14 @@ export default function BoardDetailPage({ boardData, onResume }) {
   const viewerId = sessionStorage.getItem('archithon_user')
   const boardOwnerId = board?.user?.user_id ?? board?.owner?.user_id
   const isOwner = !!viewerId && String(boardOwnerId) === String(viewerId)
-  // Toast host + owner gate (image/report regeneration is owner-only).
-  const regen = useRegeneration({ projectId: boardId, enabled: isOwner, withReport: false })
-  // Viewers have no regeneration overlay (toast host), so they get a tiny toast of their own.
-  const [viewerToast, setViewerToast] = useState(null)
-  const viewerToastTimer = useRef(null)
-  useEffect(() => () => clearTimeout(viewerToastTimer.current), [])
-  const { showToast: regenToast } = regen
+  const [toast, setToast] = useState(null)
+  const toastTimer = useRef(null)
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
   const showToast = useCallback(text => {
-    if (isOwner) { regenToast(text); return }
-    setViewerToast({ text, key: Date.now() })
-    clearTimeout(viewerToastTimer.current)
-    viewerToastTimer.current = setTimeout(() => setViewerToast(null), TOAST_MS)
-  }, [isOwner, regenToast])
+    setToast({ text, key: Date.now() })
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), TOAST_MS)
+  }, [])
 
   const {
     isReacted, reactionCount, isPending: isReactionPending, error: reactionError, toggle: handleToggleReaction,
@@ -81,28 +72,6 @@ export default function BoardDetailPage({ boardData, onResume }) {
     showToast,
   })
 
-  // Persona report image: inline on the project payload when present, else
-  // lazily fetched (same chain as BoardCard). null -> building cover fallback.
-  const [fetchedPersonaImage, setFetchedPersonaImage] = useState(null)
-  useEffect(() => {
-    setFetchedPersonaImage(null)
-    if (!board || board.report_image || !(board.has_report_image ?? board.final_report)) return
-    let cancelled = false
-    getProjectReportImage(board.project_id || board.board_id).then(data => {
-      if (cancelled || !data?.image_data) return
-      setFetchedPersonaImage(`data:${safeImageMime(data.mime_type)};base64,${data.image_data}`)
-    })
-    return () => { cancelled = true }
-  }, [board])
-  // The shared image-job store wins once it holds an image (regeneration after a
-  // delete lands here), so the cover follows the newest generated image.
-  const imageJob = useReportImageJob(boardId)
-  const personaImage = imageJob.image
-    ? `data:${safeImageMime(imageJob.mime)};base64,${imageJob.image}`
-    : board?.report_image
-      ? `data:${safeImageMime(board.report_image_mime)};base64,${board.report_image}`
-      : fetchedPersonaImage
-
   function handleNavigateToOwner() {
     if (!board?.user?.user_id) return
     navigate(`/user/${board.user.user_id}`)
@@ -113,7 +82,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
     shareBoardLink({
       ...shareContent({
         name: localName || board?.name, defaultName: t('board.defaultName'),
-        personaType: report?.persona_type, oneLiner: report?.one_liner, aiMark: t('ai.shareMark'),
+        personaType: report?.persona_type, aiMark: t('ai.shareMark'),
       }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
@@ -127,12 +96,6 @@ export default function BoardDetailPage({ boardData, onResume }) {
   const finalReport = board?.final_report || null
   // Notice: deleting buildings makes the persona report need regeneration.
   const showRegenNotice = selectedIds.size > 0 && !!board?.final_report
-  // Recompute cover from local state first so deleting the first card doesn't
-  // leave a stale cover. Fall back to board.cover_image_url only when buildings
-  // are present but buildings[0] lacks an image_url; null when board is empty.
-  const coverImage = buildings.length > 0
-    ? (buildings[0]?.image_url || board?.cover_image_url || null)
-    : null
   const showBuildingsSkeleton = loading && buildings.length === 0
   const boardName = localName || board?.name || ''
   // Header needs the real board to decide owner vs viewer — without this gate
@@ -170,10 +133,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
             <Skeleton radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '4 / 3' }} />
           ) : (
             <BoardCover
-              imageUrl={personaImage || coverImage}
-              aiImage={!!personaImage}
               aiTitle={isTitleFromPersona({ boardName, personaType: report?.persona_type })}
-              alt={coverTitle || t('board.coverAlt')}
               title={coverTitle}
             />
           )}
@@ -300,8 +260,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
         {isOwner && board && <DeleteFooter onDelete={handleDeleteBoard} />}
       </ReportScope>
 
-      {regen.overlay}
-      {!isOwner && <Toast message={viewerToast} />}
+      <Toast message={toast} />
 
       {/* Edit mode floating action bar (persona-report mock `editBar`). */}
       {isEditMode && (

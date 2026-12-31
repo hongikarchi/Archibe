@@ -253,7 +253,13 @@ class TestProjectReportGenerateLegacyAxisScoresUnchanged:
 
 # ── ProjectReportImageView ─────────────────────────────────────────────────
 
+@pytest.fixture
+def image_generation_on(settings):
+    settings.REPORT_IMAGE_ENABLED = True
+
+
 @pytest.mark.django_db
+@pytest.mark.usefixtures('image_generation_on')
 class TestProjectReportImageCache:
 
     def test_cached_image_short_circuits_no_generation_call(self, auth_client, user_profile):
@@ -379,6 +385,7 @@ class TestProjectReportImageCache:
 # ── BACK-PRIVACY-1 (A1): fresh image generation must evict user_profile_detail ──
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures('image_generation_on')
 class TestProjectReportImageEvictsUserProfileDetail:
     """ProjectReportImageView.post fresh-generation path must bump the viewed
     user's profile-detail cache version so the profile board thumbnail (60s

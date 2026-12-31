@@ -368,10 +368,11 @@ class TestCacheEvictionOnReportGenerate:
     # -----------------------------------------------------------------------
     # Fix-loop fix 1b: report image generate evicts /projects/ cache
     # -----------------------------------------------------------------------
-    def test_cache_evicted_on_report_image_generate(self, auth_client, user_profile):
+    def test_cache_evicted_on_report_image_generate(self, auth_client, user_profile, settings):
         """POST report image generate → cache key deleted after project.save()."""
         from unittest.mock import patch as _patch
 
+        settings.REPORT_IMAGE_ENABLED = True
         project = Project.objects.create(
             user=user_profile,
             name='Image Cache Test',

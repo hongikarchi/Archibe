@@ -417,11 +417,10 @@ export default function App() {
         deckImages: null,
         visibility: fetched?.visibility || 'public',
         isTemp: fetched?.is_temp ?? false,
-        // Seed the existing report/image so the session-complete guards know a
+        // Seed the existing report so the session-complete guards know a
         // report already exists (regenerate only if new likes arrive).
         ...(fetched?.final_report ? { finalReport: fetched.final_report } : {}),
         ...(fetched?.axis_scores ? { axisScores: fetched.axis_scores } : {}),
-        ...(fetched?.report_image ? { reportImage: fetched.report_image, reportImageMime: fetched.report_image_mime } : {}),
         likesSinceResume: 0,
       }
       setProjects(prev => prev.find(p => p.id === id) ? prev : [...prev, syntheticProject])

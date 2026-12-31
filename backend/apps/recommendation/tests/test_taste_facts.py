@@ -19,6 +19,8 @@ import json
 import logging
 from unittest.mock import MagicMock
 
+import pytest
+
 from apps.recommendation.services import taste_facts as tf
 from apps.recommendation.services.taste_facts import (
     compute_taste_facts,
@@ -956,3 +958,55 @@ class TestGeneratePersonaReportTiers:
         for disliked_id in ('B4', 'B5', 'B6'):
             assert disliked_id not in blob
         assert '대부분 넘기셨어요' in report['i18n']['ko']['pattern_paragraph']
+
+
+def test_persona_prompt_asks_for_no_one_liner():
+    from apps.recommendation.services._report_prompts import build_persona_prompt
+    prompt = build_persona_prompt()
+    assert 'one_liner' not in prompt
+    assert '"persona_type"' in prompt and '"description"' in prompt
+
+
+@pytest.mark.parametrize('language', ['ko', 'en'])
+def test_report_without_one_liner_assembles(monkeypatch, caplog, language):
+    from apps.recommendation.services import report_text
+
+    stub = {
+        **_STUB_BILINGUAL_REPORT,
+        'ko': {k: v for k, v in _STUB_BILINGUAL_REPORT['ko'].items() if k != 'one_liner'},
+        'en': {k: v for k, v in _STUB_BILINGUAL_REPORT['en'].items() if k != 'one_liner'},
+    }
+    services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
+    calls = []
+
+    def fake_generate(*args, **kwargs):
+        calls.append(1)
+        return _fake_gemini_response(stub)
+
+    monkeypatch.setattr(services, 'generate_content_with_fallback', fake_generate)
+
+    report = report_text.generate_persona_report(['B1'], language=language)
+
+    assert report['one_liner'] == ''
+    assert report['i18n']['ko']['one_liner'] == report['i18n']['en']['one_liner'] == ''
+    assert report['persona_type'] == stub[language]['persona_type']
+    assert len(calls) == 1
+    assert 'one_liner' not in caplog.text
+
+
+@pytest.mark.parametrize('report', [{}, {'one_liner': ''}])
+def test_image_prompt_uses_default_atmosphere_for_blank_one_liner(monkeypatch, report):
+    from apps.recommendation import services
+    from apps.recommendation.services import report_image
+
+    captured = {}
+
+    def fake_gen(client, prompt):
+        captured['prompt'] = prompt
+        return None, None, None
+
+    monkeypatch.setattr(services, '_get_client', lambda: None)
+    monkeypatch.setattr(report_image, '_gen_native', fake_gen)
+    monkeypatch.setattr(services.event_log, 'emit_event', lambda *a, **kw: None)
+    services.generate_persona_image({'dominant_styles': ['x'], **report})
+    assert 'atmosphere: serene and monumental.' in captured['prompt']

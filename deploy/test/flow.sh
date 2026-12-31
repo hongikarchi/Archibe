@@ -41,7 +41,7 @@ new() { git -c user.name=t -c user.email=t@example.com commit-tree "$commit^{tre
 here=$(new 'only on this PC') there=$(new 'also on GitHub')
 git update-ref refs/remotes/origin/other "$there"
 expect 0 'archi-builder: CREATE_COMPLETE' $a up builder
-expect 0 "archi-tinder-api:${here:0:12}" $a deploy-api push "$here"
+expect 0 "only on this PC" $a deploy-api push "$here"
 expect 0 "docker push -q --platform linux/arm64 ${image%:*}:${here:0:12}" cat "$HOME/docker.log"   # with Docker on this PC
 expect 0 'the image is there' $a deploy-api push "$there"
 expect 0 "git push -q origin $there:refs/tags/image-${there:0:12}" cat "$HOME/docker.log"

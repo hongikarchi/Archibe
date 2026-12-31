@@ -115,6 +115,7 @@ Resources:
     Properties:
       RepositoryName: archi-tinder-api
       EmptyOnDelete: true
+      ImageTagMutability: IMMUTABLE   # what was released under a commit's name stays that
       LifecyclePolicy:
         LifecyclePolicyText: >-
           {"rules": [{"rulePriority": 1, "description": "the newest ten", "action": {"type": "expire"},

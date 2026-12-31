@@ -17,7 +17,7 @@ A release needs a deploy keyword from the user (`AGENTS.md` § Working and publi
 | new settings | `git diff origin/main origin/develop -- backend/config/settings.py` | each new name is in the secret `archi/railway-env`, or left out on purpose |
 | new libraries | `git diff origin/main origin/develop -- backend/requirements.txt` | if it changed, `backend/requirements.aws.lock` was renewed; its first lines say how |
 | memory fix of the tag refresh (first release only) | [2026-12-first-aws-release.md](../research/2026-12-first-aws-release.md) §4 | `git grep -c 'gc.collect()' origin/develop -- backend/apps/recommendation/taste_start/matching.py` finds 1 |
-| this PC | Docker Desktop runs, `aws login --profile archi` is done, the checkout is a clean and current `develop` | `./archi.sh status` answers |
+| this PC | `aws login --profile archi` is done, the checkout is a clean and current `develop` | `./archi.sh status` answers |
 
 ## 2. Merge
 

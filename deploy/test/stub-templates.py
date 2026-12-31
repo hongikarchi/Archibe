@@ -16,7 +16,7 @@ for part, buckets in RESOURCES.items():
     path = f'{sys.argv[1]}/{part}.yaml'
     with open(path, encoding='utf-8') as f:
         text = f.read()
-    head = re.sub(r'AWS::EC2::(AvailabilityZone::Name|Image::Id)', 'String', text[:min(text.index('\nResources:'), text.index('\nConditions:'))])
+    head = re.sub(r'AWS::EC2::(AvailabilityZone::Name|Image::Id)', 'String', re.split(r'\n(?:Resources|Conditions):', text)[0])
     names = re.findall(r'^  (\w+):', text[text.index('\nOutputs:'):], re.M)
     if part == 'data':
         repo = '  Images: {Type: AWS::ECR::Repository, Properties: {RepositoryName: archi-tinder-api}}\n'

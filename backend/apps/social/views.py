@@ -14,7 +14,7 @@ import logging
 
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
@@ -149,9 +149,10 @@ class ProjectReactorsListView(APIView):
     Users who reacted to a project.
 
     Visibility gate (mirrors POST):
-      - public project: anyone can list (200)
+      - no account: 401
+      - public project: anyone signed in can list (200)
       - private project + owner viewing: 200 with full list
-      - private project + non-owner / anonymous: 403
+      - private project + non-owner: 403
 
     Query params:
       page (default 1), page_size (default 50, max 50)
@@ -160,7 +161,7 @@ class ProjectReactorsListView(APIView):
     Response 200:
       {results: [UserMiniSerializer...], page, page_size, has_more, total}
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, project_id):
         from apps.recommendation.models import Project
@@ -168,10 +169,7 @@ class ProjectReactorsListView(APIView):
 
         # Visibility gate mirrors POST in ReactionView.
         if project.visibility != 'public' or project.is_temp:
-            if request.user.is_authenticated:
-                requester = getattr(request.user, 'profile', None)
-            else:
-                requester = None
+            requester = getattr(request.user, 'profile', None)
             if requester is None or project.user_id != requester.pk:
                 return Response(
                     {'detail': 'Forbidden'},

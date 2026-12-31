@@ -12,6 +12,7 @@ import { getUserSavedStudios } from '../api/architects.ts'
 import { getLikedBoards } from '../api/social.ts'
 import { getMyPersonality } from '../api/personality.ts'
 import WorkDetailModal from '../components/WorkDetailModal.tsx'
+import BusinessCardSheet from '../components/profile/BusinessCardSheet.tsx'
 import ProfileHero from './userProfile/ProfileHero.tsx'
 import BoardGrid from './userProfile/BoardGrid.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
@@ -137,6 +138,7 @@ export default function UserProfilePage() {
   const blockedPeer = useBlockedUser(effectiveUserId)
 
   const [avatarUploading, setAvatarUploading] = useState(false)
+  const [cardOpen, setCardOpen] = useState(false)
 
   // MINOR #1: inline error banner for failed board actions (optimistic revert feedback)
   const [boardActionError, setBoardActionError] = useState(null)
@@ -303,6 +305,7 @@ export default function UserProfilePage() {
     // Close the work-detail overlay and drop every lazily loaded tab so a
     // profileRefresh really starts from a clean default profile.
     setSelectedWorkId(null)
+    setCardOpen(false)
     setWorksLoading(false)
     setStudiosLoading(false)
     setBuildingsMap({})
@@ -515,6 +518,18 @@ export default function UserProfilePage() {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="3"></circle>
               <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"></path>
+            </svg>
+          </FloatingIconButton>
+        ) : undefined}
+        beforeBell={isMe && user && !loading && !error ? (
+          <FloatingIconButton
+            onClick={() => setCardOpen(true)}
+            ariaLabel={t('share.open')}
+            title={t('share.open')}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" />
+              <path d="M5 12.5V18a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18v-5.5" />
             </svg>
           </FloatingIconButton>
         ) : undefined}
@@ -952,6 +967,10 @@ export default function UserProfilePage() {
         )}
 
       </div>
+
+      {cardOpen && isMe && (
+        <BusinessCardSheet user={user} onClose={() => setCardOpen(false)} />
+      )}
 
       {/* Work detail modal */}
       {selectedWorkId && (

@@ -259,7 +259,8 @@ arrows, modal close, photo-hero buttons) — decided 2026-09-26:
   (`PageTopControls`) are 44px visual, icon 20px, stroke 1.8, no border,
   `--color-surface-2` background. Left: back (detail pages), refresh (every page),
   settings (own profile), in that order; search and swipe keep one button there
-  (new conversation / exit). Archibe wordmark centre, bell right. Theme and language are
+  (new conversation / exit). Archibe wordmark centre, bell right; on the own profile a
+  share button stands left of the bell and opens the business card (§8.17). Theme and language are
   changed in Settings > Appearance and logout is in Settings; only login and
   onboarding, where Settings is not reachable, keep the theme and language pills.
 
@@ -809,6 +810,18 @@ is 16px; titles and running text sit 22px from the edge.
 | **Messages** | One rounded card per conversation: unread on `--accent-tint` with a count, read on a quiet surface. Without a photo the circle shows a white initial on one of four fixed colors |
 | **Profile** | Photo circle 148px that flips to the pentagon (§8.14), name, counts, then board cards in two columns |
 | **Assessment** | Progress bar (§8.13) under the top bar, question card with five pill answers; result as an accent card like the pentagon sheet |
+| **Profile, logged out** | What the QR code opens: logo, "로그인" at the right, photo, name, role and affiliation, type name, public boards in two columns, and a fixed accent panel with one button, "내 취향 찾기". No tab bar, no counts, no links |
+
+### 8.17 Business Card
+Decided 2026-12-31. A sheet (§8.10) with one portrait card (306x500) that flips on tap,
+then "링크 복사" and "공유하기". On a small screen the sheet may use the full height
+(an exception to §8.10) and the card shrinks; the QR code never goes below 150px.
+
+- **Front**: scene (§8.15) with the **basic arch**, never the persona arch of a board. A special
+  arch per person will take its place (planned, not designed yet); white plate with name, role and affiliation, type name in words. Empty
+  lines are left out. Email, Instagram and website are not on the card.
+- **Back**: `--accent-1-fill`, one Jua sentence, the QR code on a white panel with the
+  basic arch standing on it. The code is dark on white in every theme so cameras can read it.
 
 ---
 

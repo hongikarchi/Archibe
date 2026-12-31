@@ -250,6 +250,8 @@ REST_FRAMEWORK = {
         'set_password': '5/min',
         # Account deletion (registry; effective value = class attr).
         'account_delete': '5/hour',
+        # Logged-out profile reads, per IP (registry; effective value = class attr).
+        'profile_view': '60/min',
         # FRONT-AVATAR-1: avatar upload is expensive (Pillow + R2 PUT); tight rate.
         'avatar_upload': '10/min',
         # HIGH-THROTTLE-1: LLM-endpoint throttles (audit 2026-07-17) — provider-

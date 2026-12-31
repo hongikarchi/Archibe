@@ -4,7 +4,7 @@ test_phase13_board.py — Phase 13 BOARD1: Project visibility + library merge.
 Coverage:
   - Project model: visibility default 'public', reaction_count default 0
   - ProjectSerializer: disliked_ids NEVER in response (owner, public, admin)
-  - GET /api/v1/projects/{id}/ — own→200, public→200 anon, private non-owner→403
+  - GET /api/v1/projects/{id}/ — own/public→200, no account→401, private non-owner→403
   - PATCH /api/v1/projects/{id}/ — owner updates name+visibility; follower_count/
     disliked_ids silently ignored; non-owner 404 (TOCTOU fix: lock folded into owner filter)
   - GET /api/v1/users/{id}/projects/ — non-owner: public only; owner: all
@@ -14,6 +14,7 @@ Coverage:
 import pytest
 from unittest.mock import patch
 from django.core.cache import cache
+from django.utils import timezone
 from apps.recommendation.models import Project
 
 
@@ -61,14 +62,14 @@ class TestProjectSerializer:
         return Project.objects.create(user=user_profile, **defaults)
 
     @pytest.mark.parametrize('context', ['owner', 'public', 'admin'])
-    def test_disliked_ids_never_in_response(self, context, auth_client, api_client, user_profile):
+    def test_disliked_ids_never_in_response(self, context, auth_client, other_auth_client, user_profile):
         project = self._make_project(user_profile, visibility='public')
         pid = project.project_id
 
         if context == 'owner':
             resp = auth_client.get(f'/api/v1/projects/{pid}/')
         elif context == 'public':
-            resp = api_client.get(f'/api/v1/projects/{pid}/')
+            resp = other_auth_client.get(f'/api/v1/projects/{pid}/')
         else:  # admin — same shape as owner for now
             resp = auth_client.get(f'/api/v1/projects/{pid}/')
 
@@ -179,10 +180,10 @@ class TestProjectDetailView:
         resp = auth_client.get(f'/api/v1/projects/{p.project_id}/')
         assert resp.status_code == 200
 
-    def test_anon_gets_public_project(self, api_client, user_profile):
+    def test_anon_refused_on_public_project(self, api_client, user_profile):
         p = Project.objects.create(user=user_profile, name='PublicP', visibility='public')
         resp = api_client.get(f'/api/v1/projects/{p.project_id}/')
-        assert resp.status_code == 200
+        assert resp.status_code == 401
 
     def test_non_owner_blocked_on_private(self, other_auth_client, user_profile):
         p = Project.objects.create(user=user_profile, name='Private', visibility='private')
@@ -192,11 +193,11 @@ class TestProjectDetailView:
     def test_anon_blocked_on_private(self, api_client, user_profile):
         p = Project.objects.create(user=user_profile, name='PrivAnon', visibility='private')
         resp = api_client.get(f'/api/v1/projects/{p.project_id}/')
-        assert resp.status_code == 403
+        assert resp.status_code == 401
 
-    def test_404_on_nonexistent(self, api_client):
+    def test_404_on_nonexistent(self, auth_client):
         import uuid
-        resp = api_client.get(f'/api/v1/projects/{uuid.uuid4()}/')
+        resp = auth_client.get(f'/api/v1/projects/{uuid.uuid4()}/')
         assert resp.status_code == 404
 
 
@@ -296,27 +297,24 @@ class TestUserProjectsListView:
         assert 'Pub' in names
         assert 'Priv' in names
 
-    def test_anon_sees_public_only(self, api_client, user_profile):
+    def test_anon_refused(self, api_client, user_profile):
         Project.objects.create(user=user_profile, name='PubA', visibility='public')
         Project.objects.create(user=user_profile, name='PrivA', visibility='private')
         uid = user_profile.user.id
         resp = api_client.get(f'/api/v1/users/{uid}/projects/')
-        assert resp.status_code == 200
-        names = [p['name'] for p in resp.json()['results']]
-        assert 'PubA' in names
-        assert 'PrivA' not in names
+        assert resp.status_code == 401
 
-    def test_disliked_ids_absent_in_list(self, api_client, user_profile):
+    def test_disliked_ids_absent_in_list(self, other_auth_client, user_profile):
         Project.objects.create(
             user=user_profile, name='PubB', visibility='public', disliked_ids=['B999'],
         )
         uid = user_profile.user.id
-        resp = api_client.get(f'/api/v1/users/{uid}/projects/')
+        resp = other_auth_client.get(f'/api/v1/users/{uid}/projects/')
         for item in resp.json()['results']:
             assert 'disliked_ids' not in item
 
-    def test_user_not_found_returns_404(self, api_client):
-        resp = api_client.get('/api/v1/users/99999/projects/')
+    def test_user_not_found_returns_404(self, auth_client):
+        resp = auth_client.get('/api/v1/users/99999/projects/')
         assert resp.status_code == 404
 
 
@@ -324,6 +322,12 @@ class TestUserProjectsListView:
 
 @pytest.mark.django_db
 class TestUserProfileBoardsField:
+
+    @pytest.fixture(autouse=True)
+    def _accepted_terms(self, user_profile):
+        # Logged-out callers only see profiles whose owner accepted the terms.
+        user_profile.consent_accepted_at = timezone.now()
+        user_profile.save(update_fields=['consent_accepted_at'])
 
     @pytest.fixture(autouse=True)
     def _clear_cache(self):
@@ -408,6 +412,12 @@ class TestUserProfileBoardsField:
 
 @pytest.mark.django_db
 class TestBoardsPagination:
+
+    @pytest.fixture(autouse=True)
+    def _accepted_terms(self, user_profile):
+        # Logged-out callers only see profiles whose owner accepted the terms.
+        user_profile.consent_accepted_at = timezone.now()
+        user_profile.save(update_fields=['consent_accepted_at'])
 
     def test_boards_response_shape_has_pagination_fields(self, api_client, user_profile):
         """boards dict must include items, page, page_size, total_count, has_more, next_page."""

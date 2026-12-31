@@ -16,12 +16,20 @@ import ConsentFields from '../components/ConsentFields.tsx'
 import { EMPTY_CONSENT, consentBody, consentErrorKey, isConsentComplete } from '../utils/consent.ts'
 import { ONBOARDING_ROLES, isIdFormatValid } from '../utils/loginFlow.ts'
 import { ONBOARDING_FLAG_KEY } from '../utils/onboardingFlag.ts'
+import { takeReturn } from '../utils/loginReturn.ts'
+import { isConsentPending } from '../hooks/useConsentRequired.ts'
 import { useTranslation } from '../i18n/index.ts'
 import {
   paperFaceStyle, baseLabelStyle, paperInputStyle, inkPrimaryStyle,
 } from '../components/cardLanguage.ts'
 
 const ID_CHECK_DEBOUNCE_MS = 450
+
+// Where a finished (or unneeded) onboarding goes: back to the public profile the
+// login started on, else search. Consent still pending keeps the path for later.
+function afterOnboarding(): string {
+  return (!isConsentPending() && takeReturn()) || '/search'
+}
 
 function roleLabel(role, language) {
   return language === 'ko'
@@ -57,7 +65,7 @@ export default function OnboardingPage() {
         if (cancelled) return
         if (me && me.onboarding_required === false) {
           sessionStorage.removeItem(ONBOARDING_FLAG_KEY)
-          navigate('/search', { replace: true })
+          navigate(afterOnboarding(), { replace: true })
           return
         }
         const h = me?.handle || ''
@@ -127,12 +135,12 @@ export default function OnboardingPage() {
       })
       sessionStorage.removeItem(ONBOARDING_FLAG_KEY)
       localStorage.setItem('archithon_show_tutorial', '1')
-      navigate('/search', { replace: true })
+      navigate(afterOnboarding(), { replace: true })
     } catch (err) {
       const d = err?.data
       if (d?.detail === 'already_onboarded') {
         sessionStorage.removeItem(ONBOARDING_FLAG_KEY)
-        navigate('/search', { replace: true })
+        navigate(afterOnboarding(), { replace: true })
         return
       }
       const consentKey = consentErrorKey(err)

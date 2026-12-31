@@ -15,7 +15,8 @@ import scene from '../ArchScene.module.css'
  *
  * Props: board, isOwner, selectMode, isSelected, onSelectToggle(board_id),
  *   ownerLabel (optional '@handle' -- Liked tab: shown in place of the
- *   public/private word, since every liked board is someone else's public one).
+ *   public/private word, since every liked board is someone else's public one),
+ *   onOpen (replaces the navigation), hideVisibility (count only).
  */
 interface BoardCardProps {
   board: ProfileBoard
@@ -24,6 +25,8 @@ interface BoardCardProps {
   isSelected?: boolean
   onSelectToggle?: (boardId: string) => void
   ownerLabel?: string
+  onOpen?: (boardId: string) => void
+  hideVisibility?: boolean
 }
 
 export default function BoardCard({
@@ -33,6 +36,8 @@ export default function BoardCard({
   isSelected = false,
   onSelectToggle = () => {},
   ownerLabel = '',
+  onOpen,
+  hideVisibility = false,
 }: BoardCardProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -40,11 +45,17 @@ export default function BoardCard({
   const isPrivate = board.visibility === 'private'
   const count = board.building_count ?? 0
   const countText = t(count === 1 ? 'board.buildingCountOne' : 'board.buildingCountMany', { n: count })
-  const meta = `${ownerLabel || t(isPrivate ? 'board.private' : 'board.public')}, ${countText}`
+  const meta = hideVisibility
+    ? countText
+    : `${ownerLabel || t(isPrivate ? 'board.private' : 'board.public')}, ${countText}`
 
   function handleClick() {
     if (selectMode) {
       onSelectToggle(board.board_id)
+      return
+    }
+    if (onOpen) {
+      onOpen(board.board_id)
       return
     }
     navigate('/board/' + board.board_id)

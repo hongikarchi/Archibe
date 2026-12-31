@@ -283,8 +283,8 @@ class TestConversationHistoryPrivacy:
         )
         assert resp.json()['conversation_history'] == hist
 
-    def test_anonymous_gets_no_conversation_history(self, api_client, user_profile):
-        """Anonymous GET on a public board → 200 but no conversation_history."""
+    def test_anonymous_is_refused(self, api_client, user_profile):
+        """Anonymous GET on a public board → 401."""
         hist = {'messages': [{'role': 'user', 'text': 'secret'}]}
         p = Project.objects.create(
             user=user_profile,
@@ -293,10 +293,8 @@ class TestConversationHistoryPrivacy:
             conversation_history=hist,
         )
         resp = api_client.get(f'/api/v1/projects/{p.project_id}/')
-        assert resp.status_code == 200, resp.json()
-        assert 'conversation_history' not in resp.json(), (
-            'anonymous caller must NOT receive conversation_history'
-        )
+        assert resp.status_code == 401
+        assert 'conversation_history' not in resp.json()
 
 
 # ── TestConversationHistoryListAbsent ─────────────────────────────────────────
@@ -318,14 +316,14 @@ class TestConversationHistoryListAbsent:
                 'conversation_history must be excluded from project list responses'
             )
 
-    def test_absent_from_user_projects_list(self, api_client, user_profile):
+    def test_absent_from_user_projects_list(self, other_auth_client, user_profile):
         """GET /api/v1/users/{id}/projects/ — no conversation_history in any item."""
         Project.objects.create(
             user=user_profile, name='L2', visibility='public',
             conversation_history={'history': [{'role': 'user', 'text': 'test'}]},
         )
         uid = user_profile.user.id
-        resp = api_client.get(f'/api/v1/users/{uid}/projects/')
+        resp = other_auth_client.get(f'/api/v1/users/{uid}/projects/')
         assert resp.status_code == 200
         for item in resp.json()['results']:
             assert 'conversation_history' not in item, (

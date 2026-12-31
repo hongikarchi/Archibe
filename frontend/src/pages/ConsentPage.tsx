@@ -3,7 +3,7 @@
  * ProtectedRoute holds such a user on this page; the other ways out are logging
  * out and deleting the account.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import styles from './LoginPage.module.css'
@@ -18,6 +18,7 @@ import { reportJobs } from '../hooks/useReportJobs.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { EMPTY_CONSENT, consentBody, consentErrorKey, isConsentComplete } from '../utils/consent.ts'
 import { ONBOARDING_FLAG_KEY } from '../utils/onboardingFlag.ts'
+import { takeReturn } from '../utils/loginReturn.ts'
 
 export default function ConsentPage({ onLogout, onAccountDeleted }: {
   onLogout: () => void
@@ -31,7 +32,10 @@ export default function ConsentPage({ onLogout, onAccountDeleted }: {
   const [errorKey, setErrorKey] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)
 
-  if (!required) return <Navigate to="/" replace />
+  // Set before the flag drops, because the redirect below renders as it does.
+  const nextRef = useRef('/')
+
+  if (!required) return <Navigate to={nextRef.current} replace />
 
   const canSubmit = isConsentComplete(consent) && !busy
 
@@ -44,10 +48,14 @@ export default function ConsentPage({ onLogout, onAccountDeleted }: {
       const user = await acceptConsent(consentBody(consent))
       // Drop the "failed" state of AI jobs that were refused before agreeing.
       reportJobs.reset()
-      setConsentRequired(user?.consent_required === true)
+      const stillRequired = user?.consent_required === true
+      // A login that started on a public profile returns there.
+      if (!stillRequired) nextRef.current = takeReturn() || '/'
+      setConsentRequired(stillRequired)
     } catch (err: any) {
       if (err?.data?.detail === 'onboarding_required') {
         sessionStorage.setItem(ONBOARDING_FLAG_KEY, '1')
+        nextRef.current = '/onboarding' // which takes the remembered path
         setConsentRequired(false)
         navigate('/onboarding', { replace: true })
         return

@@ -6,7 +6,7 @@ from django.db.models import IntegerField, OuterRef, Subquery
 from django.db.models.expressions import RawSQL
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -177,17 +177,18 @@ class ProjectListCreateView(APIView):
 class ProjectDetailView(APIView):
     """GET/PATCH/DELETE /api/v1/projects/{project_id}/ — BOARD1 Phase 13.
 
-    GET:   AllowAny — returns 200 for own or public; 403 for private non-owner.
+    Login required (401 without an account).
+    GET:   200 for own or public; 403 for private non-owner.
     PATCH: owner-only — name + visibility only (ProjectSelfUpdateSerializer).
     DELETE: owner-only — returns 404 for cross-user (not 403) to avoid leaking
             project existence to non-owners.
 
     Report fields: analysis_report is owner-only. final_report and axis_scores
-    are shown to non-owners/anonymous only on a public, confirmed board (this
+    are shown to non-owners only on a public, confirmed board (this
     detail GET passes share_report_with_viewers); report_stale is always False
     for non-owners.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
         from django.core.cache import cache as _cache
@@ -344,9 +345,9 @@ class ProjectDetailView(APIView):
 class ProjectRecommendationsView(APIView):
     """GET /api/v1/projects/{project_id}/recommendations/ — FULL-REPORT-UI-1.
 
-    Owner, or anyone (incl. anonymous) when the board is public and not temp.
-    Otherwise 404, identical to an unknown id, for anonymous and signed-in callers
-    alike (no existence oracle). The access check runs
+    Login required. Owner, or anyone signed in when the board is public and not
+    temp. Otherwise 404, identical to an unknown id (no existence oracle). The
+    access check runs
     BEFORE the cache lookup, so the (requester-independent) cached payload is
     only served to permitted callers.
     Response: {'predicted_like_images': [card, ...]} — same cards and order as
@@ -354,7 +355,7 @@ class ProjectRecommendationsView(APIView):
     the board has no session / no like vectors. Cached per project (see
     get_project_recommendations_cache_key).
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     throttle_classes = [ProjectRecommendationsThrottle]
 
     def get(self, request, pk):
@@ -389,14 +390,15 @@ class ProjectRecommendationsView(APIView):
 class UserProjectsListView(APIView):
     """GET /api/v1/users/{user_id}/projects/ — BOARD1 Phase 13.
 
-    Non-owner: public projects only.
+    Login required. Non-owner: public projects only.
     Owner: public + private.
+    404 when the owner's account is deactivated.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, user_id):
         from apps.accounts.models import UserProfile
-        target_profile = get_object_or_404(UserProfile, user__id=user_id)
+        target_profile = get_object_or_404(UserProfile, user__id=user_id, user__is_active=True)
         requester_profile = _get_profile(request)
         is_owner = requester_profile and requester_profile.pk == target_profile.pk
         try:

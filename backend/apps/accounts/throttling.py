@@ -134,6 +134,16 @@ class TokenRefreshThrottle(AnonRateThrottle):
     rate = '120/min'
 
 
+class ProfileViewThrottle(AnonRateThrottle):
+    """60 profile reads per minute per IP for callers without an account.
+
+    GET /users/<id>/ is AllowAny (business-card QR page); this bounds walking the
+    ids. Signed-in callers are not counted (AnonRateThrottle skips them).
+    """
+    scope = 'profile_view'
+    rate = '60/min'
+
+
 class AccountDeleteThrottle(UserRateThrottle):
     """5 account-deletion requests per hour per user.
 

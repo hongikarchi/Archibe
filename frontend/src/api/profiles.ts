@@ -3,14 +3,25 @@
  * User profile fetching.
  */
 
-import { callApi, BASE, getToken } from './core.ts'
+import { callApi, publicGet, BASE, getToken } from './core.ts'
 
-export async function getUserProfile(userId: number | string, { boardsPage, boardsPageSize }: { boardsPage?: number | null, boardsPageSize?: number | null } = {}) {
+interface BoardsPageQuery { boardsPage?: number | null, boardsPageSize?: number | null }
+
+function userProfilePath(userId: number | string, { boardsPage, boardsPageSize }: BoardsPageQuery) {
   const params = new URLSearchParams()
   if (boardsPage != null) params.set('boards_page', String(boardsPage))
   if (boardsPageSize != null) params.set('boards_page_size', String(boardsPageSize))
   const qs = params.toString()
-  return await callApi('GET', `/users/${userId}/${qs ? `?${qs}` : ''}`)
+  return `/users/${userId}/${qs ? `?${qs}` : ''}`
+}
+
+export async function getUserProfile(userId: number | string, query: BoardsPageQuery = {}) {
+  return await callApi('GET', userProfilePath(userId, query))
+}
+
+/** The profile as someone who is not logged in sees it (no token sent). */
+export async function getPublicUserProfile(userId: number | string, query: BoardsPageQuery = {}) {
+  return await publicGet(userProfilePath(userId, query))
 }
 
 export async function updateMyProfile(patch) {

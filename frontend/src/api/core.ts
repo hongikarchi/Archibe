@@ -145,6 +145,18 @@ export function holdSessionExpiry() {
   }
 }
 
+// -- Anonymous GET ---------------------------------------------------------
+
+/**
+ * A GET with no Authorization header: a 401 is a plain error, never a token
+ * refresh or the session-expired event. For pages a logged-out person opens.
+ */
+export async function publicGet(path: string, timeoutMs: number = FETCH_TIMEOUT_MS): Promise<any> {
+  const res = await _fetchWithTimeout(`${BASE}${path}`, { method: 'GET' }, timeoutMs)
+  if (!res.ok) throw await _httpError(res)
+  return res.json()
+}
+
 // -- Core fetch helper -----------------------------------------------------
 
 export async function callApi(method: string, path: string, body?: unknown, retry: boolean = true, timeoutMs: number = FETCH_TIMEOUT_MS): Promise<any> {

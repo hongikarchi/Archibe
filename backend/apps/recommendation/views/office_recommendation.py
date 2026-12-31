@@ -25,7 +25,7 @@ import logging
 
 from django.db import connections
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -114,11 +114,11 @@ class RecommendedArchitectsView(APIView):
     annotated with up to 5 of their other publishable works not already on
     the board.
 
-    Access: the owner, or anyone (incl. anonymous) when the board is public and
-    not temp. Otherwise 404 (hides existence); anonymous callers get the same
-    404 for private, temp and unknown ids (no existence oracle).
+    Access: login required; the owner, or anyone signed in when the board is
+    public and not temp. Otherwise 404 (hides existence): private, temp and
+    unknown ids look the same.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     throttle_classes = [ArchitectRecommendationsThrottle]
 
     def get(self, request, pk):

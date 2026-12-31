@@ -14,7 +14,7 @@ import {
   ArchitectProfilePage, AssessmentPage, PeopleDiscoveryPage, MessagesPage, CompetitionListPage,
   CompetitionDetailPage, SettingsPage, AccountScreen, NotificationsScreen,
   NotificationInboxScreen, AppearanceScreen, EditProfileScreen, SaveBoardModal,
-  VerifyGateModal, prefetchLikelyNextPages,
+  VerifyGateModal, PublicProfilePage, prefetchLikelyNextPages,
 } from './lazyPages.ts'
 import * as api from './api/client.ts'
 import { extractLikedIds, purgeChatCache } from './utils/appHelpers.ts'
@@ -31,8 +31,9 @@ import { reportJobs } from './hooks/useReportJobs.ts'
 import { createBoardDiscarder } from './utils/discardableBoard.ts'
 import { seedLoginProjects, mergeSyncedProjects, reentryTargets, toLocalProjects } from './utils/loginSync.ts'
 import { ONBOARDING_FLAG_KEY } from './utils/onboardingFlag.ts'
-import { setConsentRequired, useConsentRequired } from './hooks/useConsentRequired.ts'
+import { isConsentPending, setConsentRequired, useConsentRequired } from './hooks/useConsentRequired.ts'
 import { isPublicPath } from './utils/publicPaths.ts'
+import { clearReturn, takeReturn } from './utils/loginReturn.ts'
 import { localKeysToPurge } from './utils/accountDelete.ts'
 import { clearDiscoverySession } from './utils/discoveryDeck.ts'
 import { useSessionReport } from './hooks/useSessionReport.ts'
@@ -65,6 +66,8 @@ export default function App() {
   const { t } = useTranslation()
 
   const [userId, setUserId] = useState(() => sessionStorage.getItem('archithon_user') || null)
+  // Where /login sends a signed-in person: set by the login that just happened.
+  const [loginTarget, setLoginTarget] = useState('/')
   useConsentRequired() // re-render (and so re-guard) when /auth/me/ says consent is missing
   // SaveBoardModal — shown when report completes for a temp project
   const [showSaveModal, setShowSaveModal] = useState(false)
@@ -320,6 +323,13 @@ export default function App() {
     // Load this user's stored list together with the id: the persist effect
     // would otherwise overwrite it with the previous (empty) list.
     const stored = JSON.parse(localStorage.getItem(`archithon_projects_${id}`) || '[]')
+    // A login started on a public profile returns there. With onboarding or
+    // consent still to do, the path stays: that page takes it when it finishes.
+    // Read once here; the /login route below redirects to the same place, so
+    // the two cannot race.
+    const returnTo = needsOnboarding || isConsentPending() ? null : takeReturn()
+    const destination = needsOnboarding ? '/onboarding' : (returnTo || '/')
+    setLoginTarget(destination)
     setUserId(id)
     setProjects(prev => seedLoginProjects(stored, mergedGuest ? prev : []))
     setActiveProjectId(null)
@@ -330,7 +340,7 @@ export default function App() {
       hydrateLanguage(user.language)
     }
     clearCard()
-    navigate(needsOnboarding ? '/onboarding' : '/')
+    navigate(destination)
 
     // Sync projects from backend (if JWT available)
     try {
@@ -364,11 +374,15 @@ export default function App() {
     // Purge ALL archithon_chat_* keys so stale chat doesn't surface on a shared device.
     purgeChatCache()
     reportJobs.reset()
+    // Only when a session ends: a stale token refused during a login from a
+    // public profile also lands here and must keep the way back.
+    if (sessionStorage.getItem('archithon_user')) clearReturn()
     sessionStorage.removeItem('archithon_user')
     sessionStorage.removeItem(ONBOARDING_FLAG_KEY)
     // Clear Discovery session so a re-login starts a brand-new collection
     clearDiscoverySession()
     setUserId(null)
+    setLoginTarget('/')
     setProjects([])
     setActiveProjectId(null)
     clearCard()
@@ -537,7 +551,7 @@ export default function App() {
     <ErrorBoundary>
       <Routes>
         <Route path="/login" element={
-          userId ? <Navigate to="/" replace /> : (
+          userId ? <Navigate to={loginTarget} replace /> : (
             <Suspense fallback={<RouteFallback />}>
               <LoginPage onLogin={handleLogin} />
             </Suspense>
@@ -565,6 +579,16 @@ export default function App() {
             </Suspense>
           ) : <Navigate to="/login" replace />
         } />
+
+        {/* Logged out, a numeric profile is a public page (the business card's QR
+            code). Logged in, the same URL is the route inside MainLayout. */}
+        {!userId && (
+          <Route path="/user/:userId" element={
+            <Suspense fallback={<RouteFallback />}>
+              <PublicProfilePage />
+            </Suspense>
+          } />
+        )}
 
         {['terms', 'privacy'].map(kind => (
           <Route key={kind} path={`/${kind}`} element={

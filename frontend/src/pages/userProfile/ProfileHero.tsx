@@ -6,8 +6,7 @@ import EmptyPentagon from '../../components/EmptyPentagon.tsx'
 import PentagonSheet from '../../components/PentagonSheet.tsx'
 import { personalityVector, type Axes } from '../../utils/pentagon.ts'
 import { uploadAvatar } from '../../api/profiles.ts'
-import { getRoles } from '../../api/meta.ts'
-import { useLanguage } from '../../hooks/useLanguage.ts'
+import { useRoleText } from '../../hooks/useRoleText.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import styles from './ProfileHero.module.css'
 import type { ProfileUser } from '../../types/api.ts'
@@ -90,10 +89,9 @@ export default function ProfileHero({
   const [uploading, setUploading] = useState(false)
   useEffect(() => { onUploadingChange?.(uploading) }, [uploading, onUploadingChange])
   const [uploadError, setUploadError] = useState(null)
-  const [roleOptions, setRoleOptions] = useState([])
   const [imgFailed, setImgFailed] = useState(false)
-  const { language } = useLanguage()
   const { t } = useTranslation()
+  const role = useRoleText(user)
 
   // Reset the broken-image fallback whenever the avatar URL changes (e.g. a
   // fresh upload after a prior failure) so the user isn't stuck on the
@@ -101,14 +99,6 @@ export default function ProfileHero({
   useEffect(() => {
     setImgFailed(false)
   }, [user.avatar_url])
-
-  // Role list only needed to localize onboarding_role (legacy free-text
-  // user.role never needs it) — fetch once, memoized at module scope.
-  useEffect(() => {
-    let cancelled = false
-    getRoles().then(list => { if (!cancelled) setRoleOptions(list) })
-    return () => { cancelled = true }
-  }, [])
 
   // External-link helpers (pure derivations — no hooks)
   const igHandle = user?.external_links?.instagram?.replace(/^@/, '') || ''
@@ -119,20 +109,10 @@ export default function ProfileHero({
   // Profile identity lines
   const handleStr = userHandle(user)
 
-  // Role display rule (SETTINGS-POLISH-1 §A.5): legacy free-text user.role if
-  // present; else localized onboarding_role label EXCEPT 'other' (suppressed
-  // — meaningless publicly); else nothing. Joined with affiliation and type via ', '.
-  function resolveRoleText() {
-    if (user?.role) return user.role
-    const code = user?.onboarding_role
-    if (!code || code === 'other') return ''
-    const opt = roleOptions.find(r => r.value === code)
-    if (!opt) return ''
-    return language === 'ko' ? (opt.label_ko || opt.label_en) : (opt.label_en || opt.label_ko)
-  }
   const personality = user.personality
+  // Role, affiliation and type, joined with ', '.
   const identityLine = [
-    resolveRoleText(),
+    role,
     user?.affiliation,
     personality && t('profilePersonality.typeSuffix', { type: personality.type_code }),
   ].filter(Boolean).join(', ')

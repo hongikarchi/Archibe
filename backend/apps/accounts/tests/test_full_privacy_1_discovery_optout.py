@@ -13,6 +13,7 @@ Coverage:
 """
 import pytest
 from django.contrib.auth.models import User
+from django.utils import timezone
 from django.core.cache import cache
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -29,7 +30,9 @@ def _make_user_with_personality(username, discovery_opt_in=True, **axis_kwargs):
     user = User.objects.create_user(
         username=username, email=f'{username}@example.com', password='pass123',
     )
-    profile = UserProfile.objects.create(user=user, display_name=username)
+    profile = UserProfile.objects.create(
+        user=user, display_name=username, consent_accepted_at=timezone.now(),
+    )
     defaults = dict(axis_1=0.5, axis_2=0.5, axis_3=0.5, axis_4=0.5, axis_5=0.5,
                     type_code='CLOT')
     defaults.update(axis_kwargs)

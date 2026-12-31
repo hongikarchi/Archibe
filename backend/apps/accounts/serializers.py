@@ -100,6 +100,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
     Excludes:
         - is_following: removed with user-to-user follow (SNS-FOLLOW-REMOVE)
         - boards[]:     BOARD1 territory — view-injected when wired with Project visibility
+
+    context['logged_out']=True (caller without an account): same keys, but bio,
+    mbti, external_links, persona_summary and saved_studios_count are empty.
     """
     user_id = serializers.IntegerField(source='user.id', read_only=True)
     saved_studios_count = serializers.SerializerMethodField()
@@ -126,8 +129,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
         # Local import keeps accounts.serializers free of a module-level
         # dependency on apps.social (it once also broke an import cycle with
         # apps.social.serializers, since removed).
+        if self.context.get('logged_out'):
+            return 0
         from apps.social.models import ArchitectFollow
         return ArchitectFollow.objects.filter(follower=obj).count()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self.context.get('logged_out'):
+            data.update(bio='', mbti='', external_links={}, persona_summary={})
+        return data
 
 
 _HANDLE_RESERVED = frozenset({

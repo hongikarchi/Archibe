@@ -3,7 +3,7 @@
  * Public metadata endpoints (no auth). SETTINGS-POLISH-1.
  */
 
-import { callApi } from './core.ts'
+import { publicGet } from './core.ts'
 import { ROLES } from '../constants/roles.ts'
 
 // Module-level promise memo — fetch once per session (page load).
@@ -20,7 +20,7 @@ let _rolesPromise = null
  */
 export function getRoles() {
   if (!_rolesPromise) {
-    _rolesPromise = callApi('GET', '/meta/roles/')
+    _rolesPromise = publicGet('/meta/roles/')
       .then(data => (Array.isArray(data?.roles) && data.roles.length ? data.roles : ROLES))
       .catch(() => ROLES)
   }

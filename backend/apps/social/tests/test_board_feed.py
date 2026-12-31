@@ -604,7 +604,7 @@ class TestFeedCache:
         b = _board(o, 'secret name', 1)
         _client(mu).get(FEED, {'filter': 'inspired'})
         key = views_people._cache_key(mp.pk, 'inspired', None)
-        assert key.startswith('people_feed:v3:')
+        assert key.startswith('people_feed:v4:')
         entries = cache.get(key)
         assert entries and len(entries) == 1
         sort_key, pid, dist = entries[0]

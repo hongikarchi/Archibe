@@ -1,20 +1,19 @@
 /*
- * BoardCard.module.css — simple 3:4 board tile (profile grid).
- * Hover lift is CSS-only; no JS hover state.
+ * BoardCard.module.css — the arch card (DESIGN.md §8.7): flat, 2:3; the scene
+ * and label plate come from ArchScene.
  */
 .tile {
-  transition: transform var(--motion-normal) var(--motion-ease),
-              box-shadow var(--motion-fast) var(--motion-ease);
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
 }
-.tile:hover {
-  transform: translateY(-2px);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tile {
-    transition: none;
-  }
-  .tile:hover {
-    transform: none;
-  }
+.tile:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 2px;
 }

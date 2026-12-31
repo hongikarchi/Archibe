@@ -4,10 +4,9 @@
  *
  * Collapsed — a non-interactive <article>; a stretched sibling <button> opens the
  *   card and the heart is a separate sibling button above it (no nested controls).
- *   The app's 2:3 photo tile (photoCardShell.js): the board's report
- *   image, bottom scrim + caption = board name only, a 28px glass heart top-right
- *   (hidden on the viewer's own board). The heart toggles the like and never
- *   expands the card.
+ *   The arch card (DESIGN.md §8.7): 2:3 scene, white label plate (board name,
+ *   owner handle), heart top-right (hidden on the viewer's own board). The heart
+ *   toggles the like and never expands the card.
  * Expanded — the SAME element grows to span the full grid row as a rounded
  *   panel holding ONLY the read-only viewer persona report (PersonaReportBody)
  *   in an internal scroller, with a glass X pinned top-right. Data comes from
@@ -26,26 +25,16 @@
  *   report      {{status, data, retry}|undefined}  public report state (expanded only)
  */
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import type { BoardReportImage, BoardReportImageThrottled } from '../types/api.ts'
-import { getBoardReportImage } from '../api/people.ts'
-import { useNearViewport } from '../hooks/useNearViewport.ts'
 import { PersonaReportBody, ReportSkeleton } from './PersonaReportPage.tsx'
 import EmptyState from './EmptyState.tsx'
 import { useTranslation } from '../i18n/index.ts'
-import { safeImageMime } from '../utils/imageMime.ts'
-import { throttleRetryDelayMs } from '../utils/throttleRetry.ts'
 import { atHandle } from '../utils/userIdentity.ts'
-import {
-  photoCardShellStyle,
-  photoCardImageStyle,
-  photoCardScrimStyle,
-  photoCardCaptionStyle,
-  photoCardTitleStyle,
-} from './photoCardShell.ts'
 import styles from './BoardSocialCard.module.css'
-import AiLabel from './AiLabel.tsx'
+import ArchScene from './ArchScene.tsx'
+import { sampleArch } from '../utils/sampleArches.ts'
+import scene from './ArchScene.module.css'
 
 function HeartIcon({ size }: { size: number }) {
   return (
@@ -72,34 +61,6 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
   const closeRef = useRef<HTMLButtonElement>(null)
   const openRef = useRef<HTMLButtonElement>(null)
   const wasExpandedRef = useRef(false)
-
-  // Report image (lazy, per board). null from the api = terminal "no image".
-  const [image, setImage] = useState<string | null>(null)
-  const [imageFailed, setImageFailed] = useState(false)
-  // Fetched only once the card nears the viewport; kept afterwards.
-  const near = useNearViewport(rootRef)
-  useEffect(() => {
-    if (!near) return undefined
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | null = null
-    // On 429 keep the shimmer, wait, retry exactly once; a second failure
-    // (including another 429) falls through to the normal placeholder.
-    const attempt = (isRetry: boolean) => {
-      getBoardReportImage(id).then((data: Partial<BoardReportImage & BoardReportImageThrottled> | null) => {
-        if (cancelled) return
-        if (data?.image_data) {
-          setImage(`data:${safeImageMime(data.mime_type)};base64,${data.image_data}`)
-        } else if (data?.throttled && !isRetry) {
-          timer = setTimeout(() => { timer = null; if (!cancelled) attempt(true) },
-            throttleRetryDelayMs(data.retryAfter))
-        } else {
-          setImageFailed(true)
-        }
-      })
-    }
-    attempt(false)
-    return () => { cancelled = true; if (timer) clearTimeout(timer) }
-  }, [id, near])
 
   // Focus: into the card on open, back to the tile on close.
   useEffect(() => {
@@ -138,29 +99,19 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
     <article
       ref={setRoot}
       data-board-id={id}
-      className={`${styles.tile} ${expanded ? styles.exp : ''}`}
-      style={expanded ? undefined : photoCardShellStyle}
+      className={`${scene.palette} ${styles.tile} ${expanded ? styles.exp : ''}`}
       role={expanded ? 'group' : undefined}
       tabIndex={expanded ? -1 : undefined}
       aria-label={expanded ? title : undefined}
     >
       {!expanded && (
         <div className={styles.frame}>
-          {image ? (
-            <img
-              src={image}
-              alt={t('socialBoard.reportImageAlt', { title })}
-              loading="lazy"
-              style={photoCardImageStyle}
-              draggable={false}
-            />
-          ) : (
-            <div className={`${styles.placeholder} ${imageFailed ? '' : 'skeleton-shimmer'}`}>
-              {imageFailed && <span className={styles.placeholderText}>{t('socialBoard.noImage')}</span>}
+          <ArchScene still sample={sampleArch(id)} archShare={0.6} groundShare={0.33} floorMin={104}>
+            <div className={scene.plate}>
+              <h2 className={scene.plateTitle}>{title}</h2>
+              {ownerLabel && <p className={scene.plateMeta}>{ownerLabel}</p>}
             </div>
-          )}
-          <div style={photoCardScrimStyle} />
-          {image && <AiLabel kind="image" short onPhoto style={{ position: 'absolute', top: 8, left: 8, pointerEvents: 'none' }} />}
+          </ArchScene>
 
           <button
             ref={openRef}
@@ -182,10 +133,6 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
               <HeartIcon size={13} />
             </button>
           )}
-
-          <div style={photoCardCaptionStyle}>
-            <h2 className={styles.title} style={photoCardTitleStyle}>{title}</h2>
-          </div>
         </div>
       )}
 
@@ -227,10 +174,9 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
             )}
             {report?.status === 'ready' && reportData && (
               <PersonaReportBody
+                sample={sampleArch(id)}
                 finalReport={reportData.finalReport}
                 axisScores={reportData.axisScores}
-                reportImage={reportData.reportImage}
-                reportImageMime={reportData.reportImageMime}
                 meta={{
                   visibility: 'public',
                   buildingCount: reportData.likedBuildings.length,

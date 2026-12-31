@@ -149,7 +149,7 @@
 @media (max-width: 600px) {
   .feed {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 14px;
   }
 }
 
@@ -232,11 +232,10 @@
   composes: toast from '../components/Toast.module.css';
 }
 
-/* Skeleton — one block matching the collapsed tile footprint from
-   photoCardShell (2:3, --radius-md). */
+/* Skeleton — one block matching the collapsed tile footprint
+   (2:3, --radius-md). */
 .skeleton {
   background: var(--accent-tint);
-  border: 1px solid var(--color-border-soft);
   border-radius: var(--radius-md);
   aspect-ratio: 2 / 3;
   width: 100%;

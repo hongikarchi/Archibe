@@ -17,10 +17,9 @@
 | 필드 | 내용 | 언어 |
 |---|---|---|
 | `persona_type` | 1~2단어 건축 경향 이름 (예: 미니멀리스트). 추상 표현 금지. 보드 이름 기본값으로도 쓰임 | 사용자 언어 |
-| `one_liner` | 실제 태그(재료·스타일)가 들어간 구체적인 한 문장 | 사용자 언어 |
 | `pattern_paragraph` | ① 스와이프 패턴 사실 문단 | 사용자 언어 |
 | `description` | ② 취향 해석 문단 | 사용자 언어 |
-| `dominant_programs` / `styles` / `materials` | 태그 칩 + 이미지 생성 프롬프트 입력 | **항상 영어** |
+| `dominant_programs` / `styles` / `materials` | 태그 칩 | **항상 영어** |
 | `taste_facts` | ①의 근거 사실 목록 (화면 비표시, 추적용) | — |
 
 사용자 언어 = `UserProfile.language` (기본 `ko`).

@@ -30,7 +30,6 @@ test('isReportKnownFresh: failed generation or failed fetch is never fresh', asy
 test('shouldFetchBoardBeforeReport: only a fresh temp board skips the fetch', () => {
   assert.equal(shouldFetchBoardBeforeReport({ isTemp: true }), false)
   assert.equal(shouldFetchBoardBeforeReport({ isTemp: true, finalReport: {} }), true)
-  assert.equal(shouldFetchBoardBeforeReport({ isTemp: true, reportImage: 'x' }), true)
   assert.equal(shouldFetchBoardBeforeReport({ isTemp: false }), true)
   assert.equal(shouldFetchBoardBeforeReport({}), true)
   assert.equal(shouldFetchBoardBeforeReport(null), false)

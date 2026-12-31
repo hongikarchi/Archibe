@@ -34,7 +34,7 @@ async function finishSession(project, { board, answer, regenerated = answer, all
     const reply = path === BOARD ? board : parsed?.regenerate ? regenerated : answer
     if ((path === BOARD || path === REPORT) && !reply) return Response.json({ detail: 'no' }, { status: 500 })
     if (path === BOARD || path === REPORT) return Response.json(reply)
-    return Response.json({ image_data: 'IMG', mime_type: 'image/png' })
+    return Response.json({})
   }
   try {
     let projects = [project]
@@ -49,7 +49,7 @@ async function finishSession(project, { board, answer, regenerated = answer, all
     hook.pendingLikeRef.current = pendingLike
     await hook.ensureFreshReport(project, { allowFirst })
     await new Promise(r => setTimeout(r, 20))   // the name request is not awaited
-    return { sent, calls: sent.map(s => s.call).filter(c => !c.includes('generate-image')), project: projects[0] }
+    return { sent, calls: sent.map(s => s.call), project: projects[0] }
   } finally {
     globalThis.fetch = realFetch
   }

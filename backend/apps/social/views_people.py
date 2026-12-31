@@ -2,9 +2,9 @@
 
 GET /api/v1/people/
 
-A feed of BOARDS (Projects), not people. Each item is one public board with
-its persona report image, plus its owner's identity/type and the requester's
-reaction state.
+A feed of BOARDS (Projects), not people. Each item is one public board that has a
+persona report or a stored report image, plus its owner's identity/type and the
+requester's reaction state. No report content is part of the response.
 
 Query params:
   filter    — absent (newest first) | 'inspired' (owner closest to me) |
@@ -14,8 +14,10 @@ Query params:
   page_size — default 20, max 30.
 
 Candidate pool (every condition is a hard requirement):
-  * Project.visibility='public', is_temp=False, report_image non-empty (the
-    card's front face IS that image; public keeps private reports private).
+  * Project.visibility='public' (keeps private reports private), is_temp=False.
+  * the board has a persona report (final_report, except SQL NULL / JSON null /
+    {}) OR a non-empty report_image (some older boards have only the image;
+    new boards get no image). See _HAS_REPORT_OR_IMAGE.
   * owner has a PersonalityProfile with discovery_opt_in=True (the user's own
     hide-me switch; also what supplies the vector / type_code).
   * owner is not blocked by / blocking the requester (blocked_profile_ids,
@@ -49,7 +51,7 @@ base64 image), so the cap is cheap.
 CACHING: the sorted candidate list is cached _FEED_CACHE_TTL seconds per
 (requester, filter); cursor pages slice it. The cache holds ONLY ordering data
 per entry: (sort_key, project_id, distance) -- no names, avatars or vectors.
-Each page is re-validated with one query (still public/non-temp/imaged/opted-in,
+Each page is re-validated with one query (still public/non-temp/qualifying/opted-in,
 owner not blocked, owner still of the filtered type) that also fetches every
 displayed field fresh (board name, reaction_count, updated_at, owner user_id/
 display_name/handle/avatar_url/type_code) plus is_reacted, so owner edits show
@@ -62,9 +64,9 @@ next_cursor follows the last examined row.
 Response: {results, has_more, next_cursor, me_discoverable, me_hint}. The last
 two describe ONLY the requester, independent of filter / cursor / page:
   me_discoverable — discovery_opt_in is True AND the requester owns a public,
-                    confirmed (is_temp=False) board with a report image.
+                    confirmed (is_temp=False) board with a report or an image.
   me_hint         — None when discoverable; else 'opted_out' (discovery_opt_in
-                    False) | 'unsaved_board' (opted in, only imaged public
+                    False) | 'unsaved_board' (opted in, only qualifying public
                     boards are unconfirmed is_temp) | 'no_public_report_image'.
 
 Errors: 404 no UserProfile, 403 {detail:'assessment_required'} when the
@@ -85,6 +87,7 @@ import math
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.core.cache import cache
+from django.db.models import JSONField, Q, Value
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -126,6 +129,18 @@ _FEED_CACHE_TTL = 40
 # Extra cached slices examined when a page's rows were ALL dropped by the live
 # re-check (bounds the worst case at 1 + this many validation queries).
 _MAX_EMPTY_SLICE_SKIPS = 4
+
+# What puts a board in the feed besides the privacy gates: a persona report, or a
+# stored report image. final_report is nullable JSON, so "no report" has three
+# forms: SQL NULL, JSON null and {}. Filtering on the columns never loads them.
+_HAS_REPORT_OR_IMAGE = (
+    (
+        Q(final_report__isnull=False)
+        & ~Q(final_report=Value(None, JSONField()))
+        & ~Q(final_report={})
+    )
+    | (Q(report_image__isnull=False) & ~Q(report_image=''))
+)
 
 
 class PeopleFeedThrottle(UserRateThrottle):
@@ -179,7 +194,7 @@ def _decode_cursor(token, key_len):
 
 
 def _cache_key(profile_pk, filter_param, type_code_filter):
-    return f'people_feed:v3:{profile_pk}:{filter_param or type_code_filter or "-"}'
+    return f'people_feed:v4:{profile_pk}:{filter_param or type_code_filter or "-"}'
 
 
 def _load_sorted_entries(my_vec, filter_param, type_code_filter, blocked_ids,
@@ -195,12 +210,11 @@ def _load_sorted_entries(my_vec, filter_param, type_code_filter, blocked_ids,
     qs = (
         Project.objects
         .filter(
+            _HAS_REPORT_OR_IMAGE,
             visibility='public',
             is_temp=False,
             user__personality__discovery_opt_in=True,
         )
-        .exclude(report_image__isnull=True)
-        .exclude(report_image='')
     )
     if blocked_ids:
         qs = qs.exclude(user_id__in=blocked_ids)
@@ -210,7 +224,7 @@ def _load_sorted_entries(my_vec, filter_param, type_code_filter, blocked_ids,
         qs = qs.filter(user__personality__type_code=type_code_filter)
 
     # values() = no model hydration and, crucially, never loads the base64
-    # report_image column.
+    # report_image column or the report.
     rows = list(
         qs.order_by('-updated_at', '-project_id')
         .values(
@@ -253,16 +267,14 @@ def _parse_page_size(raw):
 def _me_discoverability(profile, personality):
     """(me_discoverable, me_hint) for the requester only: one query.
 
-    Checks the requester's own public imaged boards (metadata only, never the
-    base64 column) and whether any is confirmed (is_temp=False).
+    Checks the requester's own public boards with a report or an image (metadata
+    only, never the base64 column) and whether any is confirmed (is_temp=False).
     """
     if not personality.discovery_opt_in:
         return False, 'opted_out'
     temp_flags = set(
         Project.objects
-        .filter(user=profile, visibility='public')
-        .exclude(report_image__isnull=True)
-        .exclude(report_image='')
+        .filter(_HAS_REPORT_OR_IMAGE, user=profile, visibility='public')
         .values_list('is_temp', flat=True)
         .distinct()
     )
@@ -289,13 +301,12 @@ class PeopleDiscoveryView(APIView):
         fresh_qs = (
             Project.objects
             .filter(
+                _HAS_REPORT_OR_IMAGE,
                 project_id__in=pids,
                 visibility='public',
                 is_temp=False,
                 user__personality__discovery_opt_in=True,
             )
-            .exclude(report_image__isnull=True)
-            .exclude(report_image='')
         )
         if blocked_ids:
             fresh_qs = fresh_qs.exclude(user_id__in=blocked_ids)
@@ -388,7 +399,7 @@ class PeopleDiscoveryView(APIView):
             entries = [e for e in entries if e[0] > cursor_key]
 
         # -- Re-validate against live data: ONE cheap query per slice ----------
-        # Drops boards that went private / temp / image-less / opted-out / no
+        # Drops boards that went private / temp / unqualified / opted-out / no
         # longer of the filtered type, or whose owner got blocked since the list
         # was cached, and refreshes the volatile fields (name, reaction_count).
         # Metadata columns only.

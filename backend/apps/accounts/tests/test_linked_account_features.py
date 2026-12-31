@@ -25,7 +25,8 @@ def _board(profile):
 
 
 @pytest.fixture
-def paid():
+def paid(settings):
+    settings.REPORT_IMAGE_ENABLED = True
     with patch('apps.recommendation.services.generate_persona_report') as report, \
             patch('apps.recommendation.services.generate_persona_image') as image, \
             patch('apps.recommendation.services.build_image_report_from_facts', return_value={'x': 1}), \

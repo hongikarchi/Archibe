@@ -1,8 +1,6 @@
 /* BoardSocialCard — /people board tile.
-   Collapsed box (aspect/radius/border/shadow) arrives INLINE from
-   photoCardShellStyle; the expanded state drops that inline style and is
-   styled here. Glass values (rgba black/white) are the fixed on-image values
-   already used by BoardCover / the old people-card heart.
+   Collapsed: the flat arch card (DESIGN.md §8.7). The heart's glass values
+   (rgba black/white) are the fixed on-image values.
 
    Off-scale values (intentional, scoped to this file):
    - scrollbar B (approved mock persona-report-final ③): 10px wide, 2px
@@ -12,8 +10,11 @@
      matching token (--color-border* are translucent), hence --sb-* locals. */
 
 .tile {
-  outline: none;
+  position: relative;
+  width: 100%;
   min-width: 0;
+  outline: none;
+  border-radius: var(--radius-md);
 }
 .tile:focus-visible {
   outline: 2px solid var(--accent-1);
@@ -37,7 +38,7 @@
   touch-action: manipulation;
 }
 .open:focus-visible {
-  outline: 2px solid var(--accent-1);
+  outline: 2px solid var(--scene-ink);
   outline-offset: -2px;
 }
 
@@ -46,21 +47,7 @@
   width: 100%;
   aspect-ratio: 2 / 3;
   overflow: hidden;
-}
-
-.placeholder {
-  position: absolute;
-  inset: 0;
-  background: var(--color-surface-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px;
-}
-.placeholderText {
-  font-size: var(--fs-caption);
-  color: var(--color-text-dim);
-  text-align: center;
+  border-radius: inherit;
 }
 
 /* Expanded: spans the whole row; a white rounded panel, report inside. */
@@ -81,10 +68,6 @@
   border: 1px solid var(--color-border-soft);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   cursor: default;
-}
-
-.title {
-  margin: 0 0 2px;
 }
 
 /* Glass close, pinned top-right of the panel (outside the scroller). */

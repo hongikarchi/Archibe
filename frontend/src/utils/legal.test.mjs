@@ -83,8 +83,10 @@ test('text taken from a report is marked as AI-written', () => {
   assert.equal(isTitleFromPersona({ boardName: 'Mine', personaType: 'Quiet' }), false)
   assert.equal(isTitleFromPersona({ boardName: '', personaType: '' }), false)
   const base = { defaultName: 'Board', aiMark: 'written by AI' }
-  assert.deepEqual(shareContent({ ...base, name: 'Mine', personaType: 'Quiet', oneLiner: 'Calm light' }),
-    { title: 'Mine · Quiet', text: 'Calm light (written by AI)' })
-  assert.equal(shareContent({ ...base, personaType: 'Quiet' }).text, '(written by AI)')
+  assert.deepEqual(shareContent({ ...base, name: 'Mine', personaType: 'Quiet' }),
+    { title: 'Mine · Quiet (written by AI)', text: 'Mine' })
+  assert.deepEqual(shareContent({ ...base, personaType: 'Quiet' }),
+    { title: 'Board · Quiet (written by AI)', text: 'Quiet (written by AI)' })
+  assert.equal(shareContent({ ...base, name: 'Quiet', personaType: 'Quiet' }).text, 'Quiet (written by AI)')
   assert.deepEqual(shareContent({ ...base, name: 'Mine' }), { title: 'Mine', text: 'Mine' })
 })

@@ -115,7 +115,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
     return () => { cancelled = true }
   }, [boardId, hasBoard])
 
-  // Owner-only image + report regeneration (viewers get no handlers, so no POST).
+  // Owner-only report regeneration (viewers get no handlers, so no POST).
   const regen = useRegeneration({
     projectId: boardId,
     enabled: isOwner,
@@ -202,7 +202,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
     shareBoardLink({
       ...shareContent({
         name: edit.localName || board?.name, defaultName: t('board.defaultName'),
-        personaType: localized?.persona_type, oneLiner: localized?.one_liner, aiMark: t('ai.shareMark'),
+        personaType: localized?.persona_type, aiMark: t('ai.shareMark'),
       }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
@@ -321,12 +321,8 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       backLabel={isOwner ? t('board.profile') : t('board.back')}
       onRetry={handleRetry}
       onProfile={() => navigate(isOwner ? '/user/me' : '/people')}
-      // Viewers never get a board id for the image job: Body's auto-start would POST.
-      boardId={isOwner ? boardId : null}
       finalReport={report}
       axisScores={axisScores}
-      reportImage={board?.report_image || null}
-      reportImageMime={board?.report_image_mime || null}
       meta={{
         visibility: board?.visibility,
         buildingCount: buildings.length,
@@ -339,7 +335,6 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       onOpenBuilding={handleOpenBuilding}
       topNotice={topNotice}
       {...ownerSlots}
-      {...regen.imageProps}
     />
     {regen.overlay}
     {!isOwner && <Toast message={viewerToast} />}

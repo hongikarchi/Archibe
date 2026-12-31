@@ -102,14 +102,6 @@
   line-height: 1.2;
   color: var(--color-text);
 }
-.oneLiner {
-  margin: 0 0 22px;
-  color: var(--color-text);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-  line-height: 1.6;
-}
 .description {
   margin: 0;
   color: var(--color-text);
@@ -118,148 +110,10 @@
   letter-spacing: -0.005em;
 }
 
-/* ── Image slot ──────────────────────────────────────────────────────────── */
-.imgBox { position: relative; height: 240px; margin-bottom: 22px; }
+/* ── Arch scene ──────────────────────────────────────────────────────────── */
+.sceneBox { position: relative; height: 240px; margin-bottom: 22px; border-radius: var(--radius-md); }
 /* Result-card variant (ResultCards): grows to fill the card, min 170px. */
-.imgBoxFill { flex: 1 1 auto; height: auto; min-height: 170px; margin-bottom: 0; }
-
-.img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: var(--radius-md);
-  display: block;
-  background: var(--color-surface-2);
-}
-
-.imgSave {
-  position: absolute;
-  bottom: 10px;
-  right: 10px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--color-scrim-soft);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  color: #fff;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-bold);
-  text-decoration: none;
-  font-family: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-}
-
-.imgState {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.skeletonPulse {
-  position: absolute;
-  inset: 0;
-  background: var(--accent-tint);
-  animation: pulse 1.6s var(--motion-ease) infinite;
-}
-.imgStateLabel {
-  position: relative;
-  padding: 0 16px;
-  text-align: center;
-  color: var(--color-text);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  line-height: 1.5;
-}
-
-.imgFail {
-  flex-direction: column;
-  gap: 12px;
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-border-soft);
-}
-.imgFailText {
-  color: var(--color-text);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-medium);
-}
-.imgRetry {
-  min-height: 36px;
-  padding: 0 16px;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--accent-1-text);
-  border: 1px solid color-mix(in srgb, var(--accent-1) 45%, transparent);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.imgNone {
-  flex-direction: column;
-  gap: 8px;
-  border: 1px solid var(--color-border-soft);
-  background:
-    radial-gradient(120% 120% at 15% 10%, color-mix(in srgb, var(--accent-1) 18%, var(--color-surface)) 0%, transparent 60%),
-    radial-gradient(120% 120% at 90% 95%, color-mix(in srgb, var(--accent-2) 16%, var(--color-surface)) 0%, transparent 60%),
-    var(--color-surface-2);
-}
-.imgNoneName {
-  font-size: var(--fs-title);
-  font-weight: var(--fw-bold);
-  letter-spacing: -0.02em; /* E7 */
-  color: color-mix(in srgb, var(--color-text) 22%, transparent);
-  padding: 0 16px;
-  text-align: center;
-}
-.imgNoneCap { font-size: var(--fs-caption); color: var(--color-text); }
-
-.refreshWrap {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  z-index: 2;
-}
-.refreshFail {
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
-  color: #fff;
-  padding: 3px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--color-scrim-soft);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.refreshBtn {
-  width: 30px; /* E6 */
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  cursor: pointer;
-  background: var(--color-scrim-soft);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.refreshBtnBusy {
-  background: var(--color-surface);
-  border-color: var(--color-border-soft);
-  color: var(--color-text-dim);
-}
+.sceneFill { flex: 1 1 auto; height: auto; min-height: 170px; margin-bottom: 0; }
 
 .section { padding: 26px var(--rp-gutter); }
 /* Section heading: small bold title + flexible hairline */
@@ -429,7 +283,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeletonPulse, .bar, .skelImg { animation: none; }
+  .bar, .skelImg { animation: none; }
 }
 
 /* Count next to a section heading (board detail "좋아요한 건물 12"). */

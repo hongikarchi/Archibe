@@ -13,7 +13,7 @@ const ko = (): LegalDoc => ({
       body: ['서비스는 건축 사진에 대한 이용자의 반응을 바탕으로 취향을 분석하고 다음 기능을 제공합니다.'],
       list: [
         '건축물 추천과 보드 저장',
-        '취향 리포트와 리포트 이미지 생성',
+        '취향 리포트 생성',
         '프로필, 성향 검사, 다른 이용자 찾기와 메시지',
         '본인 작업 업로드',
         '공모전 정보 안내',
@@ -29,10 +29,9 @@ const ko = (): LegalDoc => ({
     },
     {
       title: '3. AI가 만든 결과물',
-      body: ['서비스는 생성형 AI로 취향 리포트의 글과 이미지를 만듭니다. 리포트에 나온 취향 이름은 보드 이름으로 제안될 수 있습니다. 리포트의 글과 이미지에는 AI가 만들었다는 표시를 합니다.'],
+      body: ['서비스는 생성형 AI로 취향 리포트의 글을 만듭니다. 리포트에 나온 취향 이름은 보드 이름으로 제안될 수 있습니다. 리포트의 글에는 AI가 만들었다는 표시를 합니다.'],
       list: [
         'AI 결과물에는 사실과 다른 내용이 있을 수 있습니다. 설계, 계약, 진로, 채용처럼 중요한 결정을 할 때 유일한 근거로 사용하지 마세요.',
-        '리포트 이미지는 실제 건축물의 사진이 아닙니다.',
         '비슷한 결과물이 다른 이용자에게도 만들어질 수 있습니다.',
         '결과물을 외부에 올릴 때 AI 표시를 지우고 사람이 만든 것처럼 소개하지 마세요.',
       ],
@@ -106,7 +105,7 @@ const en = (): LegalDoc => ({
       body: ['The service reads your taste from how you react to photos of buildings, and offers:'],
       list: [
         'building recommendations and boards',
-        'a taste report and a report image',
+        'a taste report',
         'a profile, a personality assessment, finding other people, and messages',
         'uploads of your own work',
         'information about competitions',
@@ -122,10 +121,9 @@ const en = (): LegalDoc => ({
     },
     {
       title: '3. Content made by AI',
-      body: ['The service uses generative AI to write taste reports and make report images. The taste name in a report can be suggested as a board name. Report text and images are labelled as made by AI.'],
+      body: ['The service uses generative AI to write taste reports. The taste name in a report can be suggested as a board name. Report text is labelled as made by AI.'],
       list: [
         'AI content can be wrong. Do not use it as the only basis for an important decision about design, contracts, careers or hiring.',
-        'A report image is not a photo of a real building.',
         'Other users may receive similar content.',
         'When you post the content elsewhere, do not remove the AI label and present it as made by a person.',
       ],

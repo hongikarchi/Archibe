@@ -631,7 +631,7 @@ A board on the profile, and a person's board in the social list, is an **arch ca
 ```yaml
 aspect:        "2 / 3"          # two columns, 14px gap
 radius:        "var(--radius-md)"
-background:    "scene sky, ground in the bottom third"   # §1.5
+background:    "scene sky, ground 104px or more, so the arch stands above the plate"   # §1.5
 arch:          "60% of the card width, standing on the ground"
 label-plate:   "white, 8px inside the card edges, radius var(--radius-sm), padding 9px 12px"
 label-title:   "--fs-body / 700, two lines at most"
@@ -639,6 +639,7 @@ label-meta:    "--fs-caption, muted: 공개, 건물 10개"
 ```
 - The plate is white in every theme, with ink text, because the scene is not themed.
 - The card is flat: no border, shadow or lift.
+- Every board gets one, with or without a report. A building photo is not a fallback.
 
 ### 8.8 Loading State (Skeleton + Spinner combination)
 - **Card / list skeletons** → **Skeleton** (mimics the real layout with radius +
@@ -716,15 +717,17 @@ A small arch-shaped robot: two legs, a window for a face, two eyes. It is the ap
 icon turned into a character, and it replaces the AI-made building picture on result
 cards, saved reports, social cards and profile boards.
 
-- **One component, one picture for everyone, for now.** The user is writing separate
-  rules for arches made from each person's materials. Keep the picture in one place so
-  it can be swapped. Do not build a material-to-arch mapping before those rules exist.
+- **One component, one basic picture for everyone, for now.** Each report will get its
+  own arch, put together from pre-drawn parts by rule (issue #641, user decision
+  2026-12-31). Keep the picture in one place so it can be swapped. Do not build a
+  material-to-arch mapping before those rules exist.
 - Colors: §1.5. The happy face (curved eyes) is only for "taste found" moments.
 - One arch per view, except lists where each card has its own.
 - It moves slowly and in small steps (sway, peek, walk). With
   `prefers-reduced-motion: reduce` it stands still.
 - It is decoration for screen readers (`aria-hidden`), unless it is the only content.
-- The report shows a short description of the arch where the AI one-line summary was.
+- The place under the report name, where the AI one-line summary was, stays empty until
+  the per-report arch ships. A description that matches the picture goes there then.
 
 ### 8.13 Progress Bar
 10px high, pill, `--accent-tint` track, `--accent-1-fill` bar. Label left and percent
@@ -762,7 +765,7 @@ is 16px; titles and running text sit 22px from the edge.
 | **Swipe** | Progress bar under the top bar, photo card deck (§8.6) |
 | **Taste found** | Stage card with the full progress bar above it |
 | **Result cards** | Page background `--accent-tint`. Three cards side by side, 10px apart, the next one peeking in: scene + name + description + spectrum; accent card with the pattern text; closing scene card with the save button |
-| **Report** | One scroll on `--accent-tint`: scene with the save button on it, then white and accent sections. Name (`--fs-display`), arch description, spectrum, pattern, buildings |
+| **Report** | One scroll on `--accent-tint`: scene with the save button on it, then white and accent sections. Name (`--fs-display`), arch description (empty until #641), spectrum, pattern, buildings |
 | **Report sheets** | Wrong word and wrong card open the same kind of bottom sheet; the user picks what is wrong and sends it |
 | **Discovery** | Photo card deck; stage cards for ten likes, limit, analysing, failed |
 | **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list |

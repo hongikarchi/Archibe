@@ -1,65 +1,44 @@
 import { InfoRow } from './SwipeCard.tsx'
+import scene from './ArchScene.module.css'
 import fb from './TasteFeedback.module.css'
 import type { TasteStartCard, TranslateFn } from '../types/api.ts'
 
 /**
- * Front-face text layers of a taste-start card: bottom gradient (grows to 100%
- * when the detail is open), the caption (title + country · use + tap hint) and
- * the SwipeCard-style detail panel with the gallery button.
+ * Front-face layers of a taste-start card: the white name plate (closed), and,
+ * when open, the dark gradient with the SwipeCard-style detail panel and the
+ * gallery button. No text sits on the photo while closed.
  */
 interface TasteCardDetailProps {
   card: TasteStartCard
   expanded?: boolean
-  captionHidden?: boolean
   interactive?: boolean
   onOpenGallery?: React.MouseEventHandler<HTMLButtonElement>
   t: TranslateFn
 }
 
-export default function TasteCardDetail({ card, expanded, captionHidden, interactive, onOpenGallery, t }: TasteCardDetailProps) {
+export default function TasteCardDetail({ card, expanded, interactive, onOpenGallery, t }: TasteCardDetailProps) {
   const m = card.metadata || {}
   const country = m.axis_country
   const use = m.axis_typology
   const materialList = Array.isArray(m.axis_material_visual) ? m.axis_material_visual.slice(0, 3) : []
   const material = materialList.length ? materialList.join(', ') : null
   const galleryCount = (card.gallery || []).length
-  const hideCaption = expanded || captionHidden
+  const meta = [country, use].filter(Boolean).map(String).join(', ')
 
   return (
     <>
       <div style={{
         position: 'absolute', bottom: 0, left: 0, right: 0,
-        height: expanded ? '100%' : '52%',
+        height: expanded ? '100%' : 0,
         background: 'linear-gradient(to top, rgba(0,0,0,0.93) 0%, rgba(0,0,0,0.6) 38%, rgba(0,0,0,0.12) 72%, transparent 100%)',
         transition: 'height 0.42s cubic-bezier(0.32, 0, 0.18, 1)',
         pointerEvents: 'none',
       }} />
 
-      <div style={{
-        position: 'absolute', left: 0, right: 0, bottom: 0, padding: '0 14px 14px', color: '#fff',
-        opacity: hideCaption ? 0 : 1,
-        transform: hideCaption ? 'translateY(-6px)' : 'translateY(0)',
-        transition: 'opacity 0.22s ease, transform 0.38s ease',
-        pointerEvents: 'none',
-      }}>
-        <div style={{
-          fontSize: 'var(--fs-emphasis)', fontWeight: 600, lineHeight: 1.3,
-          overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-        }}>{card.image_title}</div>
-        {(country || use) && (
-          <div style={{ fontSize: 'var(--fs-caption)', opacity: 0.85, marginTop: 4 }}>
-            {[country, use].filter(Boolean).map(String).join(' · ')}
-          </div>
-        )}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5, marginTop: 10,
-          color: 'rgba(255,255,255,0.5)', fontSize: 'var(--fs-caption)', letterSpacing: '0.04em',
-        }}>
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <polyline points="18 15 12 9 6 15" />
-          </svg>
-          {t('swipe.detail.tapForDetails')}
-        </div>
+      {/* The scene palette keeps the plate white with ink text in every theme. */}
+      <div className={`${scene.palette} ${fb.plate} ${expanded ? fb.plateHidden : ''}`}>
+        <div className={fb.plateTitle}>{card.image_title}</div>
+        <div className={fb.plateMeta}>{meta && `${meta}. `}{t('swipe.detail.tapForDetails')}</div>
       </div>
 
       <div style={{
@@ -74,12 +53,12 @@ export default function TasteCardDetail({ card, expanded, captionHidden, interac
           : 'transform 0.42s cubic-bezier(0.32, 0, 0.18, 1), visibility 0s linear 0.42s',
       }}>
         <h2 style={{
-          color: '#fff', fontSize: 18, fontWeight: 700, lineHeight: 1.3, margin: '0 0 3px', flexShrink: 0,
+          color: '#fff', fontSize: 'var(--fs-heading)', fontWeight: 700, lineHeight: 1.3, margin: '0 0 3px', flexShrink: 0,
           overflow: 'hidden', textOverflow: 'ellipsis',
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         }}>{card.image_title}</h2>
         {m.axis_architects && (
-          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, margin: '0 0 12px', fontStyle: 'italic', flexShrink: 0 }}>
+          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 'var(--fs-caption)', margin: '0 0 12px', fontStyle: 'italic', flexShrink: 0 }}>
             {m.axis_architects}
           </p>
         )}

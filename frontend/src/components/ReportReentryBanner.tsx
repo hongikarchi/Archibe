@@ -1,13 +1,13 @@
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import s from './ReportReentryBanner.module.css'
+import btn from './Button.module.css'
 import AiLabel from './AiLabel.tsx'
 import ArchScene from './ArchScene.tsx'
 
 /*
- * ReportReentryBanner — Taste-tab card shown when a finished, unsaved report
- * exists (FULL-REPORT-UI-1 WP4). Positioning (fixed under the logo) is owned
- * by the caller; this renders the card only.
+ * ReportReentryBanner — Taste-tab panel shown when a finished, unsaved report
+ * exists (FULL-REPORT-UI-1 WP4). The caller places it; this renders the panel only.
  * Thumbnail = a small still arch scene.
  */
 interface ReportReentryBannerProps {
@@ -28,14 +28,15 @@ export default function ReportReentryBanner({ project, onSave, onDelete }: Repor
         </div>
         <div className={s.text}>
           <p className={s.title}>{t('modalB3.reportBanner.body')}</p>
-          <p className={s.sub}>{t('modalB3.reportBanner.sub', { name })} <AiLabel short /></p>
+          {/* A report without a name must not start with the comma. */}
+          <p className={s.sub}>{t('modalB3.reportBanner.sub', { name }).replace(/^, /, '')} <AiLabel short /></p>
         </div>
       </div>
       <div className={s.actions}>
-        <button type="button" className={s.del} onClick={onDelete}>
+        <button type="button" className={`${btn.secondary} ${s.del}`} onClick={onDelete}>
           {t('modalB3.reportBanner.delete')}
         </button>
-        <button type="button" className={s.save} onClick={onSave}>
+        <button type="button" className={`${btn.strong} ${s.save}`} onClick={onSave}>
           {t('results.saveAndProfile')}
         </button>
       </div>

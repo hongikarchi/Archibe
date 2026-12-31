@@ -136,6 +136,8 @@
   --color-scrim-modal: rgba(0,0,0,0.4);
 
   --accent-tint: #D5E6FF;
+  --color-tint-page: var(--accent-tint);  /* page of result cards and report */
+  --color-card: var(--color-bg);          /* white card on that page */
   --accent-tint-text: #0C3F8C;
   --color-strong-fill: #0B0C0E;
   --color-strong-text: #FFFFFF;
@@ -210,6 +212,8 @@
   --color-scrim-modal: rgba(0,0,0,0.4);
 
   --accent-tint: #17335C;
+  --color-tint-page: color-mix(in srgb, var(--accent-tint) 40%, var(--color-bg));
+  --color-card: var(--color-surface);
   --accent-tint-text: #CFE2FF;
   --color-strong-fill: #FFFFFF;
   --color-strong-text: #0B0C0E;
@@ -269,6 +273,8 @@
   --color-scrim-modal: rgba(0,0,0,0.4);
 
   --accent-tint: #FFE3CC;
+  --color-tint-page: var(--accent-tint);  /* page of result cards and report */
+  --color-card: var(--color-bg);          /* white card on that page */
   --accent-tint-text: #8A3B03;
   --color-strong-fill: #0B0C0E;
   --color-strong-text: #FFFFFF;
@@ -332,6 +338,8 @@
   --color-scrim-modal: rgba(26,22,37,0.40);
 
   --accent-tint: #552C5C;
+  --color-tint-page: color-mix(in srgb, var(--accent-tint) 40%, var(--color-bg));
+  --color-card: var(--color-surface);
   --accent-tint-text: #FFD0F1;
   --color-strong-fill: #FFFFFF;
   --color-strong-text: #0B0C0E;

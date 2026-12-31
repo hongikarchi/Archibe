@@ -1,0 +1,159 @@
+.card {
+  /* Fixed in every theme, like the arch: the card is always the accent. */
+  --stage-ink: #0B0C0E;
+  --stage-white: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  container-type: size;
+  border-radius: var(--radius-lg);
+  background: var(--accent-1-fill);
+  color: var(--stage-white);
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.rock {
+  transform-origin: 50% 100%;
+  animation: rock 5s ease-in-out infinite;
+}
+.rock[data-lean] {
+  animation: none;
+}
+
+@keyframes rock {
+  0%, 40%, 100% { transform: rotate(0); }
+  8% { transform: rotate(-2.6deg); }
+  18% { transform: rotate(2.6deg); }
+  28% { transform: rotate(-1.2deg); }
+}
+
+/* cqh: spacing follows the card height, which is as low as 416px. */
+.title {
+  margin: 8cqh 12px 0;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.body {
+  margin: 8px 28px 0;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-medium);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+/* Whatever the text and buttons leave over; the arch is sized from it. */
+.room {
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+}
+
+.stand {
+  position: relative;
+  width: min(190px, 53cqw, 90cqh);
+  line-height: 0;
+}
+
+/* Starts just above the feet and runs out of the card, so it fits every height. */
+.ground {
+  position: absolute;
+  top: calc(100% - 26px);
+  left: -100vw;
+  right: -100vw;
+  height: 100vh;
+  background: color-mix(in srgb, var(--accent-1-fill) 80%, #000);
+}
+
+.shadow {
+  position: absolute;
+  left: 10.5%;
+  bottom: 0;
+  width: 79%;
+  aspect-ratio: 150 / 18;
+  transform: translateY(50%);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent-1-fill) 64%, #000);
+}
+
+.arch {
+  position: relative;
+  display: block;
+}
+
+/* Above the ground. The height stays without buttons, so the arch does not jump. */
+.actions {
+  position: relative;
+  z-index: 1;
+  box-sizing: content-box;
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-height: 50px;
+  padding: clamp(16px, 8cqh, 48px) 14px 22px;
+}
+
+.card .actions > button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 8px;
+  background: var(--stage-ink);
+  color: var(--stage-white);
+  line-height: 1.25;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    opacity var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+.card .actions > button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--stage-ink), var(--stage-white) 8%);
+}
+.card .actions > button:last-child {
+  background: var(--stage-white);
+  color: var(--stage-ink);
+}
+.card .actions > button:last-child:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--stage-white), var(--stage-ink) 8%);
+}
+/* The accent ring would vanish on the accent card. */
+.card .actions > button:focus-visible {
+  outline-color: var(--stage-white);
+}
+
+/* Drag: the side being dragged toward stands out. */
+.card[data-lean='left'] .actions > button:first-child,
+.card[data-lean='right'] .actions > button:last-child {
+  transform: scale(1.05);
+}
+.card[data-lean='left'] .actions > button:last-child,
+.card[data-lean='right'] .actions > button:first-child {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rock {
+    animation: none;
+  }
+  .card[data-lean] .actions > button {
+    transform: none;
+  }
+}

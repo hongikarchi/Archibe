@@ -133,7 +133,6 @@ export interface ReportArchitect {
   [k: string]: unknown
 }
 export interface ReportMeta {
-  visibility?: string
   buildingCount?: number
   reactionCount?: number
   ownerLabel?: string

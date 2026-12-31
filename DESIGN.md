@@ -87,6 +87,8 @@ and 64% for the shadow under the arch.
 | `--tabbar-bg` | `#0B0C0E` | `--color-surface` (SynthWave: `--color-surface-2`) | tab bar (§3.3) |
 | `--color-toast-bg` | `#0B0C0E` | `--color-surface-2` | toast (§8.11) |
 | `--color-progress-track` | `--accent-tint` | `--accent-tint` | progress bar (§8.13) |
+| `--color-tint-page` | `--accent-tint` | 40% `--accent-tint` on `--color-bg` | page behind result cards and report |
+| `--color-card` | `--color-bg` | `--color-surface` | card on that page |
 
 ### 1.3 Destructive / Skip (themed)
 **Each theme defines a red tone that fits its light/dark character.**
@@ -145,10 +147,14 @@ arch-body:    "#0B0C0E"
 arch-window:  "#2F80F5"
 arch-eyes:    "#FFFFFF"
 arch-body-on-dark: "#D9DDE3"   # ONLY the search first screen and the chat result, dark themes
+arch-body-white:   "#FFFFFF"   # ONLY on an accent stage card (§8.15) and peeking over a report sheet
 scene-sky:    "#9CC6FF"
 scene-ground: "#6FB583"
 scene-shadow: "#4C9464"   # flat ellipse under the arch
 ```
+A stage card keeps the ink (`#0B0C0E`) and white of its two buttons in every theme, since
+the card itself is always the accent (`StageCard.module.css`).
+
 The grey body exists because white glares on the dark background. Every other arch
 keeps its colors in dark themes.
 
@@ -771,6 +777,7 @@ found, ten likes collected, limit reached, analysing, failed):
 - Buttons at the bottom, 14px from the sides: white primary, plus one quieter button.
 - Two plain cards peek out below it, lighter shades of the same accent.
 - Eyes: happy for "taste found", flat for "failed", open for the rest.
+- Fireworks above the arch: only on "ten likes collected". "Limit reached" has none (2026-12-31).
 
 ### 8.16 Screens
 What is specific to a screen. Everything else follows the parts above. Page side padding
@@ -782,9 +789,9 @@ is 16px; titles and running text sit 22px from the edge.
 | **Chat result** | User bubble in the accent, right. Recognised words as chips, then an underlined "word is wrong" link. The arch leans in with a short speech bubble (`--color-surface-2`). Three photo cards, then the strong button |
 | **Swipe** | Progress bar under the top bar, photo card deck (§8.6) |
 | **Taste found** | Stage card with the full progress bar above it |
-| **Result cards** | Page background `--accent-tint`. Three cards side by side, 10px apart, the next one peeking in: scene + name + description + spectrum; accent card with the pattern text; closing scene card with the save button |
-| **Report** | One scroll on `--accent-tint`: scene with the save button on it, then white and accent sections. Name (`--fs-display`), persona arch sentence (§8.12), spectrum, pattern, buildings |
-| **Report sheets** | Wrong word and wrong card open the same kind of bottom sheet; the user picks what is wrong and sends it |
+| **Result cards** | Page background `--color-tint-page`. Three cards side by side, 10px apart, the next one peeking in: scene + name + description + spectrum; accent card with the pattern text; closing scene card with the save button |
+| **Report** | One scroll on `--color-tint-page`, the top bar stays in place: scene with a button that saves the picture, then white and accent sections. Name (`--fs-display`), persona arch sentence (§8.12), spectrum, pattern, buildings |
+| **Report sheets** | Wrong word and wrong card open the same kind of bottom sheet; the user picks what is wrong and sends it. On a wrong card the tags stand in two labelled rows, "이 건물에 있다고 나온 태그" and "없다고 나온 태그", without ✓ or ✕ (2026-12-31); an empty row is hidden |
 | **Discovery** | Photo card deck; stage cards for ten likes, limit, analysing, failed |
 | **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list |
 | **Messages, empty** | Scene in a `--radius-lg` card: a small arch carries a notebook and wanders slowly (15s loop). Title, one line, button "소셜에서 사람 찾기" to `/people` |
@@ -898,7 +905,6 @@ pure layout/positioning and runtime-dynamic values.
       show only the light and dark GitHub themes.
 - [ ] Desktop layout (§7.2): the mockups are mobile only.
 - [ ] Pentagon for a person who has not taken the assessment.
-- [ ] Reveal timings of the report (§3.5a): looked at in the report step.
 
 ---
 

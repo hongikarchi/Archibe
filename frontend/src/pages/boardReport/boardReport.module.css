@@ -1,7 +1,5 @@
 /* Merged board report page — owner tools / viewer chrome around PersonaReportBody.
- * Layout values follow the approved mock (persona-report-final.html screens 1-2);
- * colors, radii and type come from tokens.css. The 44px control height is the
- * app-wide touch target (BoardDetailPage .pill). */
+ * .tools / .tool / .toolDark / .icon are the small tools row of the architect page. */
 
 /* ── Top notice (stale / legacy report) ─────────────────────────────────── */
 .notice {
@@ -10,8 +8,8 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  background: var(--color-card);
   color: var(--color-text);
   font-size: var(--fs-caption);
   line-height: 1.5;
@@ -19,7 +17,7 @@
 .noticeText { min-width: 0; }
 .noticeBtn {
   flex: 0 0 auto;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 4px;
   border: 0;
   background: none;
@@ -32,7 +30,7 @@
 .noticeBtn:disabled { opacity: 0.5; cursor: default; }
 .noticeBtn:focus-visible,
 .visBtn:focus-visible,
-.ownerLink:focus-visible,
+.round:focus-visible,
 .footLink:focus-visible,
 .tool:focus-visible,
 .icon:focus-visible,
@@ -42,69 +40,48 @@
 }
 .noticeFail { display: block; margin-top: 2px; color: var(--color-text); }
 
-/* ── Meta row pieces ────────────────────────────────────────────────────── */
-/* Visibility pill: 28px round, icon only; the state label expands for 2s after a toggle
- * (same behaviour as BoardCover OwnerChips, themed surface instead of the glass scrim). */
+/* ── Meta row: visibility toggle ────────────────────────────────────────── */
 .visBtn {
   display: inline-flex;
+  flex: none;
   align-items: center;
+  gap: 7px;
   min-height: 44px;
-  margin: -8px 0;
-  padding: 0;
+  margin-left: auto;
+  padding: 0 16px 0 13px;
   border: 0;
-  background: none;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
   color: var(--color-text);
   font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
   cursor: pointer;
   touch-action: manipulation;
 }
 .visBtn:disabled { opacity: 0.5; cursor: default; }
-.visPill {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  min-width: 28px;
-  box-sizing: border-box;
-  border-radius: var(--radius-pill);
-  background: var(--color-surface-2);
-  color: var(--color-text);
-  white-space: nowrap;
-}
-.visIcon { flex: 0 0 14px; margin: 0 7px; }
-.visLabel {
-  display: inline-block;
-  overflow: hidden;
-  max-width: 160px;
-  padding-right: 12px;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
-  line-height: 1;
-  animation: visLabelGrow var(--motion-normal) var(--motion-ease);
-}
-@keyframes visLabelGrow {
-  from { max-width: 0; opacity: 0; }
-  to { max-width: 160px; opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .visLabel { animation: none; }
-}
-.ownerLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font-family: inherit;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-bold);
-  cursor: pointer;
-}
-.ownerLink:hover .ownerName { text-decoration: underline; }
 
 /* ── Tools row (actionsSlot) ────────────────────────────────────────────── */
+.toolRow { display: flex; align-items: center; gap: 8px; }
+.toolRow > .main { flex: 1; min-width: 0; min-height: 52px; padding: 6px 16px; }
+.round {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.round + .round { margin-left: 0; }
+.roundActive { background: var(--color-strong-fill); color: var(--color-strong-text); }
+.round:disabled { opacity: 0.5; cursor: default; }
 .tools { display: flex; align-items: center; gap: 10px; }
 .tool {
   flex: 1;
@@ -133,7 +110,6 @@
   color: var(--color-bg);
   border-color: var(--color-text);
 }
-.toolReacted { color: var(--accent-1); border-color: var(--accent-1); }
 .icon {
   flex: 0 0 44px;
   width: 44px;
@@ -149,7 +125,6 @@
   cursor: pointer;
   transition: transform var(--motion-normal) var(--motion-ease);
 }
-.iconActive { background: var(--color-text); color: var(--color-bg); border-color: var(--color-text); }
 .tool:hover:not(:disabled),
 .icon:hover:not(:disabled) { transform: scale(1.04); }
 .tool:active:not(:disabled),
@@ -181,9 +156,9 @@
   background: var(--color-surface);
   color: var(--color-text);
   font-family: inherit;
+  font-family: var(--font-family-title);
   font-size: var(--fs-title);
-  font-weight: var(--fw-bold);
-  letter-spacing: -0.02em;
+  font-weight: var(--fw-regular);
 }
 .titleInput:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
 .titleBtn {
@@ -206,7 +181,7 @@
 .editSection { padding: 26px var(--rp-gutter); }
 .editHead {
   margin: 0 0 14px;
-  font-size: 13px; /* E1 (PersonaReportPage.module.css) */
+  font-size: var(--fs-body);
   font-weight: var(--fw-bold);
   color: var(--color-text);
 }
@@ -219,7 +194,7 @@
   border-top: 1px solid var(--color-border-soft);
   text-align: center;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: var(--fs-body);
 }
 .footLink {
   min-height: 44px;
@@ -228,7 +203,7 @@
   background: none;
   color: var(--color-text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--fs-body);
   font-weight: var(--fw-medium);
   text-decoration: underline;
   text-underline-offset: 4px;

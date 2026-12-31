@@ -267,7 +267,7 @@ class World:
           const top = document.querySelector('div[aria-hidden="false"]')
           if (!top || !top.offsetParent) return null
           const img = top.querySelector('img[alt]:not([alt=""])')
-          return img ? img.alt : (top.innerText.includes('TASTE FOUND') ? 'ACTION' : null)
+          return img ? img.alt : (top.querySelector('[data-stage-card]') ? 'ACTION' : null)
         }""")
 
     def top_in_view(self):
@@ -752,7 +752,7 @@ def reach_results_of_completed_session(w):
     w.expect([swipe_call("A", "")])             # nothing about results before the save
     held.release(swipe_reply(None, n=1, done=True))
     w.wait_calls("GET", PROJECT, 1)
-    w.wait("empty deck", lambda: w.see("No more cards · check results above"))
+    w.wait("empty deck", lambda: w.see("No more cards. See your results below"))
     w.settle()
     w.expect([swipe_call("A", "")] + COMPLETION_CALLS, side=COMPLETION_SIDE_CALLS)
     assert w.page.url == f"{APP}/swipe", "today the results screen does not open by itself"

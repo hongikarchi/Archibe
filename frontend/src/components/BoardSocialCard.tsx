@@ -177,7 +177,6 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
                 axisScores={reportData.axisScores}
                 personaArch={reportData.personaArch}
                 meta={{
-                  visibility: 'public',
                   buildingCount: reportData.likedBuildings.length,
                   reactionCount: board.reaction_count ?? 0,
                   ownerLabel: ownerLabel || undefined,

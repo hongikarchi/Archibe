@@ -41,7 +41,7 @@ export default function ChoiceCard({ stamp, title, body, left, right, hint, lean
       data-lean={lean || undefined}
       data-choice-card=""
       style={{
-        ...paperFaceStyle({ radius: 20, padding: 0 }),
+        ...paperFaceStyle({ radius: 'var(--radius-md)', padding: 0 }),
         width: CARD_WIDTH,
         height: CARD_HEIGHT,
         position: 'relative',

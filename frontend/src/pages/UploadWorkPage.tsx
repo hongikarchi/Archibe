@@ -328,7 +328,7 @@ export default function UploadWorkPage() {
             onClick={goToCreatedWorks}
             style={{
               padding: '12px 16px',
-              borderRadius: 'var(--radius-md)',
+              borderRadius: 'var(--radius-pill)',
               border: 0,
               background: 'var(--accent-1-fill)',
               color: '#fff',

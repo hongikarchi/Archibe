@@ -12,7 +12,7 @@
 .btn {
   min-height: 44px;
   padding: 0 16px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   font-family: inherit;
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
@@ -57,7 +57,7 @@
 
 .btnSecondary:hover:not(:disabled) {
   border-color: var(--accent-1);
-  color: var(--accent-1);
+  color: var(--accent-1-text);
 }
 
 .btnDestructive {
@@ -145,7 +145,7 @@
   padding: 10px 8px;
   box-sizing: border-box;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: transparent;
   text-align: left;
   font-family: inherit;
@@ -240,7 +240,7 @@
 .convTitleBtn:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
 }
 
 .convName {
@@ -288,7 +288,7 @@
 .bubble {
   margin: 0;
   padding: 8px 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   font-size: var(--fs-body);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -298,13 +298,13 @@
 .bubbleMine {
   background: var(--accent-1-fill);
   color: #fff;
-  border-bottom-right-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-xs);
 }
 
 .bubbleTheirs {
   background: var(--color-surface-2);
   color: var(--color-text);
-  border-bottom-left-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-xs);
 }
 
 .msgTime {
@@ -368,10 +368,10 @@
   box-sizing: border-box;
   min-height: 44px;
   max-height: 120px;
-  padding: 11px 14px;
+  padding: 11px 16px;
   resize: none;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-surface) 72%, transparent);
   color: var(--color-text);
   font-family: inherit;
@@ -407,7 +407,7 @@
 .closedNotice {
   flex-shrink: 0;
   padding: 14px 12px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text-muted);
   font-size: var(--fs-body);
@@ -428,7 +428,7 @@
   z-index: 5;
   min-width: 160px;
   padding: 4px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--color-bg);
   border: 1px solid var(--color-border-soft);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);

@@ -17,7 +17,7 @@
   padding: 14px;
   background: transparent;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   text-align: left;
   cursor: pointer;
   font-family: inherit;
@@ -43,11 +43,11 @@
 
 .loadMoreBtn {
   width: 100%;
-  padding: 12px;
+  padding: 12px 16px;
   margin-top: 8px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   color: var(--color-text);
   font-size: 13px;
   font-weight: 600;

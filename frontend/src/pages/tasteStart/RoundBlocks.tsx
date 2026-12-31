@@ -4,7 +4,7 @@ import { CARD_W, CARD_MAX_H } from './shared.ts'
 export function LoadingBlock({ label }) {
   return (
     <div role="status" aria-label={label} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0' }}>
-      <div className={ps.skelBlock} style={{ width: CARD_W, aspectRatio: '280 / 380', maxHeight: CARD_MAX_H, borderRadius: 'var(--radius-lg)' }} />
+      <div className={ps.skelBlock} style={{ width: CARD_W, aspectRatio: '280 / 380', maxHeight: CARD_MAX_H, borderRadius: 'var(--radius-md)' }} />
       <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)' }}>{label}</span>
     </div>
   )

@@ -33,7 +33,7 @@
 
 .link {
   flex-shrink: 0;
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   font-size: var(--fs-caption);
   font-weight: var(--fw-semibold);
 }

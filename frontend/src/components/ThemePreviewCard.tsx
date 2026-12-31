@@ -19,7 +19,7 @@ export default function ThemePreviewCard({ theme }: { theme?: string }) {
       style={{
         width: '100%',
         height: 168,
-        borderRadius: 12,
+        borderRadius: 'var(--radius-md)',
         overflow: 'hidden',
         background: 'var(--color-bg)',
         border: '1px solid var(--color-border)',

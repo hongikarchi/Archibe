@@ -22,7 +22,7 @@
 
 /* Gallery area — bleeds edge-to-edge by cancelling the Modal panel's 24px
    padding; top corners match the panel's own radius so the bleed still
-   reads as rounded (desktop radius-md, mobile sheet radius-xl). */
+   reads as rounded (--radius-lg at every width). */
 .galleryWrap {
   position: relative;
   width: calc(100% + 48px);
@@ -31,7 +31,7 @@
   overflow: hidden;
   flex-shrink: 0;
   margin: -24px -24px 0;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 @media (max-width: 768px) {

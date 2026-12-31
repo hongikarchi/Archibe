@@ -1,5 +1,4 @@
-/* Shared bottom toast — DESIGN.md §8.11 position/duration, persona-report mock
-   (.toastbot): solid pill, caption text, fade-in on motion tokens. One at a time
+/* Bottom toast (DESIGN.md §8.11): ink pill, white bold text. One at a time
    (the owner replaces the message; `key` restarts the animation). */
 .toast {
   position: fixed;
@@ -7,20 +6,26 @@
   bottom: var(--tabbar-clearance);
   transform: translateX(-50%);
   z-index: 1200;
+  width: max-content;
   max-width: calc(100vw - 32px);
-  padding: 8px 16px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border: 1px solid transparent;
   border-radius: var(--radius-pill);
-  background: var(--color-text);
-  color: var(--color-bg);
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
+  background: var(--color-toast-bg);
+  color: #fff;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  text-align: center;
+  word-break: keep-all;
   pointer-events: none;
-  animation: toastIn 0.25s var(--motion-ease-out);
+  animation: toastIn var(--motion-normal) var(--motion-ease);
 }
+.success { border-color: var(--accent-2); }
+.error { border-color: var(--color-destructive); }
 @keyframes toastIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none; }

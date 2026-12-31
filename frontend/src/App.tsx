@@ -327,7 +327,7 @@ export default function App() {
     setTempCompletedProject(null)
     setLoginSyncing(true)
     if (typeof user === 'object') {
-      hydrate(user.theme, user.font)
+      hydrate(user.theme)
       hydrateLanguage(user.language)
     }
     clearCard()

@@ -124,7 +124,7 @@
 .linkPill:hover {
   transform: translateY(-1px);
   border-color: var(--accent-1);
-  color: var(--accent-1);
+  color: var(--accent-1-text);
 }
 
 .linkPill:focus-visible {

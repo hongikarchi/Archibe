@@ -110,7 +110,7 @@ export default function MainLayout({
             <button
               onClick={() => navigate('/search')}
               style={{
-                marginTop: 8, padding: '12px 28px', borderRadius: 12,
+                marginTop: 8, padding: '12px 28px', borderRadius: 'var(--radius-pill)',
                 background: 'var(--accent-1-fill)',
                 color: '#fff', fontSize: 14, fontWeight: 600,
                 border: 'none', cursor: 'pointer', fontFamily: 'inherit',

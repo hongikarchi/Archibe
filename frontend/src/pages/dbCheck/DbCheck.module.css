@@ -410,7 +410,7 @@
   bottom: 4px;
   left: 4px;
   padding: 2px 6px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   background: rgba(0,0,0,0.65);
   color: #fff;
   font-size: var(--fs-caption);
@@ -447,7 +447,7 @@
 }
 
 .sourceLink {
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   font-size: 12px;
   word-break: break-all;
   text-decoration: none;

@@ -105,10 +105,10 @@ function sentenceFor(n: NotificationItem, t: TranslateFn): string {
 function RowSkeleton() {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: 14 }}>
-      <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--color-surface-2)', flexShrink: 0 }} />
+      <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--accent-tint)', flexShrink: 0 }} />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
-        <div style={{ width: '80%', height: 14, borderRadius: 'var(--radius-sm)', background: 'var(--color-surface-2)' }} />
-        <div style={{ width: '40%', height: 11, borderRadius: 'var(--radius-sm)', background: 'var(--color-surface-2)' }} />
+        <div style={{ width: '80%', height: 14, borderRadius: 'var(--radius-xs)', background: 'var(--accent-tint)' }} />
+        <div style={{ width: '40%', height: 11, borderRadius: 'var(--radius-xs)', background: 'var(--accent-tint)' }} />
       </div>
     </div>
   )
@@ -200,7 +200,7 @@ export default function NotificationInboxScreen() {
       </>}
       contentStyle={{ padding: '8px 12px 24px' }}
     >
-      <PageTitle style={{ margin: '0 0 12px', padding: '0 14px' }}>{t('notifications.title')}</PageTitle>
+      <PageTitle style={{ margin: '16px 0 12px', padding: '0 14px' }}>{t('notifications.title')}</PageTitle>
 
         {loading && (
           <div>

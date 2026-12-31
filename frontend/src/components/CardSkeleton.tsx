@@ -26,7 +26,7 @@ export default function CardSkeleton({ label }: { label?: string | null }) {
       aria-busy="true"
       aria-live="polite"
       style={{
-        ...paperFaceStyle({ radius: 20 }),
+        ...paperFaceStyle({ radius: 'var(--radius-md)' }),
         position: 'absolute',
         top: 0,
         left: 0,

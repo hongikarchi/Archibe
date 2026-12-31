@@ -102,7 +102,7 @@ export default function BoardCard({
         position: 'relative',
         width: '100%',
         aspectRatio: '3 / 4',
-        borderRadius: 'var(--radius-lg)',
+        borderRadius: 'var(--radius-md)',
         overflow: 'hidden',
         cursor: 'pointer',
         background: 'var(--color-surface-2)',

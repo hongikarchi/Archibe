@@ -153,7 +153,7 @@
   font-weight: 600;
   letter-spacing: 0.04em;
   padding: 2px 5px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   line-height: 1.4;
   z-index: 2;
   pointer-events: none;
@@ -224,8 +224,8 @@
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-md);
-  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  padding: 8px 16px;
   font-size: 13px;
   font-weight: 500;
   font-family: inherit;
@@ -251,7 +251,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   padding: 11px 16px;
   font-size: 14px;
   font-weight: 500;
@@ -270,7 +270,7 @@
   background: var(--accent-1-fill);
   color: #fff;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   padding: 11px 16px;
   font-size: 14px;
   font-weight: 600;
@@ -318,8 +318,8 @@
   border: 1px solid var(--color-border-soft);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-radius: var(--radius-sm);
-  padding: 11px 14px;
+  border-radius: var(--radius-pill);
+  padding: 11px 16px;
   font-size: 15px;
   font-weight: 400;
   color: var(--color-text);
@@ -344,8 +344,8 @@
 .select {
   background: color-mix(in srgb, var(--color-surface) 72%, transparent);
   border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-sm);
-  padding: 11px 14px;
+  border-radius: var(--radius-pill);
+  padding: 11px 16px;
   font-size: 15px;
   font-weight: 400;
   color: var(--color-text);
@@ -380,7 +380,7 @@
 .statusPill {
   flex: 1;
   min-height: 40px;
-  border-radius: 10px;
+  border-radius: var(--radius-pill);
   border: 1px solid var(--color-border-soft);
   background: transparent;
   color: var(--color-text-muted);
@@ -409,7 +409,7 @@
 
 .optionalCard {
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
@@ -484,7 +484,7 @@
   background: var(--accent-1-fill);
   color: #fff;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   padding: 14px 16px;
   font-size: 15px;
   font-weight: 600;
@@ -533,7 +533,7 @@
 .errorMsg {
   background: color-mix(in srgb, var(--color-destructive) 10%, var(--color-surface));
   border: 1px solid color-mix(in srgb, var(--color-destructive) 30%, transparent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   padding: 14px 16px;
   font-size: 14px;
   font-weight: 500;

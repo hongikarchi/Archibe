@@ -14,6 +14,7 @@ import PageTopControls from '../components/PageTopControls.tsx'
 import RefreshIcon from '../components/RefreshIcon.tsx'
 import FloatingIconButton from '../components/FloatingIconButton.tsx'
 import FinishReportButton from '../components/FinishReportButton.tsx'
+import ProgressBar from '../components/ProgressBar.tsx'
 import Modal from '../components/Modal.tsx'
 import ChoiceCard from '../components/ChoiceCard.tsx'
 import { useCardLeanSource } from '../hooks/useCardLean.ts'
@@ -61,42 +62,7 @@ function ConfidenceBar({ phase, progress }: { phase: any; progress: any }) {
     stageLabel = t('swipe.stage.calibrating')
   }
 
-  return (
-    <div style={{ width: '100%' }}>
-      {/* Two-column info row above the bar */}
-      <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-        marginBottom: 5,
-      }}>
-        <span style={{
-          fontSize: 13, fontWeight: 600, color: 'var(--color-text)',
-          lineHeight: 1.2,
-        }}>
-          {stageLabel}
-        </span>
-        <span style={{
-          fontSize: 12, fontWeight: 500, color: 'var(--color-text-dim)',
-        }}>
-          {pct}%
-        </span>
-      </div>
-
-      {/* Bar */}
-      <div style={{
-        height: 4, borderRadius: 999,
-        background: 'var(--color-progress-track)',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          height: '100%',
-          width: `${pct}%`,
-          background: 'var(--accent-1)',
-          borderRadius: 999,
-          transition: 'width 300ms ease',
-        }} />
-      </div>
-    </div>
-  )
+  return <ProgressBar label={stageLabel} valueText={`${pct}%`} value={pct} />
 }
 
 /* ── ExitConfirmPopup ────────────────────────────────────────────────────── */
@@ -131,7 +97,7 @@ function ExitConfirmPopup({ onNewProject, onHome, onCancel }) {
           ref={primaryBtnRef}
           onClick={onNewProject}
           style={{
-            padding: '13px 24px', borderRadius: 'var(--radius-md)',
+            padding: '13px 24px', borderRadius: 'var(--radius-pill)',
             background: 'var(--accent-1-fill)', color: '#fff',
             fontSize: 'var(--fs-body)', fontWeight: 600, border: 'none',
             cursor: 'pointer', fontFamily: 'inherit', minHeight: 44,
@@ -142,7 +108,7 @@ function ExitConfirmPopup({ onNewProject, onHome, onCancel }) {
         <button
           onClick={onHome}
           style={{
-            padding: '13px 24px', borderRadius: 'var(--radius-md)',
+            padding: '13px 24px', borderRadius: 'var(--radius-pill)',
             background: 'var(--color-surface-2)', color: 'var(--color-text)',
             fontSize: 'var(--fs-body)', fontWeight: 600,
             border: '1px solid var(--color-border)',
@@ -154,7 +120,7 @@ function ExitConfirmPopup({ onNewProject, onHome, onCancel }) {
         <button
           onClick={onCancel}
           style={{
-            padding: '10px 24px', borderRadius: 'var(--radius-md)',
+            padding: '10px 24px', borderRadius: 'var(--radius-pill)',
             background: 'transparent', color: 'var(--color-text-dim)',
             fontSize: 'var(--fs-caption)', fontWeight: 500, border: 'none',
             cursor: 'pointer', fontFamily: 'inherit', minHeight: 40,
@@ -197,7 +163,7 @@ function DismissConfirmPopup({ onConfirm, onCancel }) {
           ref={primaryBtnRef}
           onClick={onConfirm}
           style={{
-            padding: '13px 24px', borderRadius: 'var(--radius-md)',
+            padding: '13px 24px', borderRadius: 'var(--radius-pill)',
             background: 'var(--color-surface-2)', color: 'var(--color-text)',
             fontSize: 'var(--fs-body)', fontWeight: 600,
             border: '1px solid var(--color-border)',
@@ -209,7 +175,7 @@ function DismissConfirmPopup({ onConfirm, onCancel }) {
         <button
           onClick={onCancel}
           style={{
-            padding: '10px 24px', borderRadius: 'var(--radius-md)',
+            padding: '10px 24px', borderRadius: 'var(--radius-pill)',
             background: 'transparent', color: 'var(--color-text-dim)',
             fontSize: 'var(--fs-caption)', fontWeight: 500, border: 'none',
             cursor: 'pointer', fontFamily: 'inherit', minHeight: 40,
@@ -536,7 +502,7 @@ export default function SwipePage({
                 <div style={{
                   position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  borderRadius: 20, background: 'rgba(0,0,0,0.15)', pointerEvents: 'none',
+                  borderRadius: 'var(--radius-md)', background: 'rgba(0,0,0,0.15)', pointerEvents: 'none',
                   zIndex: 6,
                 }}>
                   <div style={{

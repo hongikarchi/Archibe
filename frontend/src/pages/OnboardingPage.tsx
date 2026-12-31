@@ -149,7 +149,7 @@ export default function OnboardingPage() {
     checkState === 'taken'     ? (checkReason || t('onboarding.taken')) :
     formatBad                  ? t('login.error.idInvalid') : ''
   const hintColor =
-    checkState === 'available' ? 'var(--accent-1)' :
+    checkState === 'available' ? 'var(--accent-1-text)' :
     (checkState === 'taken' || formatBad) ? 'var(--color-destructive)' :
     'var(--color-text-dim)'
 
@@ -238,12 +238,12 @@ export default function OnboardingPage() {
 function roleButtonStyle(active: boolean): CSSProperties {
   return {
     minHeight: 42,
-    borderRadius: 12,
+    borderRadius: 'var(--radius-pill)',
     border: active ? '1px solid var(--color-text)' : '1px solid var(--color-border)',
     background: active ? 'color-mix(in srgb, var(--color-text) 8%, transparent)' : 'var(--color-bg)',
     color: 'var(--color-text)',
     textAlign: 'left',
-    padding: '0 13px',
+    padding: '0 16px',
     fontSize: 14,
     fontWeight: 600,
     fontFamily: 'inherit',

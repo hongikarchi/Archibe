@@ -752,7 +752,7 @@ export default function UserProfilePage() {
         {boardActionError && (
           <div aria-live="polite" style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-            padding: '12px 16px', marginBottom: 12, borderRadius: 'var(--radius-md)',
+            padding: '12px 16px', marginBottom: 12, borderRadius: 'var(--radius-sm)',
             background: 'color-mix(in srgb, var(--color-destructive) 12%, transparent)',
             borderLeft: '3px solid var(--color-destructive)',
             color: 'var(--color-text)', fontSize: 'var(--fs-body)', fontWeight: 'var(--fw-medium)',
@@ -833,7 +833,7 @@ export default function UserProfilePage() {
             padding: '10px 12px',
             background: 'color-mix(in srgb, var(--color-bg) 80%, transparent)',
             backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
-            borderRadius: 'var(--radius-lg)',
+            borderRadius: 'var(--radius-md)',
             border: '1px solid var(--color-border-soft)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
           }}>
@@ -1024,7 +1024,7 @@ export default function UserProfilePage() {
                 gap: 20,
               }}>
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '4 / 5' }} />
+                  <Skeleton key={i} radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '4 / 5' }} />
                 ))}
               </div>
             ) : !works || works.length === 0 ? (
@@ -1056,7 +1056,7 @@ export default function UserProfilePage() {
                       <span style={{
                         display: 'inline-block',
                         padding: '2px 8px',
-                        borderRadius: 'var(--radius-sm)',
+                        borderRadius: 'var(--radius-xs)',
                         background: 'color-mix(in srgb, var(--color-destructive) 12%, transparent)',
                         color: 'var(--color-destructive)',
                         fontSize: 'var(--fs-caption)',

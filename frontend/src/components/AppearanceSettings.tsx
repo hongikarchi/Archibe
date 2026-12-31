@@ -16,15 +16,15 @@ const THEMES = [
     id: 'github-light',
     label: 'GitHub Light',
     bg: '#FFFFFF',
-    text: '#1F2328',
-    accents: ['#0969DA', '#8250DF', '#953800'],
+    text: '#0B0C0E',
+    accents: ['#1B6FE8', '#8250DF', '#953800'],
   },
   {
     id: 'github-dark',
     label: 'GitHub Dark',
-    bg: '#0d1117',
-    text: '#e6edf3',
-    accents: ['#2f81f7', '#a371f7', '#e3b341'],
+    bg: '#0B0C0E',
+    text: '#F2F4F7',
+    accents: ['#5C9DFF', '#a371f7', '#e3b341'],
   },
   {
     id: 'ayu-light',
@@ -39,25 +39,6 @@ const THEMES = [
     bg: '#262335',
     text: '#f0eff1',
     accents: ['#FF7EDB', '#36F9F6', '#FDE24F'],
-  },
-]
-
-/*
- * Font chip config (SETTINGS-POLISH-1 §C — replaces the single always-says-
- * "Font" toggle button with two chips, one per candidate). Each chip is
- * rendered in its OWN font so the user can see the difference at a glance.
- * fontFamily stacks mirror tokens.css --font-family / [data-font="noto-serif"].
- */
-const FONT_OPTIONS = [
-  {
-    id: 'plex',
-    label: 'IBM Plex Sans KR',
-    fontFamily: '"IBM Plex Sans KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
-  },
-  {
-    id: 'noto-serif',
-    label: 'Noto Serif KR',
-    fontFamily: '"Noto Serif KR", "본명조", "Nanum Myeongjo", "나눔명조", "AppleMyungjo", "Batang", "바탕", Georgia, serif',
   },
 ]
 
@@ -130,7 +111,7 @@ function SwatchTile({ thm, isSelected, onSelect }: SwatchTileProps) {
 }
 
 export default function AppearanceSettings() {
-  const { theme, font, setTheme, setFont } = useTheme()
+  const { theme, setTheme } = useTheme()
   const { language, setLanguage } = useLanguage()
   const { t } = useTranslation()
 
@@ -177,46 +158,7 @@ export default function AppearanceSettings() {
         </div>
       </div>
 
-      {/* Font row — two chips, each rendered in its own font (SETTINGS-POLISH-1 §C) */}
-      <div>
-        <p style={{
-          fontSize: 13,
-          fontWeight: 600,
-          color: 'var(--color-text-2)',
-          margin: '0 0 10px',
-        }}>
-          {t('settings.font')}
-        </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {FONT_OPTIONS.map(opt => {
-            const isActive = font === opt.id
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFont(opt.id)}
-                aria-pressed={isActive}
-                className={styles.chip}
-                style={{
-                  border: isActive
-                    ? '2px solid var(--accent-1)'
-                    : '1.5px solid var(--color-border-soft)',
-                  background: isActive
-                    ? 'var(--color-surface-2)'
-                    : 'var(--color-surface)',
-                  fontWeight: isActive ? 600 : 400,
-                  color: 'var(--color-text-2)',
-                  fontFamily: opt.fontFamily,
-                }}
-              >
-                {opt.label}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      {/* Language row — unchanged wiring, chip class for hover/focus */}
+      {/* Language row */}
       <div style={{ marginTop: 20 }}>
         <p style={{
           fontSize: 13,

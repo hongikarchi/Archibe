@@ -75,7 +75,7 @@
   height: 640px;
   max-height: calc(var(--page-height) - 160px);
   min-height: 360px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--color-bg);
   border: 1px solid var(--color-border-soft);
@@ -229,7 +229,7 @@
 .retry {
   padding: 8px 18px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 13px;

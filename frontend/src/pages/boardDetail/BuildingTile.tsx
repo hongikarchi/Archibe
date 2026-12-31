@@ -42,7 +42,7 @@ export default function BuildingTile({ building, isEditMode, isSelected, onToggl
       style={{
         position: 'relative',
         aspectRatio: '3 / 4',
-        borderRadius: 'var(--radius-lg)',
+        borderRadius: 'var(--radius-md)',
         overflow: 'hidden',
         cursor: 'pointer',
         background: 'var(--color-surface-2)',

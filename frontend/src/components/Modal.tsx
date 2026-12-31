@@ -6,8 +6,8 @@ import styles from './Modal.module.css'
 
 /**
  * Modal — shared Modal/Sheet (DESIGN.md §8.10): auto-selects per environment
- * — centered modal (desktop >=769px, max-width 480/radius-md) or bottom
- * sheet (mobile <=768px, top corners radius-xl, 36x4 handle, max-height
+ * — centered modal (desktop >=769px, max-width 480/radius-lg) or bottom
+ * sheet (mobile <=768px, top corners radius-lg, 36x4 handle, max-height
  * 85vh, slide-up on `--motion-flip`/`--motion-ease`). Backdrop is always
  * `--color-scrim-modal` (0.4).
  *

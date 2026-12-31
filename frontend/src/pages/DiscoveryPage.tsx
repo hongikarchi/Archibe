@@ -719,7 +719,7 @@ export default function DiscoveryPage({ showToast }) {
               style={{
                 minHeight: 44,
                 padding: '0 16px',
-                borderRadius: 12,
+                borderRadius: 'var(--radius-pill)',
                 border: '1px solid var(--color-border-soft)',
                 background: 'var(--color-surface)',
                 color: 'var(--color-text)',
@@ -751,7 +751,7 @@ export default function DiscoveryPage({ showToast }) {
                 marginTop: 12,
                 minHeight: 44,
                 padding: '0 18px',
-                borderRadius: 12,
+                borderRadius: 'var(--radius-pill)',
                 border: 'none',
                 background: 'var(--accent-1-fill)',
                 color: '#fff',

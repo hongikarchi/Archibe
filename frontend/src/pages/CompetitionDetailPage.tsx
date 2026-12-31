@@ -160,8 +160,8 @@ export default function CompetitionDetailPage() {
         <div className={styles.skeletons} aria-hidden="true">
           <Skeleton width={120} height={24} radius="var(--radius-pill)" />
           <Skeleton height={32} />
-          <Skeleton height={186} radius="var(--radius-lg)" />
-          <Skeleton height={56} radius="var(--radius-md)" />
+          <Skeleton height={186} radius="var(--radius-md)" />
+          <Skeleton height={56} radius="var(--radius-pill)" />
         </div>
       </PageShell>
     )

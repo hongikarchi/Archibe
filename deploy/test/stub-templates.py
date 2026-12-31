@@ -8,7 +8,7 @@ import sys
 
 BUCKET = '  {0}: {{Type: AWS::S3::Bucket, Properties: {{BucketName: {1}}}}}\n'
 RESOURCES = {'network': [('Stub', 'stub-network')], 'data': [('Avatars', 'archi-avatars-0123456789ab'), ('Works', 'archi-works-0123456789ab')],
-             'server': [('Tools', 'stub-tools')], 'web': [('SiteFiles', 'stub-site')]}
+             'server': [('Tools', 'stub-tools')], 'web': [('SiteFiles', 'stub-site')], 'builder': [('Stub', 'stub-builder')]}
 VALUES = {'Suffix': '0123456789ab', 'Zones': 'a c', 'Nat': "'no'", 'ServerId': 'i-0123456789abcdef0', 'ToolsBucket': 'stub-tools', 'SiteBucket': 'stub-site',
           'AvatarsBucket': 'archi-avatars-0123456789ab', 'WorksBucket': 'archi-works-0123456789ab', 'SiteId': 'E1', 'DatabaseAddress': 'db.example.com', 'DatabaseId': 'stub-database',
           'SiteAddress': 'https://site.example.com', 'PicturesAddress': 'https://pictures.example.com', 'VpcId': 'vpc-0123456789abcdef0'}
@@ -16,7 +16,7 @@ for part, buckets in RESOURCES.items():
     path = f'{sys.argv[1]}/{part}.yaml'
     with open(path, encoding='utf-8') as f:
         text = f.read()
-    head = re.sub(r'AWS::EC2::(AvailabilityZone::Name|Image::Id)', 'String', text[:min(text.index('\nResources:'), text.index('\nConditions:'))])
+    head = re.sub(r'AWS::EC2::(AvailabilityZone::Name|Image::Id)', 'String', re.split(r'\n(?:Resources|Conditions):', text)[0])
     names = re.findall(r'^  (\w+):', text[text.index('\nOutputs:'):], re.M)
     if part == 'data':
         repo = '  Images: {Type: AWS::ECR::Repository, Properties: {RepositoryName: archi-tinder-api}}\n'

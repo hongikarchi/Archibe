@@ -4,12 +4,14 @@
 #   ./archi.sh status
 #   ./archi.sh up   network|data|server|web|all      all = everything, with empty databases, up to a site that
 #                                                    answers. Never asks Neon for anything. `up network nat`: see RUN.md
-#   ./archi.sh down network|data|server|web          the undo: deletes the stack
+#   ./archi.sh up   builder                          lets GitHub bring the API's image to AWS (RUN.md, section 8)
+#   ./archi.sh down network|data|server|web|builder  the undo: deletes the stack
 #   ./archi.sh protect                               from here on `down` needs a longer answer. Before the first real copy
 #   ./archi.sh server COMMAND                        the commands listed in server/server.sh
 #   ./archi.sh server migrate plan|apply [COMMIT]    the database changes that are due; apply asks, takes a snapshot, then makes them
 #   ./archi.sh deploy-api  [back | COMMIT]           without COMMIT: origin/main, as GitHub has it now
-#   ./archi.sh deploy-api push [COMMIT]              only builds the image and brings it to AWS: nothing live changes
+#   ./archi.sh deploy-api push [COMMIT]              only builds the image and brings it to AWS: nothing live changes.
+#                                                    GitHub builds a commit it has; Docker on this PC any other
 #   ./archi.sh deploy-site [back | COMMIT]
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -129,7 +131,7 @@ check() {
     else bad "PostgreSQL 17.12 on db.t4g.small cannot be ordered ($(tail -1 <<<"$answer")). Versions offered now:
       aws rds describe-db-engine-versions --engine postgres --query 'DBEngineVersions[].EngineVersion' --profile archi"; fi
 
-    if docker info >/dev/null 2>&1; then good 'Docker, for building the API'; else bad 'Docker is not running'; fi
+    if docker info >/dev/null 2>&1; then good 'Docker, for building the API'; else echo '?     Docker is not running: a commit that is not on GitHub cannot be built'; fi
     if npm --version >/dev/null; then good 'npm, for building the site'; else bad 'npm is missing'; fi
     echo
     [ $problems = 0 ] || die "$problems thing(s) marked FIX above"
@@ -237,6 +239,7 @@ up_web() {
     echo "site      $(output web SiteAddress)      this address goes into the Google console now"
     echo "pictures  $(output web PicturesAddress)"
 }
+up_builder() { deploy builder; }
 up_all() {
     local data image
     ask_budget
@@ -395,6 +398,23 @@ new_folder() {   # Docker and others are Windows programs under Git Bash: they t
 cleanup() { [ -z "$WORKDIR" ] || rm -rf "$WORKDIR"; WORKDIR=; }
 trap cleanup EXIT
 
+image_there() { aws ecr describe-images --repository-name archi-tinder-api --image-ids "imageTag=${commit:0:12}" >/dev/null 2>&1; }
+github_can() {   # a commit it does not have stays here: a repair may have to be live before everyone can read it
+    [ -n "$(git branch -r --contains "$commit")" ] && git cat-file -e "$commit:.github/workflows/api-image.yml" 2>/dev/null &&
+        [[ $(stack_status builder) == *_COMPLETE ]]
+}
+github_builds() {
+    local tag=refs/tags/image-${commit:0:12} began=$SECONDS
+    echo "$(date +%T) GitHub builds the image: a few minutes"
+    git push -q origin ":$tag" 2>/dev/null || true   # one that a failed build left behind
+    git push -q origin "$commit:$tag"
+    until image_there; do
+        [ $((SECONDS - began)) -lt 1200 ] || die 'the image did not come. See the run "API image" under Actions on GitHub, then the same command again'
+        sleep 5
+    done
+    git push -q origin ":$tag" 2>/dev/null || true
+    echo "$(date +%T) the image is there"
+}
 push_image() {   # commit. Leaves the image's address in $image of whoever calls
     local registry try
     named "${1-}"
@@ -405,8 +425,9 @@ push_image() {   # commit. Leaves the image's address in $image of whoever calls
         [ "$try" -lt 60 ] || die 'the image repository is not there: ./archi.sh up data'
         sleep 5
     done
-    if aws ecr describe-images --repository-name archi-tinder-api --image-ids "imageTag=${commit:0:12}" >/dev/null 2>&1; then return; fi
+    if image_there; then return; fi
     git cat-file -e "$commit:backend/Dockerfile.aws" 2>/dev/null || die 'this commit is older than the move to AWS: it has no backend/Dockerfile.aws'
+    if github_can; then github_builds; return; fi
     WORKDIR=$(new_folder)
     trap cleanup EXIT   # again, because in `up all` this runs in the background, where the outer one does not count
     git -C .. archive "$commit" backend | tar -xf - -C "$WORKDIR"   # only what is committed: no .env
@@ -485,8 +506,8 @@ deploy_site() {
 one_of() { [[ " network data server web $2 " == *" ${1:-none} "* ]] || die "which part? network data server web $2"; }
 case ${1-} in
 check | status | protect) who "$1"; "$1" ;;
-up) one_of "${2-}" all; who up; "up_$2" "${@:3}" ;;
-down) one_of "${2-}" ''; who down; down "$2" ;;
+up) one_of "${2-}" 'builder all'; who up; "up_$2" "${@:3}" ;;
+down) one_of "${2-}" builder; who down; down "$2" ;;
 server) [ -n "${2-}" ] || die 'which command? See server/server.sh'; who server; server "${@:2}" ;;
 deploy-api) who deploy; deploy_api "${@:2}" ;;
 deploy-site) who deploy; deploy_site "${2-}" ;;

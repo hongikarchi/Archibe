@@ -12,7 +12,7 @@ Each needs its own yes.
 ## 1. The new side, with empty databases
 
 Needs: `aws login --profile archi` as the IAM user (a session lasts at most 12 hours; a command that finds it over says so and can be
-given again), Docker Desktop running, npm. The API and the site are built from `origin/main`, or from a commit named on the command line.
+given again), npm, and Docker Desktop for a commit that GitHub does not build (section 8). The API and the site are built from `origin/main`, or from a commit named on the command line.
 
 | # | Command | Good when it ends with | min |
 |---|---|---|---|
@@ -132,9 +132,9 @@ What runs on the server is the last **commit** on this PC, not the files as they
 
 ## 7. From a Mac
 
-Not yet tried on a real Mac (2026-12-28): the flow tests pass with a Mac's old bash and BSD tools, but sign-in, image build and site build there are still to be seen (#576).
+Not yet tried on a real Mac (2026-12-28): the flow tests pass with a Mac's old bash and BSD tools, but sign-in and site build there are still to be seen (#576).
 
-`archi.sh` needs nothing from Homebrew. These have to be there: git (`xcode-select --install`), Docker Desktop, running, Node.js 22 with npm,
+`archi.sh` needs nothing from Homebrew. These have to be there: git (`xcode-select --install`), Node.js 22 with npm,
 and a current AWS CLI 2, one that knows `aws login`. `raw_upload.py`, which no release needs, also wants [uv](https://docs.astral.sh/uv/).
 
 Once per Mac, and the second line again when a session is over:
@@ -150,3 +150,23 @@ aws sts get-caller-identity --profile archi --query Account --output text | sed 
 `~/.archi-aws/account` holds the account number and the region. `archi.sh` refuses every other account, so make the file only while signed
 in to ours, and never commit it. `./archi.sh check` makes it too, but **`check` is not read-only**: when it has no trial noted in
 `~/.archi-aws/probe`, it makes a switched-off CloudFront distribution, which the next `check` deletes.
+
+Docker is not needed there: GitHub builds the image (section 8).
+
+## 8. Who builds the API's image
+
+`archi.sh` asks for the image of one commit. If AWS has it, nothing is built. Otherwise GitHub builds it when the commit is on a branch
+there and holds [api-image.yml](../.github/workflows/api-image.yml): `archi.sh` sets the tag `image-<first 12 of the commit>`, waits for
+the image, and takes the tag away again. Any other commit is built here, with Docker: one older than that file, or one that is not on GitHub.
+
+GitHub only brings images. Putting one on the server stays with `archi.sh` and the AWS sign-in of whoever runs it.
+
+Set up once, by an admin of the repository:
+
+| What | How | Why |
+|---|---|---|
+| the role in AWS | `./archi.sh up builder` | GitHub gets in without a stored key, and only to this one image store |
+| the environment `api-image` | Settings, Environments: only tags `image-*`; secret `AWS_ROLE_ARN` = the output `RoleArn` of the stack `archi-builder` | no other branch or workflow run gets the role |
+| the tag rule `image-*` | Settings, Rules: only repository admins create, change or delete such tags | nobody else can start it |
+
+If the repository is renamed or moved, GitHub signs it under another name: change `Subject` in [builder.yaml](builder.yaml).

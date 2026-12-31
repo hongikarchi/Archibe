@@ -57,13 +57,10 @@ class TestProjectRecommendations:
         assert resp.status_code == 200
         assert resp.json() == {'predicted_like_images': _CARDS}
 
-    def test_anonymous_public_board_gets_cards(self, api_client, user_profile):
+    def test_anonymous_public_board_refused(self, api_client, user_profile):
         project = _project(user_profile, visibility='public')
         _session(project, user_profile)
-        with patch(_BUILD, return_value=(_CARDS, [], None, None)):
-            resp = api_client.get(_url(project.project_id))
-        assert resp.status_code == 200
-        assert resp.json() == {'predicted_like_images': _CARDS}
+        assert api_client.get(_url(project.project_id)).status_code == 401
 
     def test_non_owner_temp_public_board_404(self, other_auth_client, user_profile):
         project = Project.objects.create(
@@ -82,7 +79,7 @@ class TestProjectRecommendations:
         assert resp.json() == unknown.json() == {'detail': 'Not found'}
         build.assert_not_called()
 
-    def test_anonymous_private_temp_unknown_identical_404(self, api_client, user_profile):
+    def test_anonymous_private_temp_unknown_identical_401(self, api_client, user_profile):
         private = _project(user_profile, visibility='private')
         temp = _project(user_profile)
         Project.objects.filter(pk=temp.pk).update(is_temp=True)
@@ -91,7 +88,7 @@ class TestProjectRecommendations:
             api_client.get(_url(temp.project_id)),
             api_client.get(_url(uuid.uuid4())),
         ]
-        assert [r.status_code for r in resps] == [404, 404, 404]
+        assert [r.status_code for r in resps] == [401, 401, 401]
         assert resps[0].json() == resps[1].json() == resps[2].json()
 
     def test_unknown_project_404(self, auth_client):

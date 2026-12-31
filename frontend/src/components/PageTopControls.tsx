@@ -16,8 +16,9 @@ import styles from './PageTopControls.module.css'
 /**
  * PageTopControls — the fixed top bar (DESIGN.md §3.2, "Top bar exception").
  * LEFT rail = [`leading` (back), refresh, `trailing` (own-profile settings)],
- * the centre is left to PageLogoHeader's wordmark, RIGHT rail = notification
- * bell with unread badge (hidden on /notifications itself).
+ * the centre is left to PageLogoHeader's wordmark, RIGHT rail = [`beforeBell`
+ * (own-profile share), notification bell with unread badge (hidden on
+ * /notifications itself)].
  *
  * Refresh is a soft one (MainLayout remounts the current route, no reload) and
  * passes the Discovery leave guard. `onRefresh` replaces both: the page
@@ -36,6 +37,7 @@ import styles from './PageTopControls.module.css'
 interface PageTopControlsProps {
   leading?: ReactNode
   trailing?: ReactNode
+  beforeBell?: ReactNode
   refresh?: boolean
   onRefresh?: () => void
   confirmRefresh?: boolean
@@ -46,7 +48,7 @@ interface PageTopControlsProps {
 }
 
 export default function PageTopControls({
-  leading = null, trailing = null, refresh = true, onRefresh, confirmRefresh = false, refreshDisabled = false,
+  leading = null, trailing = null, beforeBell = null, refresh = true, onRefresh, confirmRefresh = false, refreshDisabled = false,
   showPreferences = false, band = false, onTint = false,
 }: PageTopControlsProps) {
   const pageRefresh = useContext(PageRefreshContext)
@@ -152,6 +154,7 @@ export default function PageTopControls({
         className={railClass}
         style={showPreferences ? pillRightRailStyle : rightRailStyle}
       >
+      {!showPreferences && beforeBell}
       {showPreferences ? (
         <SegmentedControl
           as="radio"

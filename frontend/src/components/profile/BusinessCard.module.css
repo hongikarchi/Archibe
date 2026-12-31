@@ -1,0 +1,204 @@
+/*
+ * BusinessCard.module.css — DESIGN.md §8.17. 306x500, smaller when the screen is
+ * low: 205px is what the rest of the sheet takes. Never under 230px wide, which
+ * keeps the QR code at 150px (a lower screen scrolls the sheet).
+ */
+.slot {
+  width: min(306px, 100%, max(230px, calc((100vh - 205px - env(safe-area-inset-bottom, 0px)) * 0.612)));
+  width: min(306px, 100%, max(230px, calc((100dvh - 205px - env(safe-area-inset-bottom, 0px)) * 0.612)));
+  aspect-ratio: 306 / 500;
+  margin: 12px auto 0;
+  perspective: 1200px;
+  container-type: inline-size;
+}
+
+@media (min-width: 769px) {
+  /* Centred dialog: the backdrop padding comes off the height too. */
+  .slot {
+    width: min(306px, 100%, max(230px, calc((100vh - 225px) * 0.612)));
+    width: min(306px, 100%, max(230px, calc((100dvh - 225px) * 0.612)));
+  }
+}
+
+.card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform var(--motion-flip) var(--motion-ease);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 3px;
+}
+
+.flipped {
+  transform: rotateY(180deg);
+}
+
+/* The side turned away is also hidden from screen readers, half way through. */
+.face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  visibility: visible;
+  transition: visibility 0s linear calc(var(--motion-flip) / 2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.away {
+  visibility: hidden;
+}
+
+/* Sky left free above the arch for the wordmark. */
+.scene {
+  padding-top: 40px;
+}
+
+.wordmark {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  color: var(--scene-ink);
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-semibold);
+  line-height: 24px;
+}
+
+.plate {
+  margin: 0 12px 12px;
+  padding: 16px 18px 17px;
+  border-radius: var(--radius-md);
+  background: var(--scene-plate);
+  color: var(--scene-ink);
+  text-align: left;
+}
+
+.name,
+.role,
+.type {
+  display: block;
+}
+
+.name {
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 1.27;
+}
+
+.nameLong {
+  font-size: var(--fs-title);
+}
+
+.role {
+  margin-top: 2px;
+  font-size: var(--fs-emphasis);
+  line-height: 24px;
+}
+
+.type {
+  color: var(--scene-muted);
+  font-size: var(--fs-body);
+  line-height: 21px;
+}
+
+.back {
+  /* The QR panel is white and the code dark in every theme, so cameras read it. */
+  --qr-white: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 16px 18px;
+  transform: rotateY(180deg);
+  background: var(--accent-1-fill);
+  color: var(--qr-white);
+  text-align: center;
+}
+
+.call {
+  font-family: var(--font-family-title);
+  font-size: var(--fs-title);
+  line-height: 31px;
+  white-space: pre-line;
+}
+
+.perch {
+  position: relative;
+  flex: 1;
+  align-self: stretch;
+  min-height: 0;
+}
+
+.perched {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* The padding is the quiet zone around the code. */
+.qr {
+  position: relative;
+  display: block;
+  flex: none;
+  width: max(184px, 75cqw);
+  aspect-ratio: 1;
+  padding: 17px;
+  border-radius: var(--radius-md);
+  background: var(--qr-white);
+}
+
+.qr > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.backName {
+  margin-top: 10px;
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-bold);
+  line-height: 26px;
+}
+
+.backNameLong {
+  font-size: var(--fs-emphasis);
+}
+
+.host {
+  font-size: var(--fs-body);
+  line-height: 21px;
+}
+
+/* The narrowest card: the sentence in the body font, so the back still fits. */
+@container (max-width: 250px) {
+  .back {
+    padding-top: 16px;
+    padding-bottom: 12px;
+  }
+
+  .call {
+    font-family: var(--font-family);
+    font-size: var(--fs-emphasis);
+    font-weight: var(--fw-bold);
+    line-height: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .face {
+    transition: none;
+  }
+}

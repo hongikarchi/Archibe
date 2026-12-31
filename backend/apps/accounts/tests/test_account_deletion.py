@@ -449,9 +449,11 @@ class TestAfterwards:
         me, other = account('me'), account('other')
         UserFollow.objects.create(follower=me, following=other)
         url = f'/api/v1/users/{other.user_id}/'
-        assert APIClient().get(url).data['follower_count'] == 1
+        viewer = APIClient()  # logged-out callers always get 0
+        viewer.force_authenticate(other.user)
+        assert viewer.get(url).data['follower_count'] == 1
         delete(me, django_capture_on_commit_callbacks)
-        assert APIClient().get(url).data['follower_count'] == 0
+        assert viewer.get(url).data['follower_count'] == 0
 
 
 @pytest.mark.django_db

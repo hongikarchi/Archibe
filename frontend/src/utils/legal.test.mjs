@@ -52,10 +52,14 @@ test('deletion purges everything about the person and keeps device preferences',
     ['archithon_access', 'archithon_projects_7', 'archithon_assessment_7', '__debugMode'])
 })
 
-test('only the two documents are public paths', () => {
+test('public paths are the two documents and numeric profiles', () => {
   assert.equal(isPublicPath('/terms'), true)
   assert.equal(isPublicPath('/privacy/'), true)
   assert.equal(isPublicPath('/settings'), false)
+  assert.equal(isPublicPath('/user/12'), true)
+  assert.equal(isPublicPath('/user/12/'), true)
+  assert.equal(isPublicPath('/user/me'), false)
+  assert.equal(isPublicPath('/user/1/x'), false)
 })
 
 test('a deleted participant is shown as a deleted user', () => {

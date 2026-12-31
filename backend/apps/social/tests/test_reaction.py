@@ -6,7 +6,7 @@ Coverage:
                                      private owner 201, nonexistent project 404
   TestReactionDelete         (4)  -- 204 + count decrement, not reacted 404,
                                      private non-owner 403, project 404
-  TestIsReactedInjection     (4)  -- anon (false), auth+reacted (true),
+  TestIsReactedInjection     (4)  -- anon (401), auth+reacted (true),
                                      auth+not-reacted (false), owner of private (true)
   TestReactionModel          (2)  -- unique_together enforced, str representation
   TestReactionEdgeCases      (4)  -- project cascade delete, user cascade (counter decrement),
@@ -215,16 +215,13 @@ class TestReactionDelete:
 class TestIsReactedInjection:
 
     @pytest.mark.django_db
-    def test_is_reacted_false_for_unauthenticated(self, user_b, anon_client):
-        """GET /projects/{public}/ without auth → is_reacted: false."""
+    def test_detail_refused_for_unauthenticated(self, user_b, anon_client):
+        """GET /projects/{public}/ without auth → 401."""
         _, b_profile = user_b
         project = _make_public_project(b_profile)
 
         response = anon_client.get(_project_url(project.project_id))
-        assert response.status_code == 200
-        data = response.json()
-        assert 'is_reacted' in data
-        assert data['is_reacted'] is False
+        assert response.status_code == 401
 
     @pytest.mark.django_db
     def test_is_reacted_true_after_reacting(self, user_a, user_b, auth_client_a):
@@ -402,7 +399,8 @@ class TestReactorsList:
         response = auth_client_a.post(_react_url(project.project_id))
         assert response.status_code == 201
 
-        response = anon_client.get(_reactors_url(project.project_id))
+        assert anon_client.get(_reactors_url(project.project_id)).status_code == 401
+        response = auth_client_a.get(_reactors_url(project.project_id))
         assert response.status_code == 200
         data = response.json()
         assert len(data['results']) == 1
@@ -436,10 +434,10 @@ class TestReactorsList:
         assert response.json()['detail'] == 'Forbidden'
 
     @pytest.mark.django_db
-    def test_reactors_list_nonexistent_project_returns_404(self, anon_client):
+    def test_reactors_list_nonexistent_project_returns_404(self, auth_client_a):
         """GET reactors for a non-existent project UUID returns 404."""
         fake_id = '00000000-0000-0000-0000-000000000000'
-        response = anon_client.get(_reactors_url(fake_id))
+        response = auth_client_a.get(_reactors_url(fake_id))
         assert response.status_code == 404
 
 

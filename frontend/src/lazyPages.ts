@@ -49,6 +49,7 @@ export const SwipePage = lazyPage(loadSwipePage)
 export const LoginPage = lazyPage(() => import('./pages/LoginPage.tsx'))
 export const TasteStartPage = lazyPage(loadTasteStartPage)
 export const UserProfilePage = lazyPage(loadUserProfilePage)
+export const PublicProfilePage = lazyPage(() => import('./pages/PublicProfilePage.tsx'))
 export const ResultsPage = lazyPage(loadResultsPage)
 export const BuildingDetailPage = lazyPage(() => import('./pages/BuildingDetailPage.tsx'))
 // /board/:boardId chooser: persona-report page when the board has a report, else BoardDetailPage.

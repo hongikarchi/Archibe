@@ -79,10 +79,12 @@ class TestLikesAfterReportRename:
         assert _liked(board) == ['bld_000001', 'bld_000002']
         assert Project.objects.filter(user=user_profile).count() == 1
 
-    def test_viewers_do_not_learn_where_the_board_came_from(self, auth_client, user_profile):
+    def test_viewers_do_not_learn_where_the_board_came_from(self, auth_client, user_profile, other_profile):
         draft_id = _like(auth_client, 'bld_000001')['draft_id']
         _report(auth_client, draft_id, FIRST)
-        seen = APIClient().get(f'/api/v1/projects/{draft_id}/').json()['final_report']
+        viewer = APIClient()
+        viewer.force_authenticate(other_profile.user)
+        seen = viewer.get(f'/api/v1/projects/{draft_id}/').json()['final_report']
         assert seen == FIRST
 
 

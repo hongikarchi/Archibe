@@ -20,6 +20,7 @@ import PageTopControls from '../components/PageTopControls.tsx'
 import PasswordInput from '../components/PasswordInput.tsx'
 import { hasGoogleLogin, idLoginErrorKey, shouldPromptGoogleLink, socialLoginErrorKey } from '../utils/loginFlow.ts'
 import { useTranslation } from '../i18n/index.ts'
+import { clearReturn } from '../utils/loginReturn.ts'
 import { paperFaceStyle, inkGhostStyle, inkPrimaryStyle, paperInputStyle, baseLabelStyle } from '../components/cardLanguage.ts'
 
 export default function LoginPage({ onLogin }) {
@@ -37,6 +38,12 @@ export default function LoginPage({ onLogin }) {
   // Set by App right after an account deletion; shown once.
   const [deleted] = useState(() => sessionStorage.getItem('archithon_account_deleted') === '1')
   useEffect(() => { sessionStorage.removeItem('archithon_account_deleted') }, [])
+
+  // A remembered "go back there" counts only when the public profile (or a failed
+  // Kakao round trip) brought the person here.
+  useEffect(() => {
+    if (!location.state?.keepReturn && !location.state?.errorKey) clearReturn()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const googleConfigured = hasGoogleLogin(import.meta.env.VITE_GOOGLE_CLIENT_ID)
   const isBusy           = loading !== null

@@ -17,9 +17,12 @@ from apps.recommendation.board_items import build_board_items
 
 from ..models import PersonalityProfile, UserProfile
 from ..serializers import UserSerializer, UserProfileSerializer, UserProfileSelfUpdateSerializer
-from ..throttling import AvatarUploadThrottle
+from ..throttling import AvatarUploadThrottle, ProfileViewThrottle
 
 logger = logging.getLogger('apps.accounts')
+
+# Highest boards_page served; larger values are clamped (huge offsets, cache keys).
+_MAX_BOARDS_PAGE = 1000
 
 
 # -- User Profile (Phase 13 PROF2 + BOARD1) --------------------------------
@@ -50,7 +53,7 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
 
     # Clamp pagination params
     page_size = min(max(1, page_size), 50)
-    page = max(1, page)
+    page = min(max(1, page), _MAX_BOARDS_PAGE)
 
     # v3.2: discovery draft boards (name prefix 'discovery_') are now visible on
     # the profile — they are normal boards and must appear in the board list.
@@ -99,12 +102,22 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
 class UserProfileDetailView(APIView):
     """GET /api/v1/users/{user_id}/ — public UserProfile detail.
 
-    Per spec §1.3: profile data is public-readable. Privacy of individual fields
-    (e.g. email visibility) is a UI presentation concern, NOT API gating, in v0.
+    Any logged-in caller gets the full profile. A caller without an account (the
+    page behind the business-card QR code) gets the same keys, but only name
+    (display_name, handle), photo, role + affiliation (role, onboarding_role,
+    affiliation), personality type_code (discovery_opt_in owners only) and public
+    boards carry values; bio, mbti, external_links and persona_summary are empty,
+    the follower/following/saved_studios counts are 0 and the axis values are
+    left out.
+
+    404 for every caller when the owner's account is deactivated, and for callers
+    without an account when the owner has not accepted the terms. Callers without
+    an account are limited per IP (ProfileViewThrottle).
 
     boards[] — BOARD1: non-owner sees public projects only; owner sees all.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [ProfileViewThrottle]
 
     def get(self, request, user_id):
         from apps.recommendation.caches import (
@@ -112,8 +125,13 @@ class UserProfileDetailView(APIView):
             PROFILE_DETAIL_TTL,
         )
 
-        profile = get_object_or_404(UserProfile, user__id=user_id)
-        requester_profile = getattr(request.user, 'profile', None) if request.user.is_authenticated else None
+        logged_out = not request.user.is_authenticated
+        visible = UserProfile.objects.select_related('user').filter(user__is_active=True)
+        if logged_out:
+            visible = visible.filter(consent_accepted_at__isnull=False)
+        # Before the cache read, so a cached payload never outlives visibility.
+        profile = get_object_or_404(visible, user__id=user_id)
+        requester_profile = None if logged_out else getattr(request.user, 'profile', None)
         is_owner = requester_profile and requester_profile.pk == profile.pk
         try:
             page = int(request.query_params.get("boards_page", 1))
@@ -123,13 +141,22 @@ class UserProfileDetailView(APIView):
             page_size = int(request.query_params.get("boards_page_size", 12))
         except (TypeError, ValueError):
             page_size = 12
+        # Clamp before the cache key, so out-of-range values share an entry.
+        page = min(max(1, page), _MAX_BOARDS_PAGE)
+        page_size = min(max(1, page_size), 50)
 
         # Response-level cache: key includes viewer identity + pagination params
-        # so owner/non-owner payloads (boards visibility) and pagination state
-        # are never mixed. Version-based invalidation bumps the version key on
-        # any profile mutation, rendering old entries unreachable without explicit
+        # so logged-out (trimmed), owner and non-owner payloads and pagination
+        # state are never mixed. Version-based invalidation bumps the version key
+        # on any profile mutation, rendering old entries unreachable without explicit
         # delete_pattern (which LocMemCache doesn't support).
-        requester_id_for_cache = str(requester_profile.id) if requester_profile else 'anon'
+        if logged_out:
+            requester_id_for_cache = 'anon'
+        elif requester_profile:
+            requester_id_for_cache = str(requester_profile.id)
+        else:
+            # Logged in without a profile: full payload, so never the 'anon' entry.
+            requester_id_for_cache = f'user{request.user.id}'
         cache_key = get_user_profile_detail_cache_key(
             user_id, requester_id_for_cache, page, page_size
         )
@@ -137,12 +164,12 @@ class UserProfileDetailView(APIView):
         if cached_payload is not None:
             return Response(cached_payload)
 
-        data = UserProfileSerializer(profile).data
+        data = UserProfileSerializer(profile, context={'logged_out': logged_out}).data
         # SNS-FOLLOW-1: COUNT(*) follow counts, detail view only (no N+1 in lists).
         # Cached with the payload; follow/unfollow/block evict this user's entries.
         from apps.social import services as social_services
-        data['follower_count'] = social_services.follower_count(profile)
-        data['following_count'] = social_services.following_count(profile)
+        data['follower_count'] = 0 if logged_out else social_services.follower_count(profile)
+        data['following_count'] = 0 if logged_out else social_services.following_count(profile)
         data['boards'] = _build_boards_field(profile, is_owner, page=page, page_size=page_size)
 
         # Personality field: all 5 axes included — axis_5 (bonus) is needed for
@@ -150,10 +177,13 @@ class UserProfileDetailView(APIView):
         # FULL-PRIVACY-1: non-owner viewers only see this when the profile
         # owner has discovery_opt_in=True; the owner always sees their own
         # personality regardless of the toggle (it's a public-visibility
-        # switch, not a self-visibility one).
+        # switch, not a self-visibility one). Logged-out callers get the type
+        # name only, no axis values.
         try:
             p = profile.personality
-            if is_owner or p.discovery_opt_in:
+            if logged_out and p.discovery_opt_in:
+                data['personality'] = {'type_code': p.type_code}
+            elif is_owner or p.discovery_opt_in:
                 data['personality'] = {
                     'axis_1': p.axis_1,
                     'axis_2': p.axis_2,

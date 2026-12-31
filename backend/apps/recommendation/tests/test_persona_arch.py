@@ -220,14 +220,14 @@ class TestResponses:
         assert resp.json()['persona_arch'] is None
         assert Project.objects.get(pk=resp.json()['project_id']).persona_arch is None
 
-    def test_viewers_get_it(self, api_client, user_profile):
+    def test_viewers_get_it(self, other_auth_client, user_profile):
         board = _board(user_profile, final_report=REPORT, persona_arch=STORED)
-        detail = api_client.get(f'/api/v1/projects/{board.project_id}/').json()
+        detail = other_auth_client.get(f'/api/v1/projects/{board.project_id}/').json()
         assert detail['persona_arch'] == STORED
-        public = api_client.get(f'/api/v1/users/{user_profile.user.id}/projects/').json()
+        public = other_auth_client.get(f'/api/v1/users/{user_profile.user.id}/projects/').json()
         assert public['results'][0]['persona_arch'] == STORED
         with patch(THUMBS, return_value=[]):
-            profile = api_client.get(f'/api/v1/users/{user_profile.user.id}/').json()
+            profile = other_auth_client.get(f'/api/v1/users/{user_profile.user.id}/').json()
         assert profile['boards']['items'][0]['persona_arch'] == STORED
 
     def test_liked_boards_and_people_feed(self, auth_client, user_profile, other_profile):

@@ -38,7 +38,7 @@ const ko = (): LegalDoc => ({
     },
     {
       title: '2. 다른 이용자에게 보이는 정보',
-      body: ['아이디, 프로필, 팔로우 관계, 공개 작업은 다른 이용자가 볼 수 있습니다. 보드는 처음에 공개로 저장되며 보드에서 비공개로 바꿀 수 있습니다. 성향 검사를 하면 다른 이용자 추천에 나타날 수 있으며 설정 > 계정에서 끌 수 있습니다.'],
+      body: ['아이디, 프로필, 팔로우 관계, 공개 작업은 다른 이용자가 볼 수 있습니다. 보드는 처음에 공개로 저장되며 보드에서 비공개로 바꿀 수 있습니다. 성향 검사를 하면 다른 이용자 추천에 나타날 수 있으며 설정 > 계정에서 끌 수 있습니다. 로그인하지 않은 사람도 프로필 주소나 명함의 QR 코드로 아이디, 프로필 사진, 역할과 소속, 성향 유형, 공개한 보드를 볼 수 있습니다. 설정 > 계정에서 "발견 피드 노출"을 끄면 성향 유형은 보이지 않습니다.'],
     },
     {
       title: '3. 보관 기간과 삭제',
@@ -159,7 +159,7 @@ const en = (): LegalDoc => ({
     },
     {
       title: '2. What other users can see',
-      body: ['Other users can see your ID, profile, follows and published work. Boards are saved as public at first; you can make each one private. If you take the personality assessment, you can appear in suggestions to other users; you can turn this off in Settings > Account.'],
+      body: ['Other users can see your ID, profile, follows and published work. Boards are saved as public at first; you can make each one private. If you take the personality assessment, you can appear in suggestions to other users; you can turn this off in Settings > Account. People who are not logged in can also see your ID, photo, role and affiliation, personality type and public boards through your profile address or business card QR code. The type is hidden when you turn off "Show me in discovery" in Settings > Account.'],
     },
     {
       title: '3. How long we keep it',

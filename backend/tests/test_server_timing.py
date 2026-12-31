@@ -139,12 +139,12 @@ def test_real_api_response_carries_header(api_client):
 
 
 @pytest.mark.django_db
-def test_cross_origin_429_exposes_retry_after(api_client):
+def test_cross_origin_429_exposes_retry_after(auth_client):
     from django.conf import settings
     from apps.recommendation.throttles import ProjectRecommendationsThrottle
     with patch.object(ProjectRecommendationsThrottle, 'allow_request', return_value=False), \
             patch.object(ProjectRecommendationsThrottle, 'wait', return_value=30):
-        resp = api_client.get(
+        resp = auth_client.get(
             '/api/v1/projects/00000000-0000-0000-0000-000000000000/recommendations/',
             HTTP_ORIGIN=settings.CORS_ALLOWED_ORIGINS[0],
         )

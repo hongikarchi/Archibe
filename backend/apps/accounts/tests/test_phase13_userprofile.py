@@ -13,6 +13,7 @@ Coverage:
 """
 import pytest
 from django.contrib.auth.models import User
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -29,7 +30,9 @@ def user_and_profile(db):
     user = User.objects.create_user(
         username='profuser', email='prof@example.com', password='pass123',
     )
-    profile = UserProfile.objects.create(user=user, display_name='Prof User')
+    profile = UserProfile.objects.create(
+        user=user, display_name='Prof User', consent_accepted_at=timezone.now(),
+    )
     return user, profile
 
 

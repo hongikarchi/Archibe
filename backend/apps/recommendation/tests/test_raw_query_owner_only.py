@@ -36,7 +36,7 @@ def _viewer():
 @pytest.mark.parametrize('order', ['owner-first', 'others-first'])
 def test_detail_and_its_cache(board, order):
     url = f'/api/v1/projects/{board.project_id}/'
-    viewers = [(board.user.user, TYPED), (_viewer(), None), (None, None)]
+    viewers = [(board.user.user, TYPED), (_viewer(), None)]
     if order == 'others-first':
         viewers.reverse()
     for user, expected in viewers * 2:  # the second round is served from the cache
@@ -47,5 +47,5 @@ def test_detail_and_its_cache(board, order):
 
 def test_public_list(board):
     url = f'/api/v1/users/{board.user.user.id}/projects/'
-    for user, expected in ((board.user.user, TYPED), (_viewer(), None), (None, None)):
+    for user, expected in ((board.user.user, TYPED), (_viewer(), None)):
         assert [p['raw_query'] for p in _client(user).get(url).json()['results']] == [expected]

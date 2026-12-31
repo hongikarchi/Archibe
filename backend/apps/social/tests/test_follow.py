@@ -391,9 +391,9 @@ class TestProfileCounts:
         ca.delete(url(bob))
         assert c.get(f'/api/v1/users/{bob[0].id}/').data['follower_count'] == 0
 
-    def test_counts_present_when_flag_off(self, settings, bob):
+    def test_counts_present_when_flag_off(self, settings, ca, bob):
         settings.FOLLOW_ENABLED = False
-        r = APIClient().get(f'/api/v1/users/{bob[0].id}/')
+        r = ca.get(f'/api/v1/users/{bob[0].id}/')
         assert r.status_code == 200
         assert r.data['follower_count'] == 0
 

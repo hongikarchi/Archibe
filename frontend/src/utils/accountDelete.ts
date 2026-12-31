@@ -1,7 +1,7 @@
 /** Pure parts of account deletion (components/DeleteAccountModal, App). */
 
 /** Device preferences that are not about the person and survive a deletion. */
-const KEPT_KEYS = ['archithon_language', 'archithon_theme', 'archithon_font']
+const KEPT_KEYS = ['archithon_language', 'archithon_theme']
 
 /** localStorage keys to remove once the account is gone. */
 export function localKeysToPurge(keys: string[]): string[] {

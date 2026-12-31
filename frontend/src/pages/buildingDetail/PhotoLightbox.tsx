@@ -78,7 +78,7 @@ export default function PhotoLightbox({ images, activeIndex, onClose, onNavigate
   }
 
   const btnStyle = {
-    width: 44, height: 44, borderRadius: 'var(--radius-md)',
+    width: 44, height: 44, borderRadius: 'var(--radius-pill)',
     border: '1px solid rgba(255,255,255,0.15)',
     background: 'var(--color-scrim-soft)',
     backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)',

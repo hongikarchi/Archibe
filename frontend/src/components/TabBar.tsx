@@ -8,28 +8,10 @@ import { useUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
 import { useMessagingEnabled } from '../hooks/useMessagingFeature.ts'
 
 /*
- * TAB_ICONS — { outline, active } SVG pair per tab.
- *
- * UI-CONSISTENCY-B Phase 2a decision log #5 (2026-09-26): Instagram-style
- * icon-only bar — inactive = outline (stroke 2), active = filled variant.
- * Icon size 24 (DESIGN.md §7.1).
- *
- * Superseded in part by decision log #5b (Phase 2c, same date): the bar is
- * now a floating glass capsule, and the active tab gets a rounded pill
- * highlight (`--tabbar-active-bg`) behind the filled icon — see the `<nav>` /
- * pill-`<span>` markup below. The "no color pill / no underline" clause above
- * described the flat Phase 2a bar and no longer applies.
- *
- * `active` variants reuse the exact same path geometry as `outline`
- * wherever a shape is already closed (rects, circles) or trivially
- * closeable (the single-person `profile` body arc, closed with a straight
- * bottom edge: the outline path already ends in `v2`, the active path just
- * appends `z`). This deliberately avoids hand-authoring new bezier/arc
- * geometry that can't be visually verified in this environment (no running
- * browser for this change) — see the front-maker report for `social`'s
- * compromise: its two secondary/background-person arcs stay thin strokes
- * even in the active state rather than force-filling an open arc, which
- * would render as a stray wedge instead of a body shape.
+ * TAB_ICONS — { outline, active } SVG pair per tab, size 24 (DESIGN.md §7.1).
+ * Inactive = outline (stroke 2), active = filled variant of the same geometry.
+ * `social` keeps the two background-person arcs as strokes when active:
+ * filling an open arc would render a stray wedge.
  */
 // Bubble outlines for the `messages` tab icon (24 box).
 const MSG_BACK = 'M11 3h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-.5l.5 3-4-3H11a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'
@@ -95,7 +77,7 @@ const TAB_ICONS: Record<string, { outline: React.ReactElement; active: React.Rea
   // same pair as the former profile message pill (back bubble top-right with a
   // bottom-right tail, front bubble bottom-left with a bottom-left tail),
   // redrawn on the 24 box. The back bubble is masked around the front one so
-  // the overlap reads as two shapes on the translucent glass (no opaque fill).
+  // the overlap reads as two shapes on any background (no opaque fill).
   // Active = both bubbles filled.
   messages: {
     outline: (
@@ -292,11 +274,7 @@ export default function TabBar() {
         padding: compact ? '4px 0' : '6px 0',
         transition: `height ${TRANSITION}, padding ${TRANSITION}, max-width ${TRANSITION}`,
         borderRadius: 'var(--radius-pill)',
-        background: 'var(--tabbar-glass-bg)',
-        border: '1px solid var(--tabbar-glass-border)',
-        boxShadow: 'var(--tabbar-glass-shadow)',
-        backdropFilter: 'blur(12px) saturate(160%) brightness(0.55)',
-        WebkitBackdropFilter: 'blur(12px) saturate(160%) brightness(0.55)',
+        background: 'var(--tabbar-bg)',
       }}
     >
       {/* variant="pill" / size="lg" / as="nav" — the tabs are real route
@@ -331,7 +309,7 @@ export default function TabBar() {
           width: compact ? 44 : 68, maxWidth: '100%', height: '100%', flexDirection: 'column',
           transition: `width ${TRANSITION}`,
         }}
-        highlightStyle={{ background: 'var(--tabbar-active-bg)' }}
+        highlightStyle={{ background: 'var(--accent-1-fill)' }}
         renderOption={(opt, isActive) => {
           const baseIcon = isActive ? TAB_ICONS[opt.value].active : TAB_ICONS[opt.value].outline
           const icon = !(tabUnread[opt.value] > 0) ? baseIcon : (
@@ -342,8 +320,9 @@ export default function TabBar() {
                 style={{
                   position: 'absolute', top: -1, right: -3,
                   width: 9, height: 9, borderRadius: '50%',
-                  background: 'var(--accent-1)',
-                  boxShadow: '0 0 0 2px #121214',
+                  background: 'var(--color-destructive)',
+                  // Red blends into the accent pill, so the active tab gets a white ring.
+                  boxShadow: `0 0 0 2px ${isActive ? 'var(--tabbar-fg)' : 'var(--tabbar-bg)'}`,
                 }}
               />
             </span>
@@ -354,11 +333,11 @@ export default function TabBar() {
               <span
                 aria-hidden="true"
                 style={{
-                  fontSize: 'var(--fs-caption)', lineHeight: '13px', fontWeight: isActive ? 600 : 400,
+                  fontSize: 'var(--fs-caption)', lineHeight: '16px', fontWeight: isActive ? 'var(--fw-bold)' : 'var(--fw-regular)',
                   whiteSpace: 'nowrap', maxWidth: '100%',
                   overflow: 'hidden', textOverflow: 'ellipsis',
-                  maxHeight: compact ? 0 : 13,
-                  marginTop: compact ? 0 : 3,
+                  maxHeight: compact ? 0 : 16,
+                  marginTop: compact ? 0 : 2,
                   opacity: compact ? 0 : 1,
                   transition: `max-height ${TRANSITION}, margin-top ${TRANSITION}, opacity var(--motion-normal) var(--motion-ease)`,
                 }}

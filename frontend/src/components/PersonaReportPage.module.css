@@ -79,7 +79,7 @@
   font-weight: var(--fw-semibold);
   cursor: pointer;
 }
-.ownerLink:hover { color: var(--accent-1); }
+.ownerLink:hover { color: var(--accent-1-text); }
 .ownerLink:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; border-radius: 4px; }
 
 .eyebrow {
@@ -165,7 +165,7 @@
 .skeletonPulse {
   position: absolute;
   inset: 0;
-  background: var(--color-surface-2);
+  background: var(--accent-tint);
   animation: pulse 1.6s var(--motion-ease) infinite;
 }
 .imgStateLabel {
@@ -194,7 +194,7 @@
   padding: 0 16px;
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   border: 1px solid color-mix(in srgb, var(--accent-1) 45%, transparent);
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
@@ -417,7 +417,7 @@
 .skelImg {
   height: 240px;
   border-radius: var(--radius-md);
-  background: var(--color-surface-2);
+  background: var(--accent-tint);
   animation: pulse 1.6s var(--motion-ease) infinite;
   margin-bottom: 22px;
 }

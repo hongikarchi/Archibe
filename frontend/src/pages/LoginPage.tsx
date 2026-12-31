@@ -259,7 +259,7 @@ const taglineStyle: CSSProperties = {
 
 const deletedStyle: CSSProperties = {
   ...taglineStyle,
-  color: 'var(--accent-1)',
+  color: 'var(--accent-1-text)',
   fontSize: 'var(--fs-body)',
 }
 
@@ -299,7 +299,7 @@ const fieldStyle: CSSProperties = {
 const inputStyle: CSSProperties = {
   ...paperInputStyle,
   border: undefined, // .idInput owns it, so the focus border-color can apply
-  borderRadius: 'var(--radius-md)',
+  borderRadius: 'var(--radius-pill)',
   fontSize: 'var(--fs-emphasis)', // 16px: iOS zooms into smaller fields
 }
 

@@ -40,7 +40,7 @@ export const PAPER_SHADOW =
  * paperFaceStyle — factory for the base "paper card face" container style.
  * @param {{radius?: number, padding?: string}} opts
  */
-export function paperFaceStyle({ radius = 20, padding = '26px 24px' }: { radius?: number; padding?: string | number } = {}): CSSProperties {
+export function paperFaceStyle({ radius = 20, padding = '26px 24px' }: { radius?: number | string; padding?: string | number } = {}): CSSProperties {
   return {
     background: PAPER,
     color: INK.strong,
@@ -103,7 +103,7 @@ export function inkPrimaryStyle(disabled?: boolean): CSSProperties {
     minHeight: 48,
     padding: '14px 16px',
     border: 0,
-    borderRadius: 'var(--radius-md)',
+    borderRadius: 'var(--radius-pill)',
     background: INK.strong,
     color: 'var(--color-bg)',
     fontSize: 14,
@@ -121,7 +121,7 @@ export function inkGhostStyle(disabled?: boolean): CSSProperties {
     justifyContent: 'center',
     minHeight: 42,
     padding: '14px 16px',
-    borderRadius: 'var(--radius-md)',
+    borderRadius: 'var(--radius-pill)',
     border: '1px solid transparent',
     background: 'transparent',
     color: INK.dim,
@@ -136,11 +136,11 @@ export function inkGhostStyle(disabled?: boolean): CSSProperties {
 // ── Paper input style ────────────────────────────────────────────────────────
 export const paperInputStyle: CSSProperties = {
   minHeight: 46,
-  borderRadius: 'var(--radius-sm)',
+  borderRadius: 'var(--radius-pill)',
   border: '1px solid var(--color-border-soft)',
   background: 'transparent',
   color: INK.strong,
-  padding: '0 13px',
+  padding: '0 16px',
   fontSize: 15,
   fontFamily: 'inherit',
   outline: 'none',

@@ -93,7 +93,7 @@
   transition: color var(--motion-fast) var(--motion-ease);
 }
 .architectLink:hover {
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   text-decoration: underline;
 }
 .architectLink:focus-visible {
@@ -133,7 +133,7 @@
   font-weight: var(--fw-bold);
   text-decoration: none;
 }
-.srcLink:hover { color: var(--accent-1); text-decoration: underline; }
+.srcLink:hover { color: var(--accent-1-text); text-decoration: underline; }
 
 /* Description / atmosphere body text */
 .desc {
@@ -186,7 +186,7 @@
   font-size: var(--fs-caption);
   font-weight: var(--fw-bold);
   padding: 2px 6px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   letter-spacing: 0.04em;
 }
 .more {

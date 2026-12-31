@@ -48,7 +48,7 @@ test('deletion needs the typed word, and the password when the account has one',
 
 test('deletion purges everything about the person and keeps device preferences', () => {
   const keys = ['archithon_access', 'archithon_projects_7', 'archithon_assessment_7', '__debugMode',
-    'archithon_language', 'archithon_theme', 'archithon_font', 'someone_else']
+    'archithon_language', 'archithon_theme', 'someone_else']
   assert.deepEqual(localKeysToPurge(keys),
     ['archithon_access', 'archithon_projects_7', 'archithon_assessment_7', '__debugMode'])
 })

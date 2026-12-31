@@ -76,7 +76,7 @@ export default function SocialSegment({ active }: SocialSegmentProps) {
       // just outside the highlight's accent ring (a double-border artifact).
       optionStyle={(opt, isActive) => (isActive ? { color: 'var(--accent-1)', borderColor: 'transparent' } : undefined)}
       highlightStyle={{
-        borderRadius: 'var(--radius-md)',
+        borderRadius: 'var(--radius-pill)',
         background: 'color-mix(in srgb, var(--accent-1) 10%, transparent)',
         border: '1px solid var(--accent-1)',
       }}

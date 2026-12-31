@@ -1,8 +1,8 @@
 /*
  * StudioCard.module.css
  * Architect header row + building carousel (UserProfilePage Studios tab).
- * Per DESIGN.md §3.1: photo cards/tiles = --radius-lg; small inner
- * elements (logo circle, skeleton lines) = --radius-sm / 50% circle.
+ * Per DESIGN.md §3.1: photo cards/tiles = --radius-md; small inner
+ * elements (logo circle, skeleton lines) = --radius-xs / 50% circle.
  */
 
 .card {
@@ -85,7 +85,7 @@
   flex: 0 0 min(80%, 320px);
   flex-shrink: 0;
   scroll-snap-align: start;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   overflow: hidden;
   aspect-ratio: 4 / 3;
   background: var(--color-surface-2);
@@ -103,7 +103,7 @@
   width: 100%;
   max-width: min(80%, 320px);
   aspect-ratio: 4 / 3;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--color-surface-2);
   display: flex;
@@ -157,22 +157,22 @@
 /* ---- Skeleton ---- */
 
 .skeletonBlock {
-  background: var(--color-surface-2);
+  background: var(--accent-tint);
 }
 
 .skeletonLineWide {
   height: 14px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   width: 55%;
 }
 
 .skeletonLineNarrow {
   height: 11px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
   width: 38%;
 }
 
 .skeletonCarousel {
   height: 200px;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }

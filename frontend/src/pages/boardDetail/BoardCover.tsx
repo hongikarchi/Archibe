@@ -188,7 +188,7 @@ export default function BoardCover({
         position: 'relative',
         width: '100%',
         aspectRatio: '4 / 3',
-        borderRadius: 'var(--radius-lg)',
+        borderRadius: 'var(--radius-md)',
         overflow: 'hidden',
         border: '1px solid var(--color-border-soft)',
         boxShadow: '0 8px 24px rgba(0,0,0,.12)',

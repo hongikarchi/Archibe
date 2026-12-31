@@ -56,7 +56,7 @@ export default function EditActionBar({ lastMsgOn, regenNotice = null, selectedC
           onClick={onCancel}
           disabled={!!busy}
           style={{
-            flex: 1, minHeight: 44, borderRadius: 'var(--radius-md)',
+            flex: 1, minHeight: 44, borderRadius: 'var(--radius-pill)',
             background: 'var(--color-surface)', color: 'var(--color-text)',
             border: '1px solid var(--color-border)',
             boxShadow: '0 6px 18px rgba(0,0,0,.18)',
@@ -70,7 +70,7 @@ export default function EditActionBar({ lastMsgOn, regenNotice = null, selectedC
           onClick={onDelete}
           disabled={selectedCount === 0 || !!busy}
           style={{
-            flex: 2, minHeight: 44, borderRadius: 'var(--radius-md)',
+            flex: 2, minHeight: 44, borderRadius: 'var(--radius-pill)',
             background: selectedCount > 0 ? 'var(--color-text)' : 'var(--color-surface-2)',
             color: selectedCount > 0 ? 'var(--color-bg)' : 'var(--color-text-dim)',
             border: 'none',

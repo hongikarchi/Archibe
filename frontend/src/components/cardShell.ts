@@ -13,16 +13,14 @@ import type { CSSProperties } from 'react'
  * consumers spread `{ width, height }` from useCardSize() over this style —
  * the same source SwipeDeck's ladder and DiscoveryPage's deck wrapper use.
  *
- * Radius is var(--radius-lg) (= 20px, tokens.css), which is the value
- * SwipeCard/SwipeDeck hardcode as `borderRadius: 20`. Referencing the token
- * here is deliberate: it lets a future radius change land in tokens.css.
+ * Radius is var(--radius-md), the same as SwipeCard/SwipeDeck.
  */
 /** Ground shadow — matches the original calibration-card value. */
 export const CARD_SHADOW = '0 25px 50px rgba(0,0,0,0.4)'
 
 /** The card surface itself: footprint, radius, background, border, shadow. */
 export const cardShellStyle: CSSProperties = {
-  borderRadius: 'var(--radius-lg)',
+  borderRadius: 'var(--radius-md)',
   overflow: 'hidden',
   background: 'var(--color-surface)',
   border: '1px solid var(--color-border)',
@@ -60,7 +58,7 @@ export const questionBadgeStyle: CSSProperties = {
 /** Answer-option button base. Hover/active/selected live in the CSS module. */
 export const questionOptionStyle: CSSProperties = {
   padding: '14px 20px',
-  borderRadius: 'var(--radius-md)',
+  borderRadius: 'var(--radius-sm)',
   fontSize: 14,
   fontWeight: 600,
   background: 'var(--color-surface-2)',

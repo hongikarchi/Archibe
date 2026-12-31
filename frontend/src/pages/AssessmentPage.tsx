@@ -22,6 +22,7 @@ import { SWIPE_PREVENT_ALL } from '../components/swipeGestureConfig.ts'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
+import ProgressBar from '../components/ProgressBar.tsx'
 import {
   loadAssessmentDraft,
   saveAssessmentDraft,
@@ -236,30 +237,15 @@ export default function AssessmentPage() {
       <PageTopControls refreshDisabled={busy || submitting} leading={<PageBackButton inline onClick={goBack} label={t('assessmentPage.goBack')} />} />
 
       {/* Header — Arch|ibe logo + "Tuning taste"-style progress row, matching
-          SwipePage's top region (PageLogoHeader -> info row -> 4px track). */}
+          SwipePage's top region (PageLogoHeader -> ProgressBar). */}
       <div style={{ textAlign: 'center', width: '100%' }}>
         <PageLogoHeader padding="0 0 6px" marginBottom={8} />
         <div style={{ maxWidth: CARD_WIDTH, margin: '0 auto' }}>
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-            marginBottom: 5,
-          }}>
-            <span style={{
-              fontSize: 13, fontWeight: 600, color: 'var(--color-text)',
-              lineHeight: 1.2,
-            }}>
-              {t('assessmentPage.header')}
-            </span>
-            <span style={{
-              fontSize: 12, fontWeight: 500, color: 'var(--color-text-dim)',
-            }}>
-              {currentQ + 1} / {TOTAL}
-            </span>
-          </div>
-
-          <div className={styles.progressTrack} role="progressbar" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={TOTAL}>
-            <div className={styles.progressFill} style={{ width: `${progress}%` }} />
-          </div>
+          <ProgressBar
+            label={t('assessmentPage.header')}
+            valueText={`${currentQ + 1} / ${TOTAL}`}
+            value={progress}
+          />
 
           {/* Resumed run — tells the user why they are not on question 1. */}
           {resumed && (

@@ -136,7 +136,7 @@ export default function CardStack({ round, index, onStep, rankLabel, t, language
                 transition: 'transform var(--motion-flip) var(--motion-ease)',
               }}>
                 <div style={{
-                  position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'var(--radius-lg)',
+                  position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'var(--radius-md)',
                   backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
                   pointerEvents: isFront && !galOpen ? 'auto' : 'none',
                 }}>
@@ -187,7 +187,7 @@ export default function CardStack({ round, index, onStep, rankLabel, t, language
                 </div>
                 {isFront && ui.galSeen && (
                   <div style={{
-                    position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'var(--radius-lg)',
+                    position: 'absolute', inset: 0, overflow: 'hidden', borderRadius: 'var(--radius-md)',
                     backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
                     transform: 'rotateY(180deg)', background: '#000',
                     pointerEvents: ui.gal ? 'auto' : 'none',

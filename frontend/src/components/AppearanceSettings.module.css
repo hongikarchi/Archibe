@@ -1,6 +1,6 @@
 /*
  * AppearanceSettings.module.css — Interactive states for theme swatch tiles
- * and font/language chip buttons.
+ * and language chip buttons.
  * Token map: --color-accent-1 → --accent-1, --ease → --motion-ease.
  */
 
@@ -39,7 +39,7 @@
   transform: translateY(-2px);
 }
 
-/* ── Font / Language chip ──────────────────────────────────────────────── */
+/* ── Language chip ──────────────────────────────────────────────── */
 
 .chip {
   display: inline-flex;

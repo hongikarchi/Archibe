@@ -41,7 +41,7 @@ export default function ErrorState({ message, onRetry }: ErrorStateProps) {
           style={{
             minHeight: 44,
             padding: '0 18px',
-            borderRadius: 'var(--radius-md)',
+            borderRadius: 'var(--radius-pill)',
             border: '1px solid var(--color-border-soft)',
             background: 'var(--color-surface)',
             color: 'var(--color-text)',

@@ -104,13 +104,13 @@
 
 .filterChip:hover {
   border-color: var(--accent-1);
-  color: var(--accent-1);
+  color: var(--accent-1-text);
 }
 
 .filterChipActive {
   border-color: var(--accent-1);
   background: color-mix(in srgb, var(--accent-1) 10%, transparent);
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   font-weight: 600;
 }
 
@@ -168,7 +168,7 @@
 .retryBtn {
   padding: 8px 18px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 13px;
@@ -212,7 +212,7 @@
   margin-top: 8px;
   padding: 12px 20px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--accent-1-fill);
   color: #fff;
   font-size: 14px;
@@ -227,33 +227,17 @@
   transform: translateY(-2px);
 }
 
-/* Toast (DESIGN.md §8.11 — bottom-center, glassmorphic) */
+/* Shared toast look (DESIGN.md §8.11) */
 .toast {
-  position: fixed;
-  bottom: var(--tabbar-clearance);
-  left: 50%;
-  transform: translateX(-50%);
-  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  padding: 10px 16px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--color-text);
-  white-space: nowrap;
-  z-index: 200;
-  pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  composes: toast from '../components/Toast.module.css';
 }
 
 /* Skeleton — one block matching the collapsed tile footprint from
-   photoCardShell.js (2:3, radius 12). */
+   photoCardShell (2:3, --radius-md). */
 .skeleton {
-  background: var(--color-surface-2);
+  background: var(--accent-tint);
   border: 1px solid var(--color-border-soft);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   aspect-ratio: 2 / 3;
   width: 100%;
 }
@@ -272,7 +256,7 @@
   padding: 12px 14px;
   background: color-mix(in srgb, var(--accent-1) 8%, var(--color-surface));
   border: 1px solid color-mix(in srgb, var(--accent-1) 20%, transparent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
 }
 
 .selfHiddenText {

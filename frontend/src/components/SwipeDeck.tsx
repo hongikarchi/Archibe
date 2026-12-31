@@ -27,7 +27,7 @@ export default function SwipeDeck({ children, active = false }: SwipeDeckProps) 
               layout bug, not "ground shadow." */}
           <div aria-hidden="true" style={{
             position: 'absolute', inset: 0,
-            borderRadius: 20,
+            borderRadius: 'var(--radius-md)',
             background: 'var(--color-surface)',
             boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
             zIndex: 0,
@@ -36,7 +36,7 @@ export default function SwipeDeck({ children, active = false }: SwipeDeckProps) 
           {/* Layer 1 — deepest dummy card (pure decoration, never animates) */}
           <div aria-hidden="true" style={{
             position: 'absolute', inset: 0,
-            borderRadius: 20,
+            borderRadius: 'var(--radius-md)',
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border-soft)',
             transform: 'scale(0.90) translateY(20px)',
@@ -47,7 +47,7 @@ export default function SwipeDeck({ children, active = false }: SwipeDeckProps) 
           {/* Layer 2 — mid dummy card (pure decoration, never animates) */}
           <div aria-hidden="true" style={{
             position: 'absolute', inset: 0,
-            borderRadius: 20,
+            borderRadius: 'var(--radius-md)',
             background: 'var(--color-surface-2)',
             border: '1px solid var(--color-border-soft)',
             transform: 'scale(0.95) translateY(10px)',

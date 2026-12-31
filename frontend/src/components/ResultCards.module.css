@@ -173,7 +173,7 @@
   width: 64px;
   height: 64px;
   margin-bottom: 18px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--color-surface-2);
 }
@@ -269,8 +269,8 @@
   position: relative;
   flex: 1;
   height: 36px;
-  padding: 0 8px;
-  border-radius: var(--radius-md);
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
   font-family: inherit;
   font-size: var(--fs-caption);
   white-space: nowrap;

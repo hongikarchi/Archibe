@@ -142,7 +142,7 @@ export default function WorkDetailModal({ uploadId, onClose }: WorkDetailModalPr
             style={{
               padding: '10px 24px',
               minHeight: 44,
-              borderRadius: 'var(--radius-md)',
+              borderRadius: 'var(--radius-pill)',
               border: '1px solid var(--color-border)',
               background: 'var(--color-surface)',
               color: 'var(--color-text)',

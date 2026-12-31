@@ -5,7 +5,7 @@
 .tile {
   position: relative;
   width: 100%;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--color-surface);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);

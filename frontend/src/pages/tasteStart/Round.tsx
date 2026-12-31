@@ -14,7 +14,7 @@ function TagChip({ tag, matched, language, t }) {
       style={{
         display: 'inline-flex', alignItems: 'center', gap: 4,
         fontSize: 'var(--fs-caption)', fontWeight: 500, padding: '4px 10px', borderRadius: 999,
-        color: 'var(--accent-1)',
+        color: 'var(--accent-1-text)',
         background: 'color-mix(in srgb, var(--accent-1) 10%, transparent)',
         border: '1px solid color-mix(in srgb, var(--accent-1) 22%, transparent)',
         opacity: dim ? 0.5 : 1,

@@ -12,22 +12,6 @@
   position: relative;
 }
 
-/* Progress bar — matches SwipePage's "Tuning taste" track (4px, pill, flat
-   accent-1 fill). */
-.progressTrack {
-  height: 4px;
-  border-radius: 999px;
-  background: var(--color-progress-track);
-  overflow: hidden;
-}
-
-.progressFill {
-  height: 100%;
-  background: var(--accent-1);
-  border-radius: 999px;
-  transition: width var(--motion-normal) var(--motion-ease);
-}
-
 /* Body — hosts the swipe deck, centered like DiscoveryPage's card stage.
    The question prompt and Likert options now live inside the card itself
    (AssessmentCard.jsx + AssessmentCard.module.css); the old .questionText /
@@ -44,7 +28,7 @@
      below SwipeDeck's fixed CARD_WIDTH (= vw - 32) and, combined with
      `.page`'s new `overflow: hidden`, clip the deck instead of just
      re-centering it. */
-  padding: 24px 0 32px;
+  padding: 20px 0 0;
   width: 100%;
   margin: 0 auto;
   gap: 16px;
@@ -106,7 +90,7 @@
   width: 100%;
   padding: 14px 16px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--accent-1-fill);
   color: #fff;
   font-size: 16px;
@@ -177,7 +161,7 @@
   max-width: 360px;
   padding: 14px 16px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--accent-1-fill);
   color: #fff;
   font-size: 16px;
@@ -197,7 +181,7 @@
   max-width: 360px;
   padding: 12px 16px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: 14px;

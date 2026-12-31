@@ -18,7 +18,7 @@ export const photoCardShellStyle: CSSProperties = {
   position: 'relative',
   width: '100%',
   aspectRatio: '2 / 3',
-  borderRadius: 12,
+  borderRadius: 'var(--radius-md)',
   overflow: 'hidden',
   background: 'var(--color-surface)',
   border: '1px solid var(--color-border-soft)',

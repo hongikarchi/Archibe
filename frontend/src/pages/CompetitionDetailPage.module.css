@@ -34,7 +34,7 @@
   padding: 12px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 .posterCol {
@@ -159,7 +159,7 @@
   padding: 16px;
   background: color-mix(in srgb, var(--accent-1) 8%, var(--color-surface));
   border: 1px solid color-mix(in srgb, var(--accent-1) 22%, var(--color-border));
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
 }
 
 .chip {
@@ -223,7 +223,7 @@
   min-height: 44px;
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -235,7 +235,7 @@
 .sourceLink:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
 }
 
 /* ── Interest ───────────────────────────────────────────────────────────── */
@@ -244,9 +244,9 @@
   width: 100%;
   height: 56px;
   border: 1.5px solid var(--accent-1);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--accent-1) 8%, var(--color-surface));
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   font-family: inherit;
   font-size: var(--fs-emphasis);
   font-weight: var(--fw-bold);
@@ -313,7 +313,7 @@
   min-height: 64px;
   padding: 10px 8px;
   box-sizing: border-box;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   color: var(--color-text);
   text-decoration: none;
   transition: background-color var(--motion-fast) var(--motion-ease);
@@ -376,7 +376,7 @@
   min-height: 44px;
   padding: 0 20px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font-family: inherit;
@@ -395,24 +395,7 @@
   outline-offset: 2px;
 }
 
-/* ── Toast — DESIGN.md §8.11, bottom-center glassmorphic.
-   z-index sits above the poster lightbox (1000) and its report modal (1100). */
+/* Shared toast look (DESIGN.md §8.11); its z-index 1200 clears the lightbox (1000) and report modal (1100) */
 .toast {
-  position: fixed;
-  bottom: var(--tabbar-clearance);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: calc(100vw - 32px);
-  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  padding: 10px 16px;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-medium);
-  color: var(--color-text);
-  text-align: center;
-  z-index: 1200;
-  pointer-events: none;
+  composes: toast from '../components/Toast.module.css';
 }

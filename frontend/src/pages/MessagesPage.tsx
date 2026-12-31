@@ -128,9 +128,9 @@ export default function MessagesPage() {
       {resolvingDeepLink ? (
         <div className={`${styles.body} ${styles.bodyConversation}`} aria-busy="true">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 16 }}>
-            <Skeleton width="55%" height={36} radius="var(--radius-md)" />
-            <Skeleton width="45%" height={36} radius="var(--radius-md)" style={{ alignSelf: 'flex-end' }} />
-            <Skeleton width="60%" height={36} radius="var(--radius-md)" />
+            <Skeleton width="55%" height={36} radius="var(--radius-sm)" />
+            <Skeleton width="45%" height={36} radius="var(--radius-sm)" style={{ alignSelf: 'flex-end' }} />
+            <Skeleton width="60%" height={36} radius="var(--radius-sm)" />
           </div>
         </div>
       ) : active ? (
@@ -144,7 +144,7 @@ export default function MessagesPage() {
         </div>
       ) : (
         <div className={styles.body}>
-          <PageTitle style={{ margin: '12px 0 12px' }}>{t('messaging.title')}</PageTitle>
+          <PageTitle style={{ margin: '24px 0 12px' }}>{t('messaging.title')}</PageTitle>
           <InboxView
             loadState={loadState}
             conversations={conversations}

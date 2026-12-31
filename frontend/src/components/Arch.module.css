@@ -1,0 +1,64 @@
+/* Not themed (DESIGN.md §1.5): the only literal colors that stay in every theme. */
+.arch {
+  --arch-body: #0B0C0E;
+  --arch-window: #2F80F5;
+  --arch-eyes: #FFFFFF;
+  --arch-body-on-dark: #D9DDE3;
+}
+
+/* Black glares less than white: grey body only on the dark themes. */
+:global([data-theme="github-dark"]) .onDark,
+:global([data-theme="synthwave-84"]) .onDark {
+  --arch-body: var(--arch-body-on-dark);
+}
+
+.body {
+  fill: var(--arch-body);
+  stroke: var(--arch-body);
+}
+
+.window {
+  fill: var(--arch-window);
+  stroke: var(--arch-window);
+}
+
+.eyesOpen {
+  fill: var(--arch-eyes);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4s infinite;
+}
+
+.eyesLine {
+  fill: none;
+  stroke: var(--arch-eyes);
+}
+
+.walker {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: waddle 1.6s ease-in-out infinite;
+}
+
+.still .walker,
+.still .eyesOpen {
+  animation: none;
+}
+
+@keyframes waddle {
+  0%, 100% { transform: rotate(-8deg); }
+  25%, 75% { transform: translateY(-3%) rotate(0); }
+  50% { transform: rotate(8deg); }
+}
+
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walker,
+  .eyesOpen {
+    animation: none;
+  }
+}

@@ -253,9 +253,9 @@ export default function ConversationView({ conversation, onOpenProfile, onCompos
       <div ref={listRef} className={styles.list} onScroll={handleScroll} aria-live="polite">
         {loadState === 'loading' && (
           <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '8px 0' }}>
-            <Skeleton width="55%" height={36} radius="var(--radius-md)" />
-            <Skeleton width="45%" height={36} radius="var(--radius-md)" style={{ alignSelf: 'flex-end' }} />
-            <Skeleton width="60%" height={36} radius="var(--radius-md)" />
+            <Skeleton width="55%" height={36} radius="var(--radius-sm)" />
+            <Skeleton width="45%" height={36} radius="var(--radius-sm)" style={{ alignSelf: 'flex-end' }} />
+            <Skeleton width="60%" height={36} radius="var(--radius-sm)" />
           </div>
         )}
 

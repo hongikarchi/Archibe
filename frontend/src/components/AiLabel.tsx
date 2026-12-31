@@ -20,7 +20,7 @@ export default function AiLabel({ kind = 'text', short = false, onPhoto = false,
       style={{
         display: 'inline-block',
         padding: '2px 8px',
-        borderRadius: 'var(--radius-sm)',
+        borderRadius: 'var(--radius-xs)',
         background: onPhoto ? 'var(--color-scrim-soft)' : 'var(--color-surface-2)',
         color: onPhoto ? '#fff' : 'var(--color-text-muted)',
         fontSize: 'var(--fs-caption)',

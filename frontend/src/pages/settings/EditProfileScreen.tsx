@@ -142,7 +142,7 @@ export default function EditProfileScreen() {
             border: '1px solid var(--accent-1)',
             borderRadius: 'var(--radius-sm)',
             fontSize: 13,
-            color: 'var(--accent-1)',
+            color: 'var(--accent-1-text)',
             fontWeight: 500,
           }}>
             {t('profileEdit.saved')}

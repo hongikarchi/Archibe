@@ -167,7 +167,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
         {/* Cover card: image + title only (meta / owner controls live in the rows below). */}
         <div style={{ padding: '20px var(--rp-gutter) 0' }}>
           {headerLoading ? (
-            <Skeleton radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '4 / 3' }} />
+            <Skeleton radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '4 / 3' }} />
           ) : (
             <BoardCover
               imageUrl={personaImage || coverImage}
@@ -181,7 +181,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
 
         <ReportHero afterCover>
           {headerLoading ? (
-            <Skeleton width="80%" height={20} radius="var(--radius-sm)" />
+            <Skeleton width="80%" height={20} radius="var(--radius-xs)" />
           ) : isOwner ? (
             <>
               <OwnerMeta
@@ -242,7 +242,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
             {showBuildingsSkeleton ? (
               <div className={tileStyles.grid}>
                 {[1, 2, 3, 4].map(i => (
-                  <Skeleton key={i} radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
+                  <Skeleton key={i} radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
                 ))}
               </div>
             ) : buildings.length === 0 ? (
@@ -281,7 +281,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
             <ReportHeading>{t('results.recTitle')}</ReportHeading>
             <div className={tileStyles.grid}>
               {[1, 2].map(i => (
-                <Skeleton key={i} radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
+                <Skeleton key={i} radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
               ))}
             </div>
           </ReportSection>

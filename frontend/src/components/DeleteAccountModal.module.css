@@ -21,7 +21,7 @@ ul.text { padding-left: 20px; }
   padding: 12px 18px;
   background: color-mix(in srgb, var(--color-surface) 72%, transparent);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   color: var(--color-text);
   font-family: inherit;
   font-size: var(--fs-emphasis); /* 16px: iOS zooms into smaller fields */
@@ -42,7 +42,7 @@ ul.text { padding-left: 20px; }
   background: transparent;
   color: var(--color-destructive);
   border: 1px solid var(--color-destructive);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   font-family: inherit;
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);

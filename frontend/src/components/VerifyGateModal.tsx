@@ -17,7 +17,7 @@
  * as the simplest existing modal to prove it out). Visual changes vs. the
  * previous hand-rolled dialog: backdrop `--color-scrim-soft` (0.55) ->
  * `--color-scrim-modal` (0.4, DESIGN.md §1.4/§8.10 standard); width 440 ->
- * 480; radius 16 -> `--radius-md` (12); title 17px -> `--fs-heading` (20px);
+ * 480; radius 16 -> the Modal panel radius; title 17px -> `--fs-heading` (20px);
  * gained a top-right (X) close button; now renders as a mobile bottom sheet
  * (<=768px) instead of always being a centered box. `zIndex={10100}`
  * preserved so it still stacks above other modals.
@@ -128,7 +128,7 @@ export default function VerifyGateModal({ onClose, onPromoted, reason = null }: 
           aria-label={t('auth.gateCancelAria')}
           style={{
             minHeight: 46,
-            borderRadius: 'var(--radius-md)',
+            borderRadius: 'var(--radius-pill)',
             border: '1px solid var(--color-border)',
             background: 'transparent',
             color: 'var(--color-text)',

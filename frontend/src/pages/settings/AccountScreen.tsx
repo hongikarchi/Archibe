@@ -267,7 +267,7 @@ export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: 
           <div style={{
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-lg)',
+            borderRadius: 'var(--radius-md)',
             overflow: 'hidden',
           }}>
             {/* Account status — tap target while unverified */}
@@ -275,7 +275,7 @@ export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: 
               <InfoRow
                 label={t('account.status')}
                 value={t('account.statusVerified')}
-                valueStyle={{ color: 'var(--accent-1)', fontWeight: 600 }}
+                valueStyle={{ color: 'var(--accent-1-text)', fontWeight: 600 }}
                 last={!me?.email}
               />
             ) : googleConfigured ? (
@@ -315,7 +315,7 @@ export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: 
               <InfoRow
                 label={t('account.email')}
                 value={t('account.emailVerified', { email: me.email })}
-                valueStyle={{ color: 'var(--accent-1)', fontWeight: 500 }}
+                valueStyle={{ color: 'var(--accent-1-text)', fontWeight: 500 }}
                 last
               />
             )}
@@ -389,7 +389,7 @@ export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: 
                 border: '1px solid var(--accent-1)',
                 borderRadius: 'var(--radius-sm)',
                 fontSize: 13,
-                color: 'var(--accent-1)',
+                color: 'var(--accent-1-text)',
                 fontWeight: 500,
               }}>
                 {t('account.idSaved')}
@@ -480,7 +480,7 @@ export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: 
                 border: '1px solid var(--accent-1)',
                 borderRadius: 'var(--radius-sm)',
                 fontSize: 13,
-                color: 'var(--accent-1)',
+                color: 'var(--accent-1-text)',
                 fontWeight: 500,
               }}>
                 {me?.has_password ? t('account.passwordChanged') : t('account.passwordSetSuccess')}
@@ -532,7 +532,7 @@ export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: 
               padding: '14px 16px',
               background: 'var(--color-surface)',
               border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-lg)',
+              borderRadius: 'var(--radius-md)',
             }}>
               <div style={{ minWidth: 0 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', display: 'block' }}>

@@ -79,7 +79,7 @@ div.sheet[role='dialog'] > button {
   font-weight: var(--fw-bold);
 }
 
-/* Chosen = strong fill (tags to remove, the reason). */
+/* Chosen = strong fill (the reason). */
 .sheet .strongPick[aria-pressed='true'],
 .sheet .strongPick[aria-pressed='true']:hover:not(:disabled) {
   background: var(--color-strong-fill);

@@ -5,9 +5,9 @@
  * 설계: docs/decisions/2026-10-09-contest-real-data.md (FRONT-CONTEST-1)
  *
  * GET contests/?include_closed=1 을 읽어 [신규 / 접수중 / 접수예정 / 마감] 탭의
- * 표 목록으로 보여준다. 상태 구분·정렬은 utils/contestDeadline.ts 의 순수 함수.
+ * 카드 목록으로 보여준다. 상태 구분·정렬은 utils/contestDeadline.ts 의 순수 함수.
  * 선택한 탭은 ?tab= 로 URL에 남고(replace), 상세에서 돌아와도 유지된다.
- * 목록을 좌우로 밀면 옆 탭으로 이동한다(탭 밑줄이 손가락을 따라온다).
+ * 목록을 좌우로 밀면 옆 탭으로 이동한다(선택한 칩의 채움이 손가락을 따라온다).
  *
  * 상단 구조는 형제 화면 PeopleDiscoveryPage 와 같다
  * (PageTopControls + PageLogoHeader + SocialSegment).
@@ -33,9 +33,8 @@ import { canStartGesture, isGestureLost } from '../utils/swipeGesture.ts'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import SocialSegment from '../components/SocialSegment.tsx'
-import Tabs from '../components/Tabs.tsx'
+import SegmentedControl from '../components/SegmentedControl.tsx'
 import EmptyState from '../components/EmptyState.tsx'
-import Skeleton from '../components/Skeleton.tsx'
 import styles from './CompetitionListPage.module.css'
 
 // Swipe gesture tuning.
@@ -64,45 +63,27 @@ const ContestRow = memo(function ContestRow({ contest, now, tab }: { contest: an
         to={`/competitions/${encodeURIComponent(contest.id)}`}
         state={{ listTab: tab }}
         draggable={false}
-        className={`${styles.row} ${status === 'closed' ? styles.rowClosed : ''}`}
+        className={`${styles.card} ${status === 'closed' ? styles.cardClosed : ''}`}
       >
-        <span className={styles.cellTitle}>
-          <span className={styles.title}>{contest.title}</span>
-          {contest.theme && <span className={styles.theme}>{contest.theme}</span>}
-          <span className={styles.mobileMeta}>{contest.organizer}</span>
-          {scheduleText && <span className={styles.mobileMeta}>{scheduleText}</span>}
-        </span>
-        <span className={styles.cellOrganizer}>{contest.organizer}</span>
-        <span className={styles.cellSchedule}>{scheduleText}</span>
-        <span className={styles.cellStatus}>
-          {ddayText && (
-            <span className={`${styles.dday} ${status === 'soon' ? styles.ddaySoon : ''}`}>{ddayText}</span>
-          )}
+        <span className={styles.cardTop}>
           <span className={`${styles.badge} ${styles[`badge_${status}`]}`}>
             {t(`contest.list.status.${status}`)}
           </span>
+          {ddayText && <span className={styles.dday}>{ddayText}</span>}
         </span>
+        <span className={styles.title}>{contest.title}</span>
+        <span className={styles.meta}>{contest.organizer}</span>
+        {scheduleText && <span className={styles.meta}>{scheduleText}</span>}
       </Link>
     </li>
   )
 })
 
-function SkeletonRows() {
+function SkeletonCards() {
   return (
     <ul className={styles.list} aria-hidden="true">
-      {[0, 1, 2, 3, 4].map(i => (
-        <li key={i} className={styles.row}>
-          <span className={styles.cellTitle}>
-            <Skeleton width="70%" height={18} />
-            <span className={styles.mobileMeta}><Skeleton width="45%" height={12} /></span>
-          </span>
-          <span className={styles.cellOrganizer}><Skeleton width="70%" height={14} /></span>
-          <span className={styles.cellSchedule}><Skeleton width="80%" height={14} /></span>
-          <span className={styles.cellStatus}>
-            <Skeleton width={44} height={20} />
-            <Skeleton width={56} height={18} radius="var(--radius-pill)" />
-          </span>
-        </li>
+      {[0, 1, 2].map(i => (
+        <li key={i} className={`${styles.skeleton} skeleton-shimmer`} />
       ))}
     </ul>
   )
@@ -218,7 +199,8 @@ export default function CompetitionListPage() {
 
   const width = viewportRef.current?.clientWidth || 1
   const dragOffset = dragX == null ? null : -dragX / width
-  const tabs = CONTEST_TABS.map(id => ({ id, label: t(`contest.list.tab.${id}`) }))
+  const filledTab = CONTEST_TABS[CONTEST_TABS.indexOf(activeTab) + Math.round(dragOffset ?? 0)] ?? activeTab
+  const tabs = CONTEST_TABS.map(id => ({ value: id, label: t(`contest.list.tab.${id}`) }))
 
   return (
     <div className={styles.page}>
@@ -232,23 +214,20 @@ export default function CompetitionListPage() {
       <SocialSegment active="competitions" />
 
       <div className={styles.tabsRow}>
-        <Tabs
+        <SegmentedControl
+          as="tabs"
+          variant="pill"
+          pillHeight={38}
+          ariaLabel={t('contest.list.tabsAria')}
           className={styles.tabs}
-          tabs={tabs}
+          options={tabs}
           value={activeTab}
           onChange={selectTab}
           dragOffset={dragOffset}
-          ariaLabel={t('contest.list.tabsAria')}
+          // The white label belongs to the chip that holds more of the moving fill.
+          optionClassName={opt => (opt.value === filledTab ? `${styles.chip} ${styles.chipActive}` : styles.chip)}
+          highlightClassName={styles.chipHighlight}
         />
-      </div>
-
-      <div className={styles.band} aria-hidden="true">
-        <div className={styles.bandInner}>
-          <span>{t('contest.list.col.title')}</span>
-          <span className={styles.cellOrganizer}>{t('contest.list.col.organizer')}</span>
-          <span className={styles.cellSchedule}>{t('contest.list.col.schedule')}</span>
-          <span className={styles.bandStatus}>{t('contest.list.col.status')}</span>
-        </div>
       </div>
 
       {status === 'ready' ? (
@@ -291,7 +270,7 @@ export default function CompetitionListPage() {
       ) : (
         <div className={styles.viewport}>
           <div className={styles.panel}>
-            {status === 'loading' && <SkeletonRows />}
+            {status === 'loading' && <SkeletonCards />}
             {status === 'error' && (
               <div className={styles.inlineError} role="alert">
                 <p>{t('contest.list.loadError')}</p>

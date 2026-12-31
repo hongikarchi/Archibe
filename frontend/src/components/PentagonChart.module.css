@@ -1,14 +1,50 @@
+/* Fixed white like the arch cards; the ground is always the theme's accent. */
 .root {
+  --pent-white: #FFFFFF;
+  --pent-shade: color-mix(in srgb, var(--accent-1-fill) 80%, #000);
   display: block;
+  max-width: 100%;
+  height: auto;
   overflow: visible;
 }
 
-.hitArea {
-  cursor: pointer;
-  outline: none;
+.frame {
+  fill: var(--pent-shade);
+  stroke: var(--pent-shade);
+  stroke-linejoin: round;
 }
 
-.hitArea:focus-visible {
-  outline: 2px solid var(--accent-1);
-  outline-offset: 2px;
+.axis {
+  stroke: var(--accent-1-fill);
+  stroke-width: 1.5;
+}
+
+.shape {
+  fill: var(--pent-white);
+  stroke: var(--pent-white);
+  stroke-linejoin: round;
+}
+
+/* Dark dashes on a white halo read on both the white shape and the shade. */
+.compareHalo,
+.compare {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-dasharray: 8 6;
+}
+.compareHalo {
+  stroke: var(--pent-white);
+  stroke-width: 6;
+}
+.compare {
+  stroke: color-mix(in srgb, var(--accent-1-fill) 40%, #000);
+  stroke-width: 3;
+}
+
+.label {
+  fill: var(--pent-white);
+  font-family: inherit;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+  user-select: none;
 }

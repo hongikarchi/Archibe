@@ -1,7 +1,7 @@
-/* CompetitionListPage — 공모전 목록 (탭 + 표)
+/* CompetitionListPage — 공모전 목록 (상태 칩 + 카드)
    뷰포트 락 체인: .page(height) > .viewport(flex:1, min-height:0) > .panel(overflow-y:auto).
    상단 구조: PageTopControls + PageLogoHeader + SocialSegment (공유 chrome).
-   탭 줄과 머리글 띠는 스크롤 밖에 있어 제자리에 머물고, 아래 패널만 움직인다. */
+   칩 줄은 스크롤 밖에 있어 제자리에 머물고, 아래 패널만 움직인다. */
 
 .page {
   height: var(--page-height);
@@ -9,9 +9,6 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  /* Grey band / closed badge: a neutral tint of the text color (theme-safe;
-     ayu-light's --color-surface family leans yellow). */
-  --contest-neutral-bg: color-mix(in srgb, var(--color-text) 4%, var(--color-bg));
 }
 
 /* Header — PageLogoHeader slot only (matches PeopleDiscoveryPage .header). */
@@ -21,51 +18,61 @@
   z-index: 10;
 }
 
-/* ── Tabs ─────────────────────────────────────────────────────────────── */
+/* ── Status chips ─────────────────────────────────────────────────────── */
 .tabsRow {
   flex-shrink: 0;
+  box-sizing: border-box;
   width: 100%;
-  max-width: 960px;
-  margin: 12px auto 0;
+  max-width: 1100px;
+  margin-inline: auto;
+  /* 3px top and bottom: room for the 44px hit area of the 38px chips */
+  padding: 3px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabsRow::-webkit-scrollbar {
+  display: none;
 }
 
 .tabs {
-  width: 100%;
+  display: flex;
+  gap: 8px;
+  width: max-content;
 }
 
-/* ── Header band + rows share one grid ────────────────────────────────── */
-.band {
-  flex-shrink: 0;
-  width: 100%;
-  max-width: 960px;
-  margin: 12px auto 0;
-  background: var(--contest-neutral-bg);
-}
-
-.bandInner,
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 76px;
-  column-gap: 12px;
-  align-items: center;
+.chip {
+  height: 38px;
   padding: 0 16px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  touch-action: manipulation;
+  transition: color var(--motion-fast) var(--motion-ease);
 }
 
-.bandInner {
-  height: 36px;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-medium);
-  color: var(--color-text-muted);
+.chip::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
 }
 
-.bandStatus {
-  text-align: center;
+.chipActive {
+  color: #fff;
+}
+
+.chipHighlight {
+  background: var(--accent-1-fill);
 }
 
 /* ── Swipe viewport ───────────────────────────────────────────────────── */
 .viewport {
   flex: 1;
   min-height: 0;
+  margin-top: 6px;
   overflow: hidden;
   /* Vertical scroll stays native; horizontal moves are the tab swipe. */
   touch-action: pan-y;
@@ -90,177 +97,141 @@
   /* Each panel is its own scroll container, so it needs pan-y itself
      (the viewport's value does not carry into a scroller). */
   touch-action: pan-y;
-  scrollbar-gutter: stable both-edges;
-  padding-bottom: var(--tabbar-clearance);
+  padding: 16px 0 var(--tabbar-clearance);
   box-sizing: border-box;
 }
 
 .list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
   list-style: none;
+  box-sizing: border-box;
+  max-width: 1100px;
   margin: 0 auto;
-  padding: 0;
-  max-width: 960px;
+  padding: 0 16px;
 }
 
-/* ── Row ──────────────────────────────────────────────────────────────── */
-.row {
-  padding-top: 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--color-border-soft);
-  color: inherit;
+.list > li {
+  display: flex;
+}
+
+/* ── Card ─────────────────────────────────────────────────────────────── */
+.card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px 20px 20px;
+  border-radius: var(--radius-md);
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
   text-decoration: none;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
   -webkit-user-drag: none;
   outline: none;
 }
 
-.row:focus-visible {
+.card:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: -2px;
 }
 
-.cellTitle {
+.cardTop {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.title {
-  font-size: var(--fs-emphasis);
-  font-weight: var(--fw-bold);
-  color: var(--color-text);
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.theme {
-  display: none;
-}
-
-.mobileMeta {
-  font-size: var(--fs-caption);
-  color: var(--color-text-muted);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.cellOrganizer,
-.cellSchedule {
-  display: none;
-}
-
-.rowClosed .title {
-  color: var(--color-text-muted);
-}
-
-/* ── Status column ────────────────────────────────────────────────────── */
-.cellStatus {
-  display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  text-align: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  margin-bottom: 6px;
 }
 
 .dday {
-  font-size: var(--fs-heading);
-  font-weight: var(--fw-bold);
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  margin-left: auto;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.title {
   color: var(--color-text);
-  white-space: nowrap;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+  line-height: 1.4;
 }
 
-.ddaySoon {
-  color: var(--accent-1-text);
+.meta {
+  color: var(--color-text-2);
+  font-size: var(--fs-body);
+  line-height: 1.55;
 }
 
+.title + .meta {
+  margin-top: 4px;
+}
+
+/* Closed: a quieter card. */
+.cardClosed {
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+}
+
+.cardClosed .title {
+  color: var(--color-text-muted);
+}
+
+/* ── Status pill: one look per status ─────────────────────────────────── */
 .badge {
-  display: inline-block;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 13px;
   border-radius: var(--radius-pill);
-  border: 1px solid transparent;
   font-size: var(--fs-caption);
-  font-weight: var(--fw-medium);
-  line-height: 1.5;
+  font-weight: var(--fw-bold);
   white-space: nowrap;
-}
-
-.badge_soon {
-  background: var(--accent-1-fill);
-  color: white;
 }
 
 .badge_open {
-  background: color-mix(in srgb, var(--accent-1) 14%, transparent);
-  color: var(--accent-1-text);
+  background: var(--accent-1-fill);
+  color: #fff;
+}
+
+.badge_soon {
+  background: var(--color-strong-fill);
+  color: var(--color-strong-text);
 }
 
 .badge_upcoming {
   background: var(--color-bg);
-  border-color: var(--accent-1);
+  box-shadow: inset 0 0 0 2px var(--accent-1);
   color: var(--accent-1-text);
 }
 
 .badge_closed {
-  background: var(--contest-neutral-bg);
+  background: var(--color-bg);
   color: var(--color-text-muted);
 }
 
-/* ── PC (≥ 769px) ─────────────────────────────────────────────────────── */
+.skeleton {
+  height: 156px;
+  border-radius: var(--radius-md);
+  background: var(--accent-tint);
+}
+
 @media (min-width: 769px) {
-  /* Beat SegmentedControl's .container.fullWidth { width: 100% }. */
-  .tabsRow .tabs {
-    width: 480px;
-    margin-left: auto;
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  .band {
-    margin-top: 16px;
-  }
-
-  .bandInner,
-  .row {
-    grid-template-columns: minmax(0, 1fr) 190px 150px 88px;
-    column-gap: 24px;
-    padding-left: 20px;
-    padding-right: 20px;
-  }
-
-  .bandInner {
-    height: 40px;
-  }
-
-  .row {
-    min-height: 84px;
-    box-sizing: border-box;
-  }
-
-  .theme {
-    display: block;
-    font-size: var(--fs-body);
-    color: var(--color-text-dim);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .mobileMeta {
-    display: none;
-  }
-
-  .cellOrganizer,
-  .cellSchedule {
-    display: block;
-    min-width: 0;
-    font-size: var(--fs-body);
-    color: var(--color-text-muted);
-    overflow-wrap: anywhere;
-  }
-
-  .bandInner .cellOrganizer,
-  .bandInner .cellSchedule {
-    font-size: var(--fs-caption);
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
   }
 }
 
@@ -281,19 +252,18 @@
 .retryBtn {
   min-height: 44px;
   padding: 0 20px;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   color: var(--color-text);
   font-family: inherit;
   font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--motion-ease);
 }
 
 .retryBtn:hover {
-  border-color: var(--accent-1);
+  background: color-mix(in srgb, var(--color-surface-2), var(--color-text) 6%);
 }
 
 .retryBtn:focus-visible {

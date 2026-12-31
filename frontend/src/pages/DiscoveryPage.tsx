@@ -21,8 +21,9 @@ import PageTopControls from '../components/PageTopControls.tsx'
 import LeaveDiscoveryModal from '../components/LeaveDiscoveryModal.tsx'
 import FinishReportButton from '../components/FinishReportButton.tsx'
 import DiscoveryPromoteOverlay from '../components/DiscoveryPromoteOverlay.tsx'
+import Arch from '../components/Arch.tsx'
+import btn from '../components/Button.module.css'
 import { describePromoteError, promoteErrorText } from '../components/promoteError.ts'
-import overlayStyles from '../components/DiscoveryPromoteOverlay.module.css'
 import { preloadPhoto } from '../utils/preloadPhoto.ts'
 import { createDraftFeedbackQueue } from '../utils/draftFeedbackQueue.ts'
 import {
@@ -66,6 +67,15 @@ function ensureShakeStyle() {
     }
   `
   document.head.appendChild(el)
+}
+
+// Load error / empty deck, in the card's box.
+const emptyStateStyle: React.CSSProperties = {
+  position: 'absolute', inset: 0,
+  display: 'flex', flexDirection: 'column',
+  alignItems: 'center', justifyContent: 'center',
+  gap: 16, textAlign: 'center', padding: '0 20px',
+  color: 'var(--color-text)', wordBreak: 'keep-all',
 }
 
 export default function DiscoveryPage({ showToast }) {
@@ -378,6 +388,11 @@ export default function DiscoveryPage({ showToast }) {
   // Top-bar refresh: new cards only. The draft board, like count, seen ids and
   // feedback queue stay (no remount, no leave modal, no promote).
   const refreshBlocked = promoteLoading || leaveModalPromoting || promoteBlocking || capReached
+  // The card whose swipe is already decided and that is still flying out: the first
+  // decision stands, so a late button press or drag on it is ignored. Kept per card,
+  // so a card that never lands cannot lock the next one.
+  const flyingKeyRef = useRef(null)
+  const cardKey = capReached ? 'cap' : getCardId(deck[0]) ?? undefined
   function handleRefresh() {
     // An empty deck that is already fetching is the refresh asked for (double tap).
     if (refreshBlocked || (deck.length === 0 && fetchingRef.current)) return
@@ -385,6 +400,7 @@ export default function DiscoveryPage({ showToast }) {
     keptTriggerRef.current = trigger ?? keptTriggerRef.current
     sessionStorage.removeItem(DECK_CACHE_KEY)
     resetTriggerLean()
+    flyingKeyRef.current = null
     setDeck([])
     fetchingRef.current = false // supersede a prefetch in flight
     fetchPage(exclude, true)
@@ -402,7 +418,12 @@ export default function DiscoveryPage({ showToast }) {
   const { onTinderSwipe, onCardLeftScreen } = useSwipeOrchestration({
     likeAction: 'like',
     dismissAction: 'dislike',
+    onBeforeSwipe: () => {
+      if (flyingKeyRef.current === cardKey) return true
+      flyingKeyRef.current = cardKey
+    },
     onCommit: (action) => {
+      flyingKeyRef.current = null
       // -- 50-cap card (no deck behind it; the deck is not advanced) --
       if (capReached) {
         if (action === 'like') {
@@ -466,13 +487,23 @@ export default function DiscoveryPage({ showToast }) {
     },
   })
 
-  useKeyboardSwipe({
-    onSwipe: async (dir) => { await cardRef.current?.swipe(dir) },
-    guardCondition: () => !!(
-      !cardRef.current || (!capReached && !deck.length) || showTutorial || promoteBlocking ||
-      (capReached && leaveModal)
-    ),
-  })
+  // Arrow keys and the stage cards' buttons swipe through here: same path as a
+  // drag, one swipe at a time.
+  const swipingRef = useRef(false)
+  const swipeBlocked = () => !!(
+    !cardRef.current || (!capReached && !deck.length) || showTutorial || promoteBlocking || leaveModal
+  )
+  async function swipeTopCard(dir) {
+    if (swipingRef.current || flyingKeyRef.current === cardKey || swipeBlocked()) return
+    swipingRef.current = true
+    try {
+      await cardRef.current.swipe(dir)
+    } finally {
+      swipingRef.current = false
+    }
+  }
+
+  useKeyboardSwipe({ onSwipe: swipeTopCard, guardCondition: swipeBlocked })
 
   // FRONT-FLOW-1: tutorial dismiss — removing 'archithon_show_tutorial' (set only
   // on register success, LoginPage) IS the complete "already seen" record.
@@ -680,12 +711,11 @@ export default function DiscoveryPage({ showToast }) {
       )}
 
       {/* Card stack */}
-      <div
-        className={promoteBlocking ? overlayStyles.blurStack : undefined}
-        style={{ width: CARD_WIDTH, height: CARD_HEIGHT, position: 'relative', margin: 'auto 0' }}
-      >
+      <div style={{ width: CARD_WIDTH, height: CARD_HEIGHT, position: 'relative', margin: 'auto 0' }}>
+        {/* Hidden, not unmounted, while the promote stage card takes its place. */}
+        <div style={{ position: 'absolute', inset: 0, visibility: promoteBlocking ? 'hidden' : undefined }}>
         {capReached ? (
-          <SwipeDeck active>
+          <SwipeDeck active tone="accent">
             <div
               style={{ position: 'absolute', inset: 0, zIndex: 5, pointerEvents: 'auto' }}
             >
@@ -698,69 +728,32 @@ export default function DiscoveryPage({ showToast }) {
                 onSwipeRequirementFulfilled={triggerLean.onFulfilled}
                 onSwipeRequirementUnfulfilled={triggerLean.onUnfulfilled}
               >
-                <DiscoveryCapCard leanStore={triggerLean.store} />
+                <DiscoveryCapCard leanStore={triggerLean.store} onSwipe={swipeTopCard} />
               </SwipeGestureFrame>
             </div>
           </SwipeDeck>
         ) : error && deck.length === 0 ? (
-          <div style={{
-            position: 'absolute', inset: 0,
-            display: 'flex', flexDirection: 'column',
-            alignItems: 'center', justifyContent: 'center',
-            gap: 12, textAlign: 'center',
-            color: 'var(--color-text)', padding: '0 20px',
-          }}>
-            <p style={{ margin: 0, fontSize: 15, fontWeight: 700, wordBreak: 'keep-all' }}>
+          <div style={emptyStateStyle}>
+            <Arch size={96} mood="flat" />
+            <p style={{ margin: 0, fontSize: 'var(--fs-emphasis)', lineHeight: 1.5 }}>
               {t('discovery.loadError')}
             </p>
-            <button
-              type="button"
-              onClick={handleRetry}
-              style={{
-                minHeight: 44,
-                padding: '0 16px',
-                borderRadius: 'var(--radius-pill)',
-                border: '1px solid var(--color-border-soft)',
-                background: 'var(--color-surface)',
-                color: 'var(--color-text)',
-                fontSize: 14,
-                fontWeight: 700,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-              }}
-            >
+            <button type="button" className={btn.secondary} onClick={handleRetry}>
               {t('discovery.retry')}
             </button>
           </div>
         ) : deck.length === 0 && loading ? (
           <CardSkeleton />
         ) : deck.length === 0 && !loading ? (
-          <div style={{
-            position: 'absolute', inset: 0,
-            display: 'flex', flexDirection: 'column',
-            alignItems: 'center', justifyContent: 'center',
-            textAlign: 'center', color: 'var(--color-text)', padding: '0 20px',
-          }}>
-            <p style={{ margin: 0, color: 'var(--color-text)', fontSize: 16, fontWeight: 700 }}>
+          <div style={emptyStateStyle}>
+            <Arch size={96} />
+            <h2 style={{
+              margin: 0, fontFamily: 'var(--font-family-title)', fontSize: 'var(--fs-title)',
+              fontWeight: 'var(--fw-regular)', lineHeight: 1.3,
+            }}>
               {t('discovery.emptyTitle')}
-            </p>
-            <button
-              type="button"
-              onClick={() => navigate('/search')}
-              style={{
-                marginTop: 12,
-                minHeight: 44,
-                padding: '0 18px',
-                borderRadius: 'var(--radius-pill)',
-                border: 'none',
-                background: 'var(--accent-1-fill)',
-                color: '#fff',
-                fontSize: 14,
-                fontWeight: 700,
-                cursor: 'pointer',
-                fontFamily: 'inherit',
-              }}
-            >
+            </h2>
+            <button type="button" className={btn.cta} onClick={() => navigate('/search')}>
               {t('discovery.startAnalysis')}
             </button>
           </div>
@@ -774,8 +767,9 @@ export default function DiscoveryPage({ showToast }) {
                 rendered inert (pointerEvents:none, aria-hidden); its image
                 telemetry fires while hidden (acceptable — see report). The
                 trigger card, when it is the under-card, renders inert too. */}
-            <SwipeDeck active>
-              {[deck[1], deck[0]].filter(Boolean).map(card => {
+            {/* A stage card on top hides the next photo, whose corners would show. */}
+            <SwipeDeck active tone={isTriggerCard(deck[0]) ? 'accent' : undefined}>
+              {[isTriggerCard(deck[0]) ? null : deck[1], deck[0]].filter(Boolean).map(card => {
                 const isTop = card === deck[0]
                 const id = getCardId(card)
                 const isTrigger = isTriggerCard(card)
@@ -800,7 +794,10 @@ export default function DiscoveryPage({ showToast }) {
                       onSwipeRequirementUnfulfilled={isTop && isTrigger ? triggerLean.onUnfulfilled : undefined}
                     >
                       {isTrigger ? (
-                        <DiscoveryTriggerCard leanStore={isTop ? triggerLean.store : undefined} />
+                        <DiscoveryTriggerCard
+                          leanStore={isTop ? triggerLean.store : undefined}
+                          onSwipe={isTop ? swipeTopCard : undefined}
+                        />
                       ) : (
                         <SwipeCard
                           card={card}
@@ -821,7 +818,7 @@ export default function DiscoveryPage({ showToast }) {
               }}>
                 <div style={{
                   width: 18, height: 18, borderRadius: '50%',
-                  border: '2px solid rgba(255,255,255,0.2)',
+                  border: '2px solid color-mix(in srgb, var(--color-text) 20%, transparent)',
                   borderTopColor: 'var(--accent-1)',
                   animation: 'spin 0.8s linear infinite',
                 }} />
@@ -830,7 +827,9 @@ export default function DiscoveryPage({ showToast }) {
           </>
         )}
 
-        {/* Blocking promote overlay — above the SwipeDeck (zIndex 5/4), captures all input */}
+        </div>
+
+        {/* Blocking promote stage card — in the deck's box, captures all input */}
         {promoteBlocking && (
           <DiscoveryPromoteOverlay
             phase={promoteBlock}
@@ -852,7 +851,6 @@ export default function DiscoveryPage({ showToast }) {
               on the profile as a normal board. */}
       {leaveModal && (
         <LeaveDiscoveryModal
-          likeCount={draftLikeCount}
           converged={draftLikeCount >= TASTE_NUDGE_THRESHOLD}
           promoting={leaveModalPromoting}
           errorMessage={leaveModal.error ? leaveErrorText(leaveModal.error) : null}

@@ -32,6 +32,13 @@
   28% { transform: rotate(-1.2deg); }
 }
 
+/* The text stays readable over decoration that rises from the arch. */
+.title,
+.body {
+  position: relative;
+  z-index: 1;
+}
+
 /* cqh: spacing follows the card height, which is as low as 416px. */
 .title {
   margin: 8cqh 12px 0;
@@ -74,6 +81,11 @@
   line-height: 0;
 }
 
+/* Leaves the decoration its place under the text on low cards. */
+.withAbove {
+  width: min(190px, 53cqw, 68cqh);
+}
+
 /* Starts just above the feet and runs out of the card, so it fits every height. */
 .ground {
   position: absolute;
@@ -98,6 +110,20 @@
 .arch {
   position: relative;
   display: block;
+}
+
+/* Its bottom edge is the crown; the arch paints over whatever reaches down. */
+.above {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  pointer-events: none;
+}
+.above > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
 }
 
 /* Above the ground. The height stays without buttons, so the arch does not jump. */

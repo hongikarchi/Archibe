@@ -144,7 +144,7 @@ export default function MessagesPage() {
         </div>
       ) : (
         <div className={styles.body}>
-          <PageTitle style={{ margin: '24px 0 12px' }}>{t('messaging.title')}</PageTitle>
+          <PageTitle style={{ margin: '16px 6px 14px' }}>{t('messaging.title')}</PageTitle>
           <InboxView
             loadState={loadState}
             conversations={conversations}

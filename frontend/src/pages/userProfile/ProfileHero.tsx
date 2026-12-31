@@ -1,4 +1,10 @@
 import { Fragment, useState, useCallback, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import FlipPhoto from '../../components/FlipPhoto.tsx'
+import PentagonChart from '../../components/PentagonChart.tsx'
+import EmptyPentagon from '../../components/EmptyPentagon.tsx'
+import PentagonSheet from '../../components/PentagonSheet.tsx'
+import { personalityVector, type Axes } from '../../utils/pentagon.ts'
 import { uploadAvatar } from '../../api/profiles.ts'
 import { getRoles } from '../../api/meta.ts'
 import { useLanguage } from '../../hooks/useLanguage.ts'
@@ -59,6 +65,10 @@ interface ProfileHeroProps {
   onSelectTab: (tab: string) => void
   isMe?: boolean
   onAvatarUpdated?: (user: any) => void
+  /** The viewer's own profile, for the dashed outline on another person's shape. */
+  myPersonality?: Axes | null
+  /** 'ready' with a null profile = confirmed not assessed. */
+  myPersonalityState?: string
   /** Avatar upload in flight (top-bar refresh waits for it). */
   onUploadingChange?: (uploading: boolean) => void
 }
@@ -72,7 +82,11 @@ export default function ProfileHero({
   isMe,
   onAvatarUpdated,
   onUploadingChange,
+  myPersonality,
+  myPersonalityState,
 }: ProfileHeroProps) {
+  const navigate = useNavigate()
+  const [sheetOpen, setSheetOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
   useEffect(() => { onUploadingChange?.(uploading) }, [uploading, onUploadingChange])
   const [uploadError, setUploadError] = useState(null)
@@ -107,7 +121,7 @@ export default function ProfileHero({
 
   // Role display rule (SETTINGS-POLISH-1 §A.5): legacy free-text user.role if
   // present; else localized onboarding_role label EXCEPT 'other' (suppressed
-  // — meaningless publicly); else nothing. Joined with affiliation via ' · '.
+  // — meaningless publicly); else nothing. Joined with affiliation and type via ', '.
   function resolveRoleText() {
     if (user?.role) return user.role
     const code = user?.onboarding_role
@@ -116,7 +130,23 @@ export default function ProfileHero({
     if (!opt) return ''
     return language === 'ko' ? (opt.label_ko || opt.label_en) : (opt.label_en || opt.label_ko)
   }
-  const roleAffiliation = [resolveRoleText(), user?.affiliation].filter(Boolean).join(' · ')
+  const personality = user.personality
+  const identityLine = [
+    resolveRoleText(),
+    user?.affiliation,
+    personality && t('profilePersonality.typeSuffix', { type: personality.type_code }),
+  ].filter(Boolean).join(', ')
+
+  // Personality behind the photo (DESIGN.md §8.14). Another person without one
+  // (hidden or not assessed, deliberately not told apart) keeps a plain photo.
+  const vector = personalityVector(personality)
+  const compare = !isMe ? personalityVector(myPersonality) : null
+  const toAssessment = (label: string) => ({ label, onClick: () => navigate('/assessment') })
+  const sheetAction = isMe
+    ? toAssessment(t(vector ? 'profilePersonality.retake' : 'profilePersonality.takeAssessment'))
+    : myPersonalityState === 'ready' && !myPersonality
+      ? toAssessment(t('profilePersonality.checkMine'))
+      : null
 
   const stats = [
     { count: boardsTotalCount, label: t('profileB3.tabBoards'), onClick: () => onSelectTab('boards') },
@@ -185,52 +215,24 @@ export default function ProfileHero({
     }
   }, [onAvatarUpdated])
 
-  // Avatar circle — renders the image+halo or the placeholder.
-  // When isMe: wrapped in an upload <label> trigger with hover overlay.
-  function AvatarCircle() {
-    if (user.avatar_url && !imgFailed) {
-      return (
-        <div style={{ position: 'relative' }}>
-          <div
-            style={{
-              position: 'absolute', inset: -6, borderRadius: '50%',
-              background: 'linear-gradient(135deg, var(--accent-1), var(--accent-2))',
-              opacity: 0.55, filter: 'blur(12px)',
-            }}
-            aria-hidden="true"
-          />
-          <img
-            src={user.avatar_url}
-            alt={t('profile.avatarAlt')}
-            onError={() => setImgFailed(true)}
-            style={{
-              position: 'relative', zIndex: 2,
-              width: 108, height: 108, borderRadius: '50%',
-              border: '2px solid var(--color-border-soft)',
-              objectFit: 'cover',
-              background: 'var(--color-surface)',
-              display: 'block',
-            }}
-          />
-        </div>
-      )
-    }
-    return (
-      <div
-        style={{
-          width: 108, height: 108, borderRadius: '50%',
-          background: 'var(--color-surface)',
-          border: '2px solid var(--color-border-soft)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}
-      >
-        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="8" r="4"></circle>
-          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
-        </svg>
-      </div>
-    )
-  }
+  // Plain elements, not components: a component declared here would remount
+  // the <img> on every state change.
+  const avatar = user.avatar_url && !imgFailed ? (
+    <img
+      src={user.avatar_url}
+      alt={t('profile.avatarAlt')}
+      onError={() => setImgFailed(true)}
+      draggable={false}
+      className={styles.photo}
+    />
+  ) : (
+    <div className={styles.photo}>
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="8" r="4"></circle>
+        <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
+      </svg>
+    </div>
+  )
 
   // Overlay content: camera icon + label
   const overlayContent = (
@@ -252,34 +254,53 @@ export default function ProfileHero({
     </div>
   )
 
+  // Upload trigger when isMe, static when not.
+  const photo = isMe ? (
+    <label
+      className={styles.avatarTrigger}
+      aria-label={t('profile.changePhoto')}
+      title={t('profile.changePhoto')}
+    >
+      <input
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        className={styles.fileInput}
+        onChange={handleFileChange}
+        disabled={uploading}
+        aria-label={t('profile.uploadPhoto')}
+      />
+      {avatar}
+      {overlayContent}
+      {spinnerOverlay}
+    </label>
+  ) : avatar
+
   return (
     /* HERO BLOCK — narrower nested column (max-width 480) */
-    <div style={{ maxWidth: 480, margin: '0 auto 36px' }}>
+    <div style={{ maxWidth: 480, margin: '0 auto 12px' }}>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
 
-        {/* Avatar — upload trigger when isMe, static when not */}
-        {isMe ? (
-          <label
-            className={styles.avatarTrigger}
-            aria-label={t('profile.changePhoto')}
-            title={t('profile.changePhoto')}
-          >
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className={styles.fileInput}
-              onChange={handleFileChange}
-              disabled={uploading}
-              aria-label={t('profile.uploadPhoto')}
-            />
-            <AvatarCircle />
-            {overlayContent}
-            {spinnerOverlay}
-          </label>
+        {isMe || vector ? (
+          <FlipPhoto
+            front={photo}
+            back={vector
+              ? <PentagonChart vector={vector} size="small" />
+              : <span className={styles.emptyShape}><EmptyPentagon /></span>}
+            backHint={t(vector ? 'profilePersonality.openHint' : 'profilePersonality.takeHint')}
+            onOpen={() => setSheetOpen(true)}
+          />
         ) : (
-          <div style={{ marginBottom: 18 }}>
-            <AvatarCircle />
-          </div>
+          <div style={{ marginBottom: 14 }}>{photo}</div>
+        )}
+
+        {sheetOpen && (
+          <PentagonSheet
+            vector={vector}
+            typeCode={personality?.type_code}
+            compare={compare}
+            action={sheetAction}
+            onClose={() => setSheetOpen(false)}
+          />
         )}
 
         {/* Inline upload error */}
@@ -290,43 +311,26 @@ export default function ProfileHero({
         )}
 
         {/* Name */}
-        <h1 style={{
-          color: 'var(--color-text)', fontSize: 24, fontWeight: 700,
-          margin: '0 0 4px', lineHeight: 1.2, letterSpacing: '-0.01em',
-        }}>
-          {handleStr}
-        </h1>
+        <h1 className={styles.name}>{handleStr}</h1>
 
-        {/* Role · Affiliation — only if at least one present */}
-        {roleAffiliation && (
-          <p style={{
-            margin: '0 0 4px',
-            color: 'var(--color-text-muted)',
-            fontSize: 13,
-            fontWeight: 400,
-            lineHeight: 1.3,
-          }}>
-            {roleAffiliation}
-          </p>
-        )}
+        {/* Role, affiliation, type — only what is there */}
+        {identityLine && <p className={styles.identity}>{identityLine}</p>}
 
         {/* Compact stats row — 2 items: Boards · Studios */}
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          gap: 0, marginTop: 14, marginBottom: 4,
+          gap: 0, marginTop: 12, marginBottom: 8,
         }}>
           {stats.map((stat, i, arr) => (
             <Fragment key={stat.label}>
               <button onClick={stat.onClick} className={styles.statBtn}>
-                <span style={{ color: 'var(--color-text)', fontSize: 18, fontWeight: 700, lineHeight: 1 }}>
-                    {stat.count}
-                  </span>
+                <span className={styles.statCount}>{stat.count}</span>
                 <span className={styles.statLabel}>
                   {stat.label}
                 </span>
               </button>
               {i < arr.length - 1 && (
-                <div style={{ width: 1, height: 28, background: 'var(--color-border)' }} />
+                <div style={{ width: 1.5, height: 28, background: 'var(--color-border-soft)' }} />
               )}
             </Fragment>
           ))}

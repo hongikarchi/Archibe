@@ -35,9 +35,6 @@ _REGISTRY = [
     ('LLM_PROVIDER', '텍스트 AI 제공자',
      '보드 이름·취향 리포트 생성에 쓰는 AI 회사입니다 (gemini 또는 openai).',
      _attr_str('LLM_PROVIDER')),
-    ('LLM_IMAGE_PROVIDER', '이미지 AI 제공자',
-     '취향 이미지 생성에 쓰는 AI 회사입니다 (gemini 또는 openai).',
-     _attr_str('LLM_IMAGE_PROVIDER')),
 ]
 
 

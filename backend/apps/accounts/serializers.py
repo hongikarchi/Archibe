@@ -12,8 +12,8 @@ from .models import PersonalityProfile, UserProfile
 class UserSerializer(serializers.ModelSerializer):
     """Login / auth-token response serializer. Used by _make_token_response() and MeView.
 
-    theme and font are intentionally included as bootstrap-critical app preferences —
-    the frontend must know the correct theme/font immediately on login to avoid a flash
+    theme is intentionally included as a bootstrap-critical app preference —
+    the frontend must know the correct theme immediately on login to avoid a flash
     of the wrong design system. PROF2 *profile-content* fields (bio, mbti,
     external_links, persona_summary) must stay out of this serializer.
 
@@ -40,7 +40,7 @@ class UserSerializer(serializers.ModelSerializer):
         model  = UserProfile
         fields = [
             'onboarding_required', 'consent_required',
-            'user_id', 'display_name', 'avatar_url', 'providers', 'theme', 'font',
+            'user_id', 'display_name', 'avatar_url', 'providers', 'theme',
             'language', 'is_guest', 'onboarding_role', 'consent_accepted_at', 'handle',
             'notifications', 'role', 'affiliation',
             # AUTH-LOGIN-1 self-only fields
@@ -256,7 +256,7 @@ class UserProfileSelfUpdateSerializer(serializers.ModelSerializer):
         model = UserProfile
         fields = [
             'display_name', 'bio', 'mbti', 'external_links',
-            'theme', 'font', 'language', 'onboarding_role',
+            'theme', 'language', 'onboarding_role',
             'handle', 'notifications', 'role', 'affiliation',
         ]
 

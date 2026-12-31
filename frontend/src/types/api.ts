@@ -6,9 +6,6 @@ export interface AdminMigrations { count: number; unapplied: string[] }
 export interface AdminFlagsResponse { flags: AdminFlag[] }
 export interface AdminServicesResponse { services: Record<string, unknown>[]; fetched_at: string }
 export interface PeopleDiscoveryResponse { results: Record<string, unknown>[]; has_more: boolean; next_cursor: string | null }
-export interface BoardReportImage { image_data: string; mime_type: string }
-export interface BoardReportImageThrottled { throttled: true; retryAfter?: number }
-export interface UnreadCountResponse { unread_count?: number; count?: number }
 
 // ---- L3 group 4: components/messaging + components/profile ------------------
 export interface MessagingUser { deleted?: boolean; user_id?: number | string; avatar_url?: string | null; display_name?: string; handle?: string; [k: string]: unknown }
@@ -50,7 +47,6 @@ export interface ProfileBoard {
   name?: string
   visibility?: string
   building_count?: number
-  has_report_image?: boolean
   persona_arch?: unknown // read with utils/personaArch.ts
   cover_image_url?: string | null
   [k: string]: unknown
@@ -140,7 +136,6 @@ export interface ReportMeta {
 }
 export interface FinalReport {
   persona_type?: string
-  one_liner?: string
   description?: string
   pattern_paragraph?: string
   dominant_programs?: string[]

@@ -15,7 +15,7 @@ from apps.works.services import _call_gemini_image
 @pytest.fixture(autouse=True)
 def totals(settings):
     cache.clear()
-    settings.PAID_CALLS_PER_DAY = {'tags': 1, 'text': 2, 'image': 1, 'works': 1}
+    settings.PAID_CALLS_PER_DAY = {'tags': 1, 'text': 2, 'works': 1}
     yield
     cache.clear()
 
@@ -23,21 +23,20 @@ def totals(settings):
 def test_a_total_ends_with_its_day():
     with patch('apps.recommendation.services.spend.timezone.now') as now:
         now.return_value = datetime(2027, 1, 1, 23)
-        take('image')
+        take('works')
         with pytest.raises(DailySpendReached):
-            take('image')
+            take('works')
         now.return_value = datetime(2027, 1, 2, 0)
-        take('image')
+        take('works')
 
 
-def test_text_and_images_have_their_own_totals(settings):
+def test_report_calls_count_against_the_text_total(settings):
     call = MagicMock(return_value='ok')
-    for model in (settings.GEMINI_TEXT_MODEL, settings.OPENAI_TEXT_MODEL, settings.OPENAI_IMAGE_MODEL):
+    for model in (settings.GEMINI_TEXT_MODEL, settings.OPENAI_TEXT_MODEL):
         assert services._retry_gemini_call(call, model=model) == 'ok'
-    for model in (settings.GEMINI_TEXT_MODEL, settings.GEMINI_IMAGE_MODEL):
-        with pytest.raises(DailySpendReached):
-            services._retry_gemini_call(call, model=model)
-    assert call.call_count == 3
+    with pytest.raises(DailySpendReached):
+        services._retry_gemini_call(call, model=settings.GEMINI_TEXT_MODEL)
+    assert call.call_count == 2
 
 
 def test_tag_recognition_stops_calling_out(settings):
@@ -70,7 +69,8 @@ def test_report_answers_502_when_the_total_is_used_up(auth_client, user_profile)
 
 def test_uploaded_works_have_a_total_of_their_own(settings):
     settings.GEMINI_API_KEY = 'k'
-    take('image')
+    take('text')
+    take('text')
     with patch('google.genai.Client'), \
             patch('apps.recommendation.services._gemini._retry_gemini_call',
                   return_value=MagicMock(text='{"is_architectural": true}')) as call:
@@ -80,10 +80,10 @@ def test_uploaded_works_have_a_total_of_their_own(settings):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('path,limit', [('report/generate/', 30), ('report/generate-image/', 20)])
-def test_one_account_has_a_daily_number_of_reports(auth_client, user_profile, path, limit):
+def test_one_account_has_a_daily_number_of_reports(auth_client, user_profile):
+    limit = 30
     board = Project.objects.create(user=user_profile, name='Board', liked_ids=[])
-    url = f'/api/v1/projects/{board.project_id}/{path}'
+    url = f'/api/v1/projects/{board.project_id}/report/generate/'
     start = datetime(2027, 1, 1).timestamp()
     seen = []
     for i in range(limit + 1):  # one every 20 minutes: under the hourly limit

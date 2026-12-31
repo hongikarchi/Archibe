@@ -2,8 +2,6 @@
 test_project_recommendations.py -- FULL-REPORT-UI-1 (WP5):
 GET /api/v1/projects/<pk>/recommendations/ shows a board's recommended
 buildings to the owner AND to non-owners of a public board.
-
-Also pins ProjectReportImageView: a failed regeneration keeps the stored image.
 """
 import uuid
 from unittest.mock import patch
@@ -146,23 +144,3 @@ class TestProjectRecommendations:
             evict_project_detail(str(project.project_id))
             auth_client.get(_url(project.project_id))
         assert build.call_count == 2
-
-
-@pytest.mark.django_db
-def test_failed_image_regeneration_keeps_stored_image(auth_client, user_profile, settings):
-    settings.REPORT_IMAGE_ENABLED = True
-    project = Project.objects.create(
-        user=user_profile, name='Img',
-        liked_ids=[{'id': 'L1', 'intensity': 1.0}],
-        report_image='OLDIMG', report_image_mime='image/png',
-        final_report={'one_liner': 'x'},
-    )
-    with patch('apps.recommendation.services.generate_persona_image', return_value=None):
-        resp = auth_client.post(
-            f'/api/v1/projects/{project.project_id}/report/generate-image/',
-            {'regenerate': True}, format='json',
-        )
-    assert resp.status_code == 500
-    project.refresh_from_db()
-    assert project.report_image == 'OLDIMG'
-    assert project.report_image_mime == 'image/png'

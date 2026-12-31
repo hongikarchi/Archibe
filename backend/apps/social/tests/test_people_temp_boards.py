@@ -14,10 +14,6 @@ from apps.social.tests.test_board_feed import _board, _client, _ids, _person
 FEED = '/api/v1/people/'
 
 
-def _img_url(project):
-    return f'/api/v1/people/boards/{project.pk}/report-image/'
-
-
 @pytest.mark.django_db
 class TestTempBoardNotShared:
     def test_new_board_defaults_public(self):
@@ -35,27 +31,6 @@ class TestTempBoardNotShared:
         _, pb = _person('b')
         b = _board(pb)
         assert _ids(_client(au).get(FEED)) == [str(b.pk)]
-
-    def test_board_report_image_404_for_temp(self):
-        au, _ = _person('a')
-        _, pb = _person('b')
-        assert _client(au).get(_img_url(_board(pb, is_temp=True))).status_code == 404
-
-    def test_board_report_image_served_for_confirmed(self):
-        au, _ = _person('a')
-        _, pb = _person('b')
-        assert _client(au).get(_img_url(_board(pb))).status_code == 200
-
-    def test_project_report_image_non_owner_404_for_temp(self):
-        au, _ = _person('a')
-        _, pb = _person('b')
-        t = _board(pb, is_temp=True)
-        assert _client(au).get(f'/api/v1/projects/{t.pk}/report-image/').status_code == 404
-
-    def test_project_report_image_owner_reads_own_temp(self):
-        bu, pb = _person('b')
-        t = _board(pb, is_temp=True)
-        assert _client(bu).get(f'/api/v1/projects/{t.pk}/report-image/').status_code == 200
 
 
 @pytest.mark.django_db

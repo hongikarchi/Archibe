@@ -13,7 +13,6 @@ globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {}
 
 const { useSessionReport } = await import('./useSessionReport.ts')
 const { reportJobs } = await import('./useReportJobs.ts')
-const { reportImageJobs } = await import('./useReportImageJob.ts')
 
 const BOARD = '/projects/b1/'
 const REPORT = '/projects/b1/report/generate/'
@@ -24,7 +23,6 @@ const REPORT = '/projects/b1/report/generate/'
  */
 async function finishSession(project, { board, answer, regenerated = answer, allowFirst = true, pendingLike = null }) {
   reportJobs.reset()
-  reportImageJobs.reset()
   const sent = []
   const realFetch = globalThis.fetch
   globalThis.fetch = async (url, { method = 'GET', body } = {}) => {

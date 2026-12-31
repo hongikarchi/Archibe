@@ -112,7 +112,6 @@ shadows (see §8.6 `card-shadow`, which stays a literal box-shadow).
 | `--color-scrim-strong` | heaviest overlay — opaque end of a photo-caption gradient |
 | `--color-scrim` | photo overlay behind white text (hero / caption gradients) |
 | `--color-scrim-soft` | lighter photo veil / hover veil |
-| `--color-scrim-faint` | barely-there wash — near-transparent end of a gradient |
 
 **Decision 2026-09-26:** modal backdrops use `--color-scrim-modal` (0.4) —
 the page behind stays readable, so a dialog feels like a step within the flow,
@@ -126,7 +125,6 @@ scrim-modal:  "rgba(0,0,0,0.4)"      # SynthWave '84: rgba(26,22,37,0.40)
 scrim-strong: "rgba(0,0,0,0.93)"
 scrim:        "rgba(0,0,0,0.65)"
 scrim-soft:   "rgba(0,0,0,0.55)"
-scrim-faint:  "rgba(0,0,0,0.12)"
 ```
 Other themes (the theme switcher changes this in lockstep):
 - Ayu Light → same as GitHub Light (light ground, black-alpha reads correctly as-is)
@@ -478,7 +476,7 @@ Flat: no gradient, border, shadow or glow. Same states for every button in §8.1
 - disabled: opacity 0.5.
 
 Use the classes in `components/Button.module.css` (`.cta`, `.strong`, `.secondary`,
-`.chip`, `.destructive`); do not restyle a button in a page.
+`.chip`); do not restyle a button in a page.
 
 ### 8.2 Strong and Secondary Buttons
 - **Strong**: `--color-strong-fill`, `--color-strong-text`. For the one action that moves the
@@ -492,7 +490,8 @@ Same shape and size as §8.1. A row holds at most one primary or strong button.
 with white text. Replaces the ghost button.
 
 ### 8.4 Destructive Button
-Dangerous actions — delete / block / cancel.
+Dangerous actions — delete / block / cancel. Only the account deletion dialog has one today, so
+it lives in `DeleteAccountModal.module.css`; move it to `Button.module.css` with a second use.
 
 ```css
 background: transparent;

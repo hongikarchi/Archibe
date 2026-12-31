@@ -4,8 +4,7 @@ from .views import (
     SessionCreateView, SessionStateView, SwipeView, SessionResultView,
     DiscoveryFeedView, DiscoveryFeedbackView, DiscoveryPromoteView,
     DiverseRandomView, BuildingBatchView,
-    ProjectReportGenerateView, ProjectReportImageView,
-    ProjectReportImageFetchView,
+    ProjectReportGenerateView,
     ImageLoadTelemetryView,
     RecommendedArchitectsView, ArchitectDetailView, ArchitectFollowView,
     InspectBuildingsListView, InspectBuildingDetailView, InspectSearchView,
@@ -18,8 +17,6 @@ urlpatterns = [
     # Project detail — GET (public/visibility-gated) + PATCH + DELETE
     path('projects/<uuid:pk>/',                               ProjectDetailView.as_view()),
     path('projects/<uuid:pk>/recommendations/',               ProjectRecommendationsView.as_view()),
-    path('projects/<uuid:pk>/report/generate-image/',        ProjectReportImageView.as_view()),
-    path('projects/<uuid:pk>/report-image/',                  ProjectReportImageFetchView.as_view(), name='project-report-image'),
     path('projects/<uuid:pk>/report/generate/',               ProjectReportGenerateView.as_view()),
     # User-scoped project list — BOARD1 Phase 13
     path('users/<int:user_id>/projects/',                     UserProjectsListView.as_view()),

@@ -387,7 +387,7 @@ class TestUserProjectsListView:
 
     def test_report_image_absent_for_owner_caller_too(self, auth_client, user_profile):
         """Owner calling THIS endpoint (not GET /projects/) also gets no report_image —
-        the public list serializer applies regardless of caller identity."""
+        same response shape regardless of caller identity."""
         Project.objects.create(
             user=user_profile,
             name='OwnBoard',
@@ -402,9 +402,8 @@ class TestUserProjectsListView:
         assert 'report_image' not in result
         assert 'report_image_mime' not in result
 
-    def test_owner_projects_list_still_contains_report_image(self, auth_client, user_profile):
-        """Regression guard: GET /api/v1/projects/ (owner list) must keep shipping
-        report_image/report_image_mime — App.jsx:929 login project-sync depends on it.
+    def test_owner_projects_list_omits_report_image(self, auth_client, user_profile):
+        """GET /api/v1/projects/ (owner list) does not ship the stored image either.
 
         Explicit cache.clear() first: get_or_build_projects_list uses a
         process-wide LocMemCache keyed by profile_id (pk reused across tests
@@ -423,8 +422,8 @@ class TestUserProjectsListView:
         resp = auth_client.get('/api/v1/projects/')
         assert resp.status_code == 200
         result = resp.json()['results'][0]
-        assert result.get('report_image') == 'base64-image-data'
-        assert result.get('report_image_mime') == 'image/png'
+        assert 'report_image' not in result
+        assert 'report_image_mime' not in result
 
 
 # -- Building Batch --------------------------------------------------------

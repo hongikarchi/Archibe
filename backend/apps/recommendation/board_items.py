@@ -2,7 +2,6 @@
 
 # Project columns build_board_items reads. A caller that restricts its query
 # with .only() includes these (a missed column costs a query per row).
-# report_image is left out on purpose: see `_has_report_image` below.
 BOARD_ITEM_PROJECT_FIELDS = (
     'project_id', 'name', 'liked_ids', 'created_at', 'visibility', 'persona_arch',
 )
@@ -49,11 +48,6 @@ def build_board_items(projects):
 
     items = []
     for p in projects:
-        # Callers that deferred report_image (GET /liked-boards/) attach a
-        # SQL-computed `_has_report_image`; otherwise read the loaded column.
-        has_image = getattr(p, '_has_report_image', None)
-        if has_image is None:
-            has_image = bool(p.report_image)
         bids = project_bid_lists[p.project_id]
         cover_url = next((image_map.get(bid, '') for bid in bids if image_map.get(bid)), '')
         thumbnails = [image_map[bid] for bid in bids if image_map.get(bid)][:6]
@@ -67,17 +61,5 @@ def build_board_items(projects):
             'building_count': building_count,
             'cover_image_url': cover_url,
             'thumbnails':     thumbnails,
-            # FRONT-PEOPLE-THUMB-1: the board card's cover is the persona report
-            # image when the board has one. Only a POINTER ships here —
-            # Project.report_image is base64 TEXT (~200KB each) and page_size
-            # goes up to 50, so inlining would make one profile response
-            # megabytes wide. Same split the /people feed uses.
-            # The flag is precomputed (`_has_report_image`) or read from a
-            # loaded column, so it costs no extra query.
-            'has_report_image': bool(has_image),
-            'report_image_url': (
-                f'/api/v1/projects/{p.project_id}/report-image/'
-                if has_image else ''
-            ),
         })
     return items

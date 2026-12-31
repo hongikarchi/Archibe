@@ -12,12 +12,12 @@ from django.core.cache import cache
 from apps.recommendation.models import Project
 
 _REPORT = {
-    'one_liner': 'secret taste',
+    'description': 'secret taste',
     'source_signature': 'stale-on-purpose',
     'source_count': 3,
     'generation_id': 'gen-1',
 }
-_VIEWER_REPORT = {'one_liner': 'secret taste'}
+_VIEWER_REPORT = {'description': 'secret taste'}
 _AXES = {'a': 1}
 
 
@@ -64,8 +64,8 @@ class TestDetailOwnerOnlyReport:
         assert data['name'] == 'B'
         assert data['visibility'] == 'public'
         assert data['liked_ids'] == project.liked_ids
-        assert data['report_image'] == 'IMG'
-        assert data['report_image_mime'] == 'image/png'
+        assert 'report_image' not in data
+        assert 'report_image_mime' not in data
         assert data['latest_session_id'] is None
 
     def test_viewer_payload_strips_internal_keys_owner_keeps(
@@ -88,7 +88,7 @@ class TestDetailOwnerOnlyReport:
         assert data['axis_scores'] == _AXES
         assert data['analysis_report'] is None
         assert data['report_stale'] is False
-        assert data['report_image'] == 'IMG'
+        assert 'report_image' not in data
 
     def test_private_board_still_403_for_non_owner(self, other_auth_client, user_profile):
         project = _board(user_profile, visibility='private')
@@ -213,8 +213,7 @@ class TestViewerEndpoints:
         assert other_auth_client.delete(base).status_code == 404
         assert api_client.patch(base, {'visibility': 'private'}, format='json').status_code == 401
         assert api_client.delete(base).status_code == 401
-        for suffix in ('report/generate/', 'report/generate-image/'):
-            r = other_auth_client.post(base + suffix, {}, format='json')
-            assert r.status_code in (403, 404), (suffix, r.status_code)
-            assert api_client.post(base + suffix, {}, format='json').status_code == 401
+        r = other_auth_client.post(base + 'report/generate/', {}, format='json')
+        assert r.status_code in (403, 404), r.status_code
+        assert api_client.post(base + 'report/generate/', {}, format='json').status_code == 401
         assert Project.objects.get(project_id=pk).visibility == 'public'

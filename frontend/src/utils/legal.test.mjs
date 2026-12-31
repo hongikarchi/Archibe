@@ -5,7 +5,6 @@ import { readFileSync } from 'node:fs'
 import { POLICY_VERSION } from '../content/legal/operator.ts'
 import { consentBody, consentErrorKey, isConsentComplete, EMPTY_CONSENT } from './consent.ts'
 import { deleteConfirmWord, deleteErrorKey, isDeleteReady, localKeysToPurge } from './accountDelete.ts'
-import { aiImageFileName, labelLayout, saveAiImage } from './aiImageLabel.ts'
 import { isPublicPath } from './publicPaths.ts'
 import { isTitleFromPersona } from './boardCoverTitle.ts'
 import { shareContent } from './shareBoard.ts'
@@ -51,18 +50,6 @@ test('deletion purges everything about the person and keeps device preferences',
     'archithon_language', 'archithon_theme', 'someone_else']
   assert.deepEqual(localKeysToPurge(keys),
     ['archithon_access', 'archithon_projects_7', 'archithon_assessment_7', '__debugMode'])
-})
-
-test('a saved AI image is labelled, or else named as AI-generated', async () => {
-  assert.equal(aiImageFileName('persona-1', 'png'), 'persona-1-ai-generated.png')
-  const box = labelLayout(1024, 1024)
-  assert.ok(box.y > 0 && box.y + box.height < 1024)
-  const saved = []
-  const args = { src: 'data:x', mime: 'image/png', name: aiImageFileName('p', 'png'), label: 'AI',
-    download: (file, name) => saved.push([file, name]) }
-  await saveAiImage({ ...args, render: async () => 'labelled' })
-  await saveAiImage({ ...args, render: async () => { throw new Error('no canvas') } })
-  assert.deepEqual(saved, [['labelled', 'p-ai-generated.png'], ['data:x', 'p-ai-generated.png']])
 })
 
 test('only the two documents are public paths', () => {

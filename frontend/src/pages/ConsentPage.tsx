@@ -14,7 +14,6 @@ import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
 import { paperFaceStyle, inkGhostStyle, inkPrimaryStyle } from '../components/cardLanguage.ts'
 import { setConsentRequired, useConsentRequired } from '../hooks/useConsentRequired.ts'
-import { reportImageJobs } from '../hooks/useReportImageJob.ts'
 import { reportJobs } from '../hooks/useReportJobs.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { EMPTY_CONSENT, consentBody, consentErrorKey, isConsentComplete } from '../utils/consent.ts'
@@ -44,7 +43,6 @@ export default function ConsentPage({ onLogout, onAccountDeleted }: {
     try {
       const user = await acceptConsent(consentBody(consent))
       // Drop the "failed" state of AI jobs that were refused before agreeing.
-      reportImageJobs.reset()
       reportJobs.reset()
       setConsentRequired(user?.consent_required === true)
     } catch (err: any) {

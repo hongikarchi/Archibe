@@ -49,7 +49,6 @@
   --fw-bold:     700;
 
   /* -- Safe-area ------------------------------------------------------------ */
-  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 
   /* -- Layout / control ------------------------------------------------------
    * The TabBar floats over the page, so --page-height is the full viewport and
@@ -90,7 +89,6 @@
   --color-border-soft: rgba(0,0,0,0.12);
 
   /* Additional text hierarchy */
-  --color-text-dimmer:  #B1BAC4;
   --color-text-dimmest: #D0D7DE;
 
   /* Accent (§1.2 exact) */
@@ -104,28 +102,17 @@
   --color-destructive: #D73A49;
 
   /* Derived spirit tokens — light-mode alpha-on-bg math */
-  --color-nav-bg:           rgba(255,255,255,0.97);
-  --color-nav-inactive:     #636C76;
-  --color-nav-disabled:     #D0D7DE;
   --color-header-bg:        rgba(255,255,255,0.92);
-  --color-ai-bubble:        rgba(246,248,250,0.95);
-  --color-ai-bubble-border: rgba(0,0,0,0.08);
-  --color-user-bubble:      #E1E4E8;
-  --color-user-bubble-text: #0B0C0E;
-  --color-input-bg:         rgba(255,255,255,0.98);
-  --color-panel-bg:         rgba(255,255,255,0.98);
   --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(0,0,0,0.07);
   --color-tag-border:       rgba(0,0,0,0.15);
   --color-tag-label:        rgba(0,0,0,0.40);
-  --color-cta-neutral:      #3D444D;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — photo overlay / white-text-on-photo gradients (NOT modal
    * backdrops → use --color-scrim-modal below) */
   --color-scrim-strong: rgba(0,0,0,0.93);
   --color-scrim:        rgba(0,0,0,0.65);
   --color-scrim-soft:   rgba(0,0,0,0.55);
-  --color-scrim-faint:  rgba(0,0,0,0.12);
 
   /* --color-scrim-modal — Phase 1 (2026-09-26): dedicated flat backdrop for
    * modal / bottom-sheet overlays (DESIGN.md §8.10 sheet-backdrop), distinct
@@ -172,7 +159,6 @@
   --color-text-2:     #cdd9e5;
   --color-text-muted: #B4BCC7;
   --color-text-dim:   #8E9BA8;
-  --color-text-dimmer:  #444c56;
   --color-text-dimmest: #2d333b;
   --color-border:     rgba(255,255,255,0.10);
   --color-border-soft: rgba(255,255,255,0.15);
@@ -185,28 +171,17 @@
 
   --color-destructive: #F85149;
 
-  --color-nav-bg:           rgba(11,12,14,0.97);
-  --color-nav-inactive:     #8E9BA8;
-  --color-nav-disabled:     #2d333b;
   --color-header-bg:        rgba(11,12,14,0.92);
-  --color-ai-bubble:        rgba(28,31,36,0.88);
-  --color-ai-bubble-border: rgba(255,255,255,0.08);
-  --color-user-bubble:      #2d333b;
-  --color-user-bubble-text: #F2F4F7;
-  --color-input-bg:         rgba(28,31,36,0.97);
-  --color-panel-bg:         rgba(28,31,36,0.97);
   --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(255,255,255,0.10);
   --color-tag-border:       rgba(255,255,255,0.18);
   --color-tag-label:        rgba(255,255,255,0.50);
-  --color-cta-neutral:      #545D68;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — alpha raised vs. light baseline: a black veil over an already-dark
    * ground (#0d1117) needs more opacity to still read as "deepening further" */
   --color-scrim-strong: rgba(0,0,0,0.94);
   --color-scrim:        rgba(0,0,0,0.78);
   --color-scrim-soft:   rgba(0,0,0,0.68);
-  --color-scrim-faint:  rgba(0,0,0,0.18);
 
   /* --color-scrim-modal — flat modal/sheet backdrop (see :root comment) */
   --color-scrim-modal: rgba(0,0,0,0.4);
@@ -232,7 +207,6 @@
   --color-text-2:     #5C6166;
   --color-text-muted: #5F666F;
   --color-text-dim:   #656C75;
-  --color-text-dimmer:  #C8CDD4;
   --color-text-dimmest: #DDE1E6;
   --color-border:     rgba(0,0,0,0.07);
   --color-border-soft: rgba(0,0,0,0.11);
@@ -246,28 +220,17 @@
 
   --color-destructive: #E5524B;
 
-  --color-nav-bg:           rgba(252,252,252,0.97);
-  --color-nav-inactive:     #656C75;
-  --color-nav-disabled:     #DDE1E6;
   --color-header-bg:        rgba(252,252,252,0.92);
-  --color-ai-bubble:        rgba(248,249,240,0.95);
-  --color-ai-bubble-border: rgba(0,0,0,0.07);
-  --color-user-bubble:      #E6E8DC;
-  --color-user-bubble-text: #3D4047;
-  --color-input-bg:         rgba(252,252,252,0.98);
-  --color-panel-bg:         rgba(252,252,252,0.98);
   --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(0,0,0,0.06);
   --color-tag-border:       rgba(0,0,0,0.12);
   --color-tag-label:        rgba(0,0,0,0.38);
-  --color-cta-neutral:      #3D444D;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — photo overlay / white-text-on-photo gradients (NOT modal
    * backdrops → use --color-scrim-modal below) */
   --color-scrim-strong: rgba(0,0,0,0.93);
   --color-scrim:        rgba(0,0,0,0.65);
   --color-scrim-soft:   rgba(0,0,0,0.55);
-  --color-scrim-faint:  rgba(0,0,0,0.12);
 
   /* --color-scrim-modal — flat modal/sheet backdrop (see :root comment) */
   --color-scrim-modal: rgba(0,0,0,0.4);
@@ -293,7 +256,6 @@
   --color-text-2:     #e3e1ea;
   --color-text-muted: #a599c5;
   --color-text-dim:   #9A94D0;
-  --color-text-dimmer:  #574f8a;
   --color-text-dimmest: #3d3263;
   --color-border:     rgba(255,255,255,0.08);
   --color-border-soft: rgba(255,255,255,0.13);
@@ -307,21 +269,11 @@
 
   --color-destructive: #FF6188;
 
-  --color-nav-bg:           rgba(38,35,53,0.97);
-  --color-nav-inactive:     #9A94D0;
-  --color-nav-disabled:     #3d3263;
   --color-header-bg:        rgba(38,35,53,0.92);
-  --color-ai-bubble:        rgba(42,33,57,0.88);
-  --color-ai-bubble-border: rgba(255,255,255,0.08);
-  --color-user-bubble:      #3d3263;
-  --color-user-bubble-text: #f0eff1;
-  --color-input-bg:         rgba(42,33,57,0.97);
-  --color-panel-bg:         rgba(42,33,57,0.97);
   --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(255,255,255,0.10);
   --color-tag-border:       rgba(255,255,255,0.20);
   --color-tag-label:        rgba(255,255,255,0.55);
-  --color-cta-neutral:      #545D68;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — tinted toward the theme's own purple-navy ground (rgb 26,22,37,
    * darker than --color-bg #262335, same B>R>G channel order) instead of
@@ -331,7 +283,6 @@
   --color-scrim-strong: rgba(26,22,37,0.95);
   --color-scrim:        rgba(26,22,37,0.80);
   --color-scrim-soft:   rgba(26,22,37,0.70);
-  --color-scrim-faint:  rgba(26,22,37,0.20);
 
   /* --color-scrim-modal — flat modal/sheet backdrop, tinted like the rest of
    * this theme's scrim family (see :root comment for the general policy). */

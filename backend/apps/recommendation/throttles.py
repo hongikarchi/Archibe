@@ -1,14 +1,13 @@
 """Custom DRF throttle classes for ArchiTinder recommendation app.
 
-HIGH-THROTTLE-1 (audit 2026-07-17): TasteRecognizeView, ProjectReportGenerateView,
-and ProjectReportImageView had no throttle_classes, exposing unbounded LLM
+HIGH-THROTTLE-1 (audit 2026-07-17): TasteRecognizeView and
+ProjectReportGenerateView had no throttle_classes, exposing unbounded LLM
 API spend per authenticated user.
 
 Throttles are endpoint-level, provider-agnostic — they cap requests per user
 regardless of which LLM serves the view. Current provider per seam (#290):
 taste tag recognition (LLMSearchThrottle) = settings.LLM_PROVIDER / JEV, persona
-report text = Gemini (code-pinned), persona image = settings.LLM_IMAGE_PROVIDER
-(default gemini). The class-level `rate` attr below is the EFFECTIVE value —
+report text = Gemini (code-pinned). The class-level `rate` attr below is the EFFECTIVE value —
 DRF's SimpleRateThrottle ignores DEFAULT_THROTTLE_RATES when the class sets
 `rate` (see settings.py note + Task.md BACK-THROTTLE-2).
 """
@@ -72,17 +71,6 @@ class ReportGenerateThrottle(UserRateThrottle):
     rate  = '10/hour'
 
 
-class ReportImageThrottle(UserRateThrottle):
-    """5 persona image generations per hour per authenticated user.
-
-    IsAuthenticated endpoint — UserRateThrottle keys on authenticated user.
-    Raised from 2/hour to match the report_generate headroom increase —
-    image gen follows report gen in the same user flow.
-    """
-    scope = 'report_image'
-    rate  = '5/hour'
-
-
 class PromoteToTasteThrottle(UserRateThrottle):
     """20 Discovery promotes per minute per authenticated user.
 
@@ -97,9 +85,3 @@ class ReportGenerateDayThrottle(UserRateThrottle):
     """30 report generations per day per account, so that one account cannot use up the day's total."""
     scope = 'report_generate_day'
     rate  = '30/day'
-
-
-class ReportImageDayThrottle(UserRateThrottle):
-    """20 report pictures per day per account."""
-    scope = 'report_image_day'
-    rate  = '20/day'

@@ -1,8 +1,8 @@
 /**
  * Privacy policy. Every statement describes what the code does today: change the text
  * in the same PR as the behaviour (retention: backend apps/accounts/deletion.py).
- * OpenAI is not listed because no user data goes there today. Setting LLM_IMAGE_PROVIDER=openai
- * sends report prompts to it: add it to sections 4 and 5 first.
+ * OpenAI is not listed because no user data goes there today. Before report text is ever sent
+ * to it, add it to sections 4 and 5.
  */
 import { operatorText } from './operator.ts'
 import type { LegalDoc, LegalLanguage } from './types.ts'

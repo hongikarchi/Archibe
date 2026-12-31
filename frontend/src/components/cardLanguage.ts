@@ -3,13 +3,9 @@ import type { CSSProperties } from 'react'
 /**
  * cardLanguage.js — shared "paper business-card" visual language.
  *
- * Extracted from the visual vocabulary of `components/profile/BusinessCard.jsx`
- * but INTENTIONALLY not imported from it (BusinessCard's PAPER/INK constants
- * are hardcoded white-paper-always, an intentional printed-artifact exception —
- * see BusinessCard.jsx header comment). This module is theme-adaptive: paper
- * and ink map onto existing themed CSS variables so the "card" look inverts
- * correctly across all 4 app themes (light paper + dark ink in light themes,
- * dark paper + light ink in dark themes).
+ * Theme-adaptive: paper and ink map onto existing themed CSS variables so the
+ * "card" look inverts correctly across all 4 app themes (light paper + dark ink
+ * in light themes, dark paper + light ink in dark themes).
  *
  * Pure JS — no JSX, no imports. Consumed via inline `style={{...}}` per
  * DESIGN.md §4 hybrid rule (inline styles own one-off / dynamic values;
@@ -18,7 +14,6 @@ import type { CSSProperties } from 'react'
 
 // ── Typographic invariants ──────────────────────────────────────────────────
 export const MONO = "'ui-monospace', 'SFMono-Regular', Menlo, monospace"
-export const LS_WORDMARK = '0.18em'
 export const LS_TIGHT    = '-0.01em'
 export const LS_CAPS     = '0.06em'
 
@@ -55,20 +50,6 @@ export function paperFaceStyle({ radius = 20, padding = '26px 24px' }: { radius?
 }
 
 // ── Type-role style objects ─────────────────────────────────────────────────
-// Shared wordmark style — consumed by CardSkeleton.jsx (Discovery/Swipe
-// loading skeletons). Hierarchy vs. other card text is expressed via
-// size/weight/letter-spacing only (DESIGN.md §2.5a single-font policy) — this
-// stays on the base font family, never MONO.
-export const wordmarkStyle: CSSProperties = {
-  fontFamily: 'var(--font-family)',
-  fontSize: 12,
-  fontWeight: 500,
-  letterSpacing: LS_WORDMARK,
-  color: INK.strong,
-  lineHeight: 1,
-  textTransform: 'uppercase',
-}
-
 // LOGIN-REWORK-1: base-font label style — for eyebrow/question/instructional
 // text that must NOT sit on MONO (DESIGN.md §2.5a). MONO is reserved for
 // intentional business-card meta accents (@id row, JOINED/stamp) only.
@@ -76,17 +57,6 @@ export const baseLabelStyle: CSSProperties = {
   fontFamily: 'var(--font-family)',
   fontSize: 'var(--fs-caption)',
   fontWeight: 600,
-  textTransform: 'uppercase',
-  letterSpacing: LS_CAPS,
-  color: INK.muted,
-  lineHeight: 1.3,
-  margin: 0,
-}
-
-export const monoLabelStyle: CSSProperties = {
-  fontFamily: MONO,
-  fontSize: 'var(--fs-caption)',
-  fontWeight: 500,
   textTransform: 'uppercase',
   letterSpacing: LS_CAPS,
   color: INK.muted,

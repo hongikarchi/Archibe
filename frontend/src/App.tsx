@@ -27,7 +27,6 @@ import { clearBlocked } from './components/messaging/blockedUsers.ts'
 import { invalidateFollowStatus } from './api/followStatusInflight.ts'
 import { resetUnreadMessages, refreshUnreadMessages } from './hooks/useUnreadMessages.ts'
 import { resetUnreadNotifications, refreshUnreadNotifications } from './hooks/useUnreadNotifications.ts'
-import { reportImageJobs } from './hooks/useReportImageJob.ts'
 import { reportJobs } from './hooks/useReportJobs.ts'
 import { createBoardDiscarder } from './utils/discardableBoard.ts'
 import { seedLoginProjects, mergeSyncedProjects, reentryTargets, toLocalProjects } from './utils/loginSync.ts'
@@ -364,7 +363,6 @@ export default function App() {
     else api.logout(refresh)   // blacklists refresh token, clears JWT from localStorage
     // Purge ALL archithon_chat_* keys so stale chat doesn't surface on a shared device.
     purgeChatCache()
-    reportImageJobs.reset()
     reportJobs.reset()
     sessionStorage.removeItem('archithon_user')
     sessionStorage.removeItem(ONBOARDING_FLAG_KEY)

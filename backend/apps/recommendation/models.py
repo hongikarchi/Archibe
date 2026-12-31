@@ -20,6 +20,8 @@ class Project(models.Model):
     raw_query       = models.TextField(null=True, blank=True)  # original user search text, owner-only
     analysis_report = models.JSONField(null=True, blank=True)
     final_report    = models.JSONField(null=True, blank=True)
+    # report_image(_mime): no longer read/written, removal is a separate decision. Still read by
+    # the /people feed condition (apps/social/views_people.py) and seeded by seed_discovery.
     report_image      = models.TextField(null=True, blank=True)   # base64 image data
     report_image_mime = models.CharField(max_length=32, null=True, blank=True)
     axis_scores       = models.JSONField(null=True, blank=True)   # 4-axis taste-spectrum scores (FULL-PERSONA-SPECTRUM 2026-09-27; legacy rows may still hold the old flat 5-axis shape -- displayed as-is, only upgraded to the new shape on report generate/regenerate, 2026-09-28)

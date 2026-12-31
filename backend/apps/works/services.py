@@ -172,7 +172,7 @@ def _call_gemini_image(image_url: str):
         # client.models.generate_content call — the raw SDK can hang 30-40s
         # with no timeout, and every other Gemini call site in the repo goes
         # through this guard (see apps.recommendation.services._gemini).
-        take('works')  # a total of its own: report pictures cannot use it up
+        take('works')  # a total of its own: text calls cannot use it up
         response = _retry_gemini_call(
             client.models.generate_content,
             model=model,

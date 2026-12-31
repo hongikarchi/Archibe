@@ -72,7 +72,7 @@ cloudfront_probe() {   # a new account may be refused until AWS has verified it,
         echo "$answer" >$RECORD/probe
         good 'CloudFront makes distributions for this account and may wait 120 s for the API (the trial one is off; a later check deletes it)'
     elif [[ $answer == *ReadTimeout* || $answer == *'esponse timeout'* ]]; then
-        bad "CloudFront may not wait 120 s for the API here, and shorter waits break report pictures. Raise the quota
+        bad "CloudFront may not wait 120 s for the API here, and shorter waits cut long AI calls. Raise the quota
       \"Response timeout per origin\" of Amazon CloudFront to 120, in us-east-1:
       https://us-east-1.console.aws.amazon.com/servicequotas/home/services/cloudfront/quotas
       $answer"

@@ -37,6 +37,14 @@ image=123456789012.dkr.ecr.ap-northeast-2.amazonaws.com/archi-tinder-api:${commi
 expect 0 "docker push -q --platform linux/arm64 $image" cat "$HOME/docker.log"
 expect 0 '1' grep -c 'docker push' "$HOME/docker.log"     # `up all` asks for the image twice, and it was built once
 expect 0 "from ${commit:0:7}" $a deploy-api push "$commit"
+new() { git -c user.name=t -c user.email=t@example.com commit-tree "$commit^{tree}" -p "$commit" -m "$1"; }
+here=$(new 'only on this PC') there=$(new 'also on GitHub')
+git update-ref refs/remotes/origin/other "$there"
+expect 0 'archi-builder: CREATE_COMPLETE' $a up builder
+expect 0 "archi-tinder-api:${here:0:12}" $a deploy-api push "$here"
+expect 0 "docker push -q --platform linux/arm64 ${image%:*}:${here:0:12}" cat "$HOME/docker.log"   # with Docker on this PC
+expect 0 'the image is there' $a deploy-api push "$there"
+expect 0 "git push -q origin $there:refs/tags/image-${there:0:12}" cat "$HOME/docker.log"
 expect 1 'older than the move to AWS' $a deploy-api "$old"
 expect 1 "there is no commit 'nonsense'" $a deploy-site nonsense
 expect 1 'server migrate plan, or server migrate apply' $a server migrate
@@ -58,6 +66,7 @@ expect 0 'archi-data: deleted' $a down data <<<'delete archi-data and everything
 expect 0 'archi-web: deleted' $a down web <<<'delete archi-web and everything in it'
 expect 0 'archi-web does not exist' $a down web
 expect 0 'archi-server: deleted' $a down server <<<'delete archi-server and everything in it'
+expect 0 'archi-builder: deleted' $a down builder <<<'delete archi-builder'
 expect 0 'archi-network: deleted' $a down network <<<'delete archi-network and everything in it'
 echo "$failed failed"
 exit $failed

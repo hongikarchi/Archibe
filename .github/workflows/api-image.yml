@@ -1,0 +1,44 @@
+# Builds the API's image and brings it to AWS. Nothing live changes: putting it on the server stays with deploy/archi.sh.
+# Started by the tag image-<first 12 of the commit>, which `archi.sh deploy-api` and `server migrate` set and remove again.
+# No AWS key is kept here: the environment `api-image` admits only such tags, and AWS lets only that environment
+# in (deploy/builder.yaml), to this one image store.
+name: API image
+
+on:
+  push:
+    tags: ['image-*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm   # the server's kind of processor
+    environment: api-image
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ap-northeast-2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          [ "$GITHUB_REF_NAME" = "image-${GITHUB_SHA:0:12}" ] || { echo "the tag does not name its commit"; exit 1; }
+          docker build --provenance=false -f backend/Dockerfile.aws -t api backend
+
+      - name: Bring it to AWS
+        env:
+          AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+          AWS_WEB_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/token
+        run: |
+          curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value >"$AWS_WEB_IDENTITY_TOKEN_FILE"
+          account=$(cut -d: -f5 <<<"$AWS_ROLE_ARN")
+          echo "::add-mask::$account"
+          registry=$account.dkr.ecr.$AWS_REGION.amazonaws.com
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          docker tag api "$registry/archi-tinder-api:${GITHUB_SHA:0:12}"
+          docker push -q "$registry/archi-tinder-api:${GITHUB_SHA:0:12}"

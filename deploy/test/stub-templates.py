@@ -8,7 +8,7 @@ import sys
 
 BUCKET = '  {0}: {{Type: AWS::S3::Bucket, Properties: {{BucketName: {1}}}}}\n'
 RESOURCES = {'network': [('Stub', 'stub-network')], 'data': [('Avatars', 'archi-avatars-0123456789ab'), ('Works', 'archi-works-0123456789ab')],
-             'server': [('Tools', 'stub-tools')], 'web': [('SiteFiles', 'stub-site')]}
+             'server': [('Tools', 'stub-tools')], 'web': [('SiteFiles', 'stub-site')], 'builder': [('Stub', 'stub-builder')]}
 VALUES = {'Suffix': '0123456789ab', 'Zones': 'a c', 'Nat': "'no'", 'ServerId': 'i-0123456789abcdef0', 'ToolsBucket': 'stub-tools', 'SiteBucket': 'stub-site',
           'AvatarsBucket': 'archi-avatars-0123456789ab', 'WorksBucket': 'archi-works-0123456789ab', 'SiteId': 'E1', 'DatabaseAddress': 'db.example.com', 'DatabaseId': 'stub-database',
           'SiteAddress': 'https://site.example.com', 'PicturesAddress': 'https://pictures.example.com', 'VpcId': 'vpc-0123456789abcdef0'}

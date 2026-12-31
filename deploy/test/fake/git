@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# No tag leaves this PC in a test: GitHub would build an image and bring it to AWS.
+case "$*" in
+'push -q origin :'*) ;;                                  # a tag taken away again
+'push '*) echo "git $*" >>"$HOME/docker.log" ;;
+*) exec "$(type -ap git | sed -n 2p)" "$@" ;;
+esac

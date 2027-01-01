@@ -12,6 +12,7 @@ removal — no counter drift possible.
 """
 import logging
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -22,10 +23,12 @@ from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
 from apps.accounts.serializers import UserMiniSerializer
 from apps.social.models import Reaction
+from apps.social.services import follow_flags, is_guest_account
+from apps.social.throttling import ReactorsReadThrottle
 from apps.recommendation.caches import evict_project_detail
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_reaction
-from apps.messaging.services import is_blocked_between
+from apps.messaging.services import blocked_profile_ids, is_blocked_between
 from apps.pagination import paginate_queryset
 
 logger = logging.getLogger('apps.social')
@@ -146,7 +149,9 @@ class ReactionView(APIView):
 class ProjectReactorsListView(APIView):
     """GET /api/v1/projects/{project_id}/reactors/
 
-    Users who reacted to a project.
+    Users who reacted to a project, latest reaction to THIS project first. Profiles
+    blocked in either direction with the requester are left out (so `total` and
+    `has_more` can be smaller than Project.reaction_count).
 
     Visibility gate (mirrors POST):
       - no account: 401
@@ -159,36 +164,57 @@ class ProjectReactorsListView(APIView):
       same as apps.pagination.paginate_queryset.
 
     Response 200:
-      {results: [UserMiniSerializer...], page, page_size, has_more, total}
+      {results: [{user_id, display_name, handle, avatar_url,
+                  is_me, is_following, is_followed_by, can_follow}],
+       page, page_size, has_more, total, reason?}
+      The four booleans mean what follow_status() means (services.follow_flags);
+      with FOLLOW_ENABLED off all but is_me are false. `reason` is present only
+      as 'verify_required', for a guest requester while FOLLOW_ENABLED is on.
     """
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ReactorsReadThrottle]
 
     def get(self, request, project_id):
         from apps.recommendation.models import Project
         project = get_object_or_404(Project, project_id=project_id)
 
+        requester = getattr(request.user, 'profile', None)
         # Visibility gate mirrors POST in ReactionView.
         if project.visibility != 'public' or project.is_temp:
-            requester = getattr(request.user, 'profile', None)
             if requester is None or project.user_id != requester.pk:
                 return Response(
                     {'detail': 'Forbidden'},
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
+        blocked_ids = set() if requester is None else blocked_profile_ids(requester)
+        # order_by reuses the filter's join: one row per person, ordered by the
+        # reaction to this project; -pk makes ties stable across pages.
         qs = (
             UserProfile.objects
             .filter(reactions__project=project)
+            .exclude(pk__in=blocked_ids)
             .select_related('user')
-            .order_by('-reactions__created_at')
+            .order_by('-reactions__created_at', '-pk')
         )
         items, meta = paginate_queryset(
             qs, request, default_size=_PAGE_SIZE_DEFAULT, max_size=_PAGE_SIZE_MAX,
         )
-        return Response({
-            'results': UserMiniSerializer(items, many=True).data,
+        flags = follow_flags(requester, items, blocked_ids=blocked_ids)
+        body = {
+            'results': [
+                {**row, **flags[profile.pk]}
+                for profile, row in zip(items, UserMiniSerializer(items, many=True).data)
+            ],
             **meta,
-        })
+        }
+        if (
+            requester is not None
+            and getattr(settings, 'FOLLOW_ENABLED', False)
+            and is_guest_account(requester)
+        ):
+            body['reason'] = 'verify_required'
+        return Response(body)
 
 
 class UserSavedStudiosView(APIView):

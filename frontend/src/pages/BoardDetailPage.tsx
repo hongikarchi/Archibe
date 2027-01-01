@@ -19,6 +19,7 @@ import {
   ReportScope, ReportSection, ReportHero, ReportHeading, RecommendationsSection, ArchitectsSection,
 } from '../components/PersonaReportPage.tsx'
 import Toast from '../components/Toast.tsx'
+import BoardLikers from '../components/BoardLikers.tsx'
 import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
 import { describePersonaArch } from '../utils/personaArch.ts'
 import PageShell from '../components/PageShell.tsx'
@@ -110,6 +111,9 @@ export default function BoardDetailPage({ boardData, onResume }) {
     defaultName: t('board.defaultName'),
   })
   const canSaveName = isOwner && isEditMode && isNameDirty(nameDraft, localName || coverTitle)
+  const likers = boardId && board ? (
+    <BoardLikers projectId={boardId} reactionCount={reactionCount} reacted={isReacted} pending={isReactionPending} showCount={isOwner} />
+  ) : null
 
   return (
     <PageShell
@@ -175,6 +179,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
                 onToggleEdit={isEditMode ? exitEditMode : enterEditMode}
                 onShare={handleShare}
               />
+              {likers}
             </>
           ) : (
             <>
@@ -192,6 +197,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
                 onToggleReaction={handleToggleReaction}
                 onShare={handleShare}
               />
+              {likers}
             </>
           )}
         </ReportHero>

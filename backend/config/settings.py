@@ -276,6 +276,7 @@ REST_FRAMEWORK = {
         # in apps/social/throttling.py).
         'follow':          '200/day',
         'follow_status':   '60/min',
+        'reactors_read':   '120/min',
         # ADMIN-DASH-1: admitted admin-dashboard calls (registry; effective value = class attr
         # in apps/admin_dashboard/throttling.py).
         'admin': '120/min',

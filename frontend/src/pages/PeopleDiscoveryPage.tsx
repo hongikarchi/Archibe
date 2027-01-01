@@ -97,6 +97,8 @@ export default function PeopleDiscoveryPage() {
   const tileRefs = useRef(new Map())  // board_id -> element (FLIP)
   const flipRef = useRef(null)        // { before, risenId, scrollToId }
   const pendingLikes = useRef(new Set())
+  // The same ids as state, for the card that waits for the answer (BoardLikers).
+  const [answering, setAnswering] = useState<ReadonlySet<unknown>>(() => new Set())
   const toastTimer = useRef(null)
   const animsRef = useRef([])         // in-flight WAAPI animations
   const expandedRef = useRef(null)
@@ -203,6 +205,7 @@ export default function PeopleDiscoveryPage() {
     const id = board.board_id
     if (board.is_me || pendingLikes.current.has(id)) return
     pendingLikes.current.add(id)
+    setAnswering(new Set(pendingLikes.current))
     const wasReacted = !!board.is_reacted
     const prev = { is_reacted: wasReacted, reaction_count: board.reaction_count ?? 0 }
     setBoards(list => patchReaction(list, id, toggledReaction(board)))
@@ -225,6 +228,7 @@ export default function PeopleDiscoveryPage() {
       }
     } finally {
       pendingLikes.current.delete(id)
+      if (isMounted.current) setAnswering(new Set(pendingLikes.current))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showToast])
@@ -340,14 +344,15 @@ export default function PeopleDiscoveryPage() {
     return () => { clearTimeout(timer); window.removeEventListener('resize', onResize) }
   }, [isExpanded])
 
-  // Escape closes the expanded card.
+  // Escape closes the expanded card, unless a window is open above it. Capture
+  // phase: the window is still in the document when this runs.
   useEffect(() => {
     if (!expanded) return
     function onKey(e) {
-      if (e.key === 'Escape') toggleExpand(expanded.id)
+      if (e.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) toggleExpand(expanded.id)
     }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
   }, [expanded, toggleExpand])
 
   const displayed = useMemo(
@@ -459,6 +464,7 @@ export default function PeopleDiscoveryPage() {
                   expanded={expanded?.id === board.board_id}
                   onToggle={toggleExpand}
                   onLike={handleLike}
+                  likePending={answering.has(board.board_id)}
                   registerRef={registerRef}
                   report={expanded?.id === board.board_id ? publicReport : undefined}
                 />

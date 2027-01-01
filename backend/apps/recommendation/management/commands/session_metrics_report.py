@@ -10,9 +10,7 @@ Query discipline: every section filters on (event_type, created_at) --
 the composite index defined on SessionEvent.Meta.indexes -- then pulls
 payloads via .values_list('payload', flat=True) and aggregates in PYTHON.
 payload is a JSONField with no functional index, so no query-side key
-lookups are attempted (see apps.recommendation.event_log.
-aggregate_session_clustering_stats for the established pattern this
-command follows).
+lookups are attempted.
 
 Every payload key is read via .get() with a safe default -- a session's
 payload shape can vary across app versions, and malformed / missing keys

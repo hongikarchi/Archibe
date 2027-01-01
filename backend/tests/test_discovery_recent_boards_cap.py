@@ -3,13 +3,12 @@ test_discovery_recent_boards_cap.py — DISCOVERY-PERF-1 and DISCOVERY-PERF-2 un
 
 Verifies:
 1. _tier_from_project_rows is a pure function (no DB access).
-2. compute_discovery_tier fetches only the most-recent cap boards.
-3. build_discovery_chunk uses _project_rows when provided and skips re-querying.
-4. build_discovery_chunk fetches capped rows internally when _project_rows=None.
-5. get_or_build_discovery_centroids scans only cap boards.
-6. DiscoveryFeedView.get() issues exactly 1 Project queryset on the default DB (DISCOVERY-PERF-2 Finding 2).
-7. Tier/exclude/dislike derived from the same capped rows — no full-project scan.
-8. Draft boards ARE counted in project_count (DISCOVERY-PERF-2 spec).
+2. build_discovery_chunk uses _project_rows when provided and skips re-querying.
+3. build_discovery_chunk fetches capped rows internally when _project_rows=None.
+4. get_or_build_discovery_centroids scans only cap boards.
+5. DiscoveryFeedView.get() issues exactly 1 Project queryset on the default DB (DISCOVERY-PERF-2 Finding 2).
+6. Tier/exclude/dislike derived from the same capped rows — no full-project scan.
+7. Draft boards ARE counted in project_count (DISCOVERY-PERF-2 spec).
 """
 from unittest.mock import patch, MagicMock
 import numpy as np
@@ -162,58 +161,7 @@ class TestTierFromProjectRows:
 
 
 # ---------------------------------------------------------------------------
-# 2. compute_discovery_tier — applies the cap
-# ---------------------------------------------------------------------------
-
-class TestComputeDiscoveryTierCap:
-    """compute_discovery_tier must query only the most-recent cap boards."""
-
-    def _mock_project_qs(self, rows):
-        """Return a mock Project.objects that returns `rows` when filtered+ordered+sliced."""
-        mock_qs_sliced = MagicMock()
-        mock_qs_sliced.values.return_value = rows
-        mock_qs_ordered = MagicMock()
-        mock_qs_ordered.__getitem__ = MagicMock(return_value=mock_qs_sliced)
-        mock_filter = MagicMock()
-        mock_filter.order_by.return_value = mock_qs_ordered
-        mock_cls = MagicMock()
-        mock_cls.objects.filter.return_value = mock_filter
-        return mock_cls
-
-    def test_cap_applied_to_queryset(self):
-        """The queryset slice [:cap] is applied — only cap rows processed."""
-        from apps.recommendation import discovery_feed
-        cap = 10
-        # Simulate 20 real boards, but only 10 should be scanned
-        all_rows = _make_rows(20, liked_each=3)
-        capped_rows = all_rows[:cap]
-
-        profile = _make_profile()
-        mock_cls = self._mock_project_qs(capped_rows)
-
-        with patch.object(discovery_feed, 'Project', mock_cls):
-            with patch.dict(
-                'django.conf.settings.RECOMMENDATION',
-                {'discovery_recent_boards_cap': cap},
-                clear=False,
-            ):
-                result = discovery_feed.compute_discovery_tier(profile)
-
-        # Ensure the queryset was ordered by -created_at and sliced
-        mock_cls.objects.filter.return_value.order_by.assert_called_once_with('-created_at')
-        getitem_call = mock_cls.objects.filter.return_value.order_by.return_value.__getitem__.call_args
-        assert getitem_call is not None
-        # The slice argument should be slice(None, cap, None)
-        sliced_arg = getitem_call[0][0]
-        assert isinstance(sliced_arg, slice)
-        assert sliced_arg.stop == cap
-
-        # Tier result is valid
-        assert result['tier'] in (1, 2, 3)
-
-
-# ---------------------------------------------------------------------------
-# 3. build_discovery_chunk — uses _project_rows when provided (no re-query)
+# 2. build_discovery_chunk — uses _project_rows when provided (no re-query)
 # ---------------------------------------------------------------------------
 
 class TestBuildDiscoveryChunkNoRequery:
@@ -338,7 +286,7 @@ class TestBuildDiscoveryChunkNoRequery:
 
 
 # ---------------------------------------------------------------------------
-# 4. build_discovery_chunk — fetches capped rows internally when None provided
+# 3. build_discovery_chunk — fetches capped rows internally when None provided
 # ---------------------------------------------------------------------------
 
 class TestBuildDiscoveryChunkInternalFetch:
@@ -389,7 +337,7 @@ class TestBuildDiscoveryChunkInternalFetch:
 
 
 # ---------------------------------------------------------------------------
-# 5. get_or_build_discovery_centroids — cap applied
+# 4. get_or_build_discovery_centroids — cap applied
 # ---------------------------------------------------------------------------
 
 class TestDiscoveryCentroidsCap:
@@ -475,7 +423,7 @@ class TestDiscoveryCentroidsCap:
 
 
 # ---------------------------------------------------------------------------
-# 6. settings.py — discovery_recent_boards_cap key present
+# 5. settings.py — discovery_recent_boards_cap key present
 # ---------------------------------------------------------------------------
 
 class TestSettingsKey:
@@ -488,7 +436,7 @@ class TestSettingsKey:
 
 
 # ---------------------------------------------------------------------------
-# 7. Tier / exclude logic: older boards are NOT scanned (re-exposure allowed)
+# 6. Tier / exclude logic: older boards are NOT scanned (re-exposure allowed)
 # ---------------------------------------------------------------------------
 
 class TestOlderBoardsNotScanned:
@@ -538,7 +486,7 @@ class TestOlderBoardsNotScanned:
 
 
 # ---------------------------------------------------------------------------
-# 8. DiscoveryFeedView.get() — single Project query on default DB
+# 7. DiscoveryFeedView.get() — single Project query on default DB
 #    DISCOVERY-PERF-2 Finding 2
 # ---------------------------------------------------------------------------
 
@@ -604,6 +552,11 @@ class TestDiscoveryFeedViewSingleFetch:
                 ):
                     view = DiscoveryFeedView()
                     view.get(mock_request)
+
+        # Only the most recent boards, up to the cap, are read.
+        mock_filter_qs.order_by.assert_called_once_with('-created_at')
+        cap = _disc_view_mod.RC.get('discovery_recent_boards_cap', 10)
+        mock_qs_ordered.__getitem__.assert_called_once_with(slice(None, cap))
 
         filter_call_count = mock_project_cls.objects.filter.call_count
         assert filter_call_count == 1, (

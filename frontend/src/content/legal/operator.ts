@@ -9,7 +9,7 @@ export const OPERATOR: Record<OperatorField, string | Record<LegalLanguage, stri
   name: { ko: 'Archibe 팀(대표 김민석)', en: 'Archibe team (represented by 김민석)' },
   privacyOfficer: '김민석', // responsible for personal data
   contactEmail: 'help@archibe.app', // receives privacy requests
-  effectiveDate: null,    // date the documents take effect, e.g. 2027-02-01
+  effectiveDate: '2027-01-02',  // date the documents take effect, e.g. 2027-02-01
   tagServiceCountry: { ko: '미국', en: 'United States' }, // typesafe.ai/privacy, read 2027-01-02
 }
 

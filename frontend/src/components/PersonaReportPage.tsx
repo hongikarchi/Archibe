@@ -94,12 +94,13 @@ function useReveal(containerRef: RefObject<HTMLElement | null>, onReveal?: (node
 }
 
 /* ── Small pieces ───────────────────────────────────────────────────────── */
-/** "건물 17개, 좋아요 0개" with an optional control on the right. */
+/** "건물 17개, 좋아요 0개" with an optional control on the right. A like count
+ *  above 0 is left out: the BoardLikers row under the buttons says it. */
 export function MetaLine({ buildingCount, reactionCount, lead, children }: { buildingCount: number; reactionCount?: number; lead?: string; children?: ReactNode }) {
   const { t } = useTranslation()
   const parts = lead ? [lead] : []
   parts.push(t(buildingCount === 1 ? 'board.buildingCountOne' : 'board.buildingCountMany', { n: buildingCount }))
-  if (typeof reactionCount === 'number') parts.push(t(reactionCount === 1 ? 'board.likeCountOne' : 'board.likeCountMany', { n: reactionCount }))
+  if (reactionCount === 0) parts.push(t('board.likeCountMany', { n: 0 }))
   return (
     <div className={s.meta}>
       <p className={s.metaText}>{parts.join(', ')}</p>

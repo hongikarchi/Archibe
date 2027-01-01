@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import PersonaReportPage from '../components/PersonaReportPage.tsx'
 import type { PersonaReportState } from '../components/PersonaReportPage.tsx'
 import Toast from '../components/Toast.tsx'
+import BoardLikers from '../components/BoardLikers.tsx'
 import EditActionBar from './boardDetail/EditActionBar.tsx'
 import {
   ReportNotice, OwnerMeta, ViewerMeta, OwnerTools, ViewerTools, TitleEdit, EditGrid, DeleteFooter,
@@ -259,6 +260,16 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
 
   const canSaveName = edit.isEditMode && isNameDirty(edit.nameDraft, edit.localName || fallbackTitle)
 
+  const likers = boardId ? (
+    <BoardLikers
+      projectId={boardId}
+      reactionCount={reaction.reactionCount}
+      reacted={reaction.isReacted}
+      pending={reaction.isPending}
+      showCount={isOwner}
+    />
+  ) : null
+
   const ownerSlots = isOwner ? {
     metaSlot: (
       <OwnerMeta
@@ -283,14 +294,17 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       />
     ) : null,
     actionsSlot: (
-      <OwnerTools
-        onResume={onResume ? () => onResume(board?.board_id) : null}
-        resumeDisabled={!board || edit.isEditMode}
-        isEditMode={edit.isEditMode}
-        editDisabled={!board || !!edit.busy}
-        onToggleEdit={edit.isEditMode ? edit.exitEditMode : edit.enterEditMode}
-        onShare={handleShare}
-      />
+      <>
+        <OwnerTools
+          onResume={onResume ? () => onResume(board?.board_id) : null}
+          resumeDisabled={!board || edit.isEditMode}
+          isEditMode={edit.isEditMode}
+          editDisabled={!board || !!edit.busy}
+          onToggleEdit={edit.isEditMode ? edit.exitEditMode : edit.enterEditMode}
+          onShare={handleShare}
+        />
+        {likers}
+      </>
     ),
     likedSlot: edit.isEditMode && likedBuildings.length > 0 ? (
       <EditGrid buildings={likedBuildings} selectedIds={edit.selectedIds} onToggleSelect={edit.handleToggleBuildingSelect} />
@@ -307,14 +321,17 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
       />
     ),
     actionsSlot: (
-      <ViewerTools
-        isReacted={reaction.isReacted}
-        reactionCount={reaction.reactionCount}
-        pending={reaction.isPending}
-        error={reaction.error}
-        onToggleReaction={reaction.toggle}
-        onShare={handleShare}
-      />
+      <>
+        <ViewerTools
+          isReacted={reaction.isReacted}
+          reactionCount={reaction.reactionCount}
+          pending={reaction.isPending}
+          error={reaction.error}
+          onToggleReaction={reaction.toggle}
+          onShare={handleShare}
+        />
+        {likers}
+      </>
     ),
   }
 

@@ -252,3 +252,24 @@ export interface NotificationItem {
   payload?: Record<string, any> | null
   [k: string]: unknown
 }
+
+// ---- GET /projects/<id>/reactors/ (#429) ----
+export interface BoardLiker {
+  user_id: number
+  display_name: string
+  handle: string
+  avatar_url: string | null
+  is_me: boolean
+  is_following: boolean
+  is_followed_by: boolean
+  can_follow: boolean
+}
+export interface BoardLikersResponse {
+  results: BoardLiker[]
+  page: number
+  page_size: number
+  has_more: boolean
+  /** People blocked either way are left out, so this can be below reaction_count. */
+  total: number
+  reason?: 'verify_required'
+}

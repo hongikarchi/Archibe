@@ -20,3 +20,14 @@ class FollowStatusReadThrottle(UserRateThrottle):
     """
     scope = 'follow_status'
     rate = '60/min'
+
+
+class ReactorsReadThrottle(UserRateThrottle):
+    """Per-user cap on GET projects/<id>/reactors/ (#429): each page carries the
+    follow state of up to 50 people.
+
+    120/min leaves room for opening many boards in a row (one read per board,
+    one more per like, per list opened and per further page).
+    """
+    scope = 'reactors_read'
+    rate = '120/min'

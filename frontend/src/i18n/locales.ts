@@ -605,6 +605,15 @@ export const locales = {
     personCard: {
       axisAria: '성향 오각형 차트',
     },
+    likers: {
+      title: '좋아한 사람',
+      one: '{name}님이 좋아해요',
+      oneOther: '{name}님 외 {n}명이 좋아해요',
+      many: '{name}님 외 {n}명이 좋아해요',
+      loading: '좋아한 사람을 불러오고 있어요',
+      loadError: '목록을 불러오지 못했어요',
+      empty: '아직 좋아한 사람이 없어요',
+    },
     socialBoard: {
       filterAll: '전체',
       filterInspired: '영감 주는 사람',
@@ -1905,6 +1914,15 @@ export const locales = {
     },
     personCard: {
       axisAria: 'Personality pentagon chart',
+    },
+    likers: {
+      title: 'People who liked this',
+      one: 'Liked by {name}',
+      oneOther: 'Liked by {name} and 1 other',
+      many: 'Liked by {name} and {n} others',
+      loading: 'Loading the people who liked this',
+      loadError: 'Could not load the list',
+      empty: 'No one has liked this yet',
     },
     socialBoard: {
       filterAll: 'All',

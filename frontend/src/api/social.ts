@@ -19,7 +19,7 @@
 
 import { callApi } from './core.ts'
 import { verifyGatedWrite } from './messaging.ts'
-import type { FollowStatus } from '../types/api.ts'
+import type { BoardLikersResponse, FollowStatus } from '../types/api.ts'
 import { followStatusInflight, followStatusKey, withFollowStatusWrite } from './followStatusInflight.ts'
 
 /** Numeric user ids only — the id is interpolated into the URL path. */
@@ -59,6 +59,13 @@ export async function reactToProject(projectId) {
 
 export async function unreactToProject(projectId) {
   return await callApi('DELETE', `/projects/${projectId}/react/`)
+}
+
+/** People who liked a board, newest like first (page_size max 50). */
+export async function getBoardLikers(
+  projectId: number | string, { page = 1, pageSize = 50 } = {},
+): Promise<BoardLikersResponse> {
+  return await callApi('GET', `/projects/${encodeURIComponent(projectId)}/reactors/?page=${page}&page_size=${pageSize}`)
 }
 
 /** Own liked boards, newest like first (profile 'Liked' tab). */

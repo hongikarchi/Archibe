@@ -21,6 +21,7 @@
  *   expanded    {boolean}
  *   onToggle    {(boardId) => void}   open / close
  *   onLike      {(board) => void}     like / unlike
+ *   likePending {boolean}             the like request has not been answered yet
  *   registerRef {(boardId, el|null) => void}  page-level element registry (FLIP)
  *   report      {{status, data, retry}|undefined}  public report state (expanded only)
  */
@@ -29,6 +30,7 @@ import { useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PersonaReportBody, ReportSkeleton } from './PersonaReportPage.tsx'
 import EmptyState from './EmptyState.tsx'
+import BoardLikers from './BoardLikers.tsx'
 import { useTranslation } from '../i18n/index.ts'
 import { atHandle } from '../utils/userIdentity.ts'
 import styles from './BoardSocialCard.module.css'
@@ -48,11 +50,12 @@ interface BoardSocialCardProps {
   expanded: boolean
   onToggle: (boardId: number | string) => void
   onLike?: (board: Record<string, any>) => void // TODO(ts)
+  likePending?: boolean
   registerRef?: (boardId: number | string, el: HTMLElement | null) => void
   report?: { status: string; data?: any; retry?: () => void } // TODO(ts): usePublicBoardReport state
 }
 
-export default function BoardSocialCard({ board, expanded, onToggle, onLike, registerRef, report }: BoardSocialCardProps) {
+export default function BoardSocialCard({ board, expanded, onToggle, onLike, likePending = false, registerRef, report }: BoardSocialCardProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const id = board.board_id
@@ -93,6 +96,9 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
   const ownerLabel = atHandle(board)
   const reportData = report?.data
   const ownerId = reportData?.ownerId ?? board.user_id
+  const likers = (
+    <BoardLikers projectId={id} reactionCount={board.reaction_count ?? 0} reacted={liked} pending={likePending} showCount={isMe} />
+  )
 
   return (
     <article
@@ -191,16 +197,20 @@ export default function BoardSocialCard({ board, expanded, onToggle, onLike, reg
                   if (bid) navigate(`/buildings/${bid}`)
                 }}
                 onOpenArchitect={(aid: string | number) => navigate(`/architects/${aid}`)}
-                actionsSlot={isMe ? null : (
-                  <button
-                    type="button"
-                    className={`${styles.likePill} ${liked ? styles.on : ''}`}
-                    onClick={handleHeart}
-                    aria-pressed={liked}
-                  >
-                    <HeartIcon size={18} />
-                    {t('socialBoard.likeTaste', { n: board.reaction_count ?? 0 })}
-                  </button>
+                // Own board: no like button, only the row (none without likes).
+                actionsSlot={isMe ? (board.reaction_count ? likers : null) : (
+                  <>
+                    <button
+                      type="button"
+                      className={`${styles.likePill} ${liked ? styles.on : ''}`}
+                      onClick={handleHeart}
+                      aria-pressed={liked}
+                    >
+                      <HeartIcon size={18} />
+                      {t('socialBoard.likeTaste', { n: board.reaction_count ?? 0 })}
+                    </button>
+                    {likers}
+                  </>
                 )}
               />
             )}

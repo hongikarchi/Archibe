@@ -15,7 +15,7 @@ import RefreshIcon from '../components/RefreshIcon.tsx'
 import FloatingIconButton from '../components/FloatingIconButton.tsx'
 import FinishReportButton from '../components/FinishReportButton.tsx'
 import ProgressBar from '../components/ProgressBar.tsx'
-import Modal from '../components/Modal.tsx'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import StageCard from '../components/StageCard.tsx'
 import Arch from '../components/Arch.tsx'
 import btn from '../components/Button.module.css'
@@ -79,82 +79,37 @@ function ConfidenceBar({ phase, progress }: { phase: any; progress: any }) {
   return <ProgressBar label={stageLabel} valueText={`${pct}%`} value={pct} />
 }
 
-/* ── ExitConfirmPopup ────────────────────────────────────────────────────── */
-/* Built on the shared Modal, `centered` (Phase 3 addition — see Modal.jsx doc
- * comment) so it stays a centered interrupt dialog at every viewport width
- * instead of auto-switching to a bottom sheet mid-swipe-session. */
+/* ── Confirm dialogs ─────────────────────────────────────────────────────── */
 function ExitConfirmPopup({ onNewProject, onHome, onCancel }) {
-  const primaryBtnRef = useRef(null)
   const { t } = useTranslation()
-
-  // Auto-focus primary button on mount (after Modal's own panel-focus effect)
-  useEffect(() => { primaryBtnRef.current?.focus() }, [])
-
   return (
-    <Modal
+    <ConfirmDialog
       open
-      onClose={onCancel}
+      focusConfirm
       title={t('swipe.exitConfirm.title')}
-      zIndex={10001}
-      closeLabel={t('modalB3.close')}
-      width={360}
-      centered
-    >
-      <p style={{
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)', fontWeight: 500,
-        textAlign: 'center', margin: '0 0 20px', lineHeight: 1.5,
-      }}>
-        {t('swipe.exitConfirm.body')}
-      </p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button ref={primaryBtnRef} type="button" className={btn.cta} onClick={onNewProject}>
-          {t('swipe.exitConfirm.newProject')}
-        </button>
-        <button type="button" className={btn.secondary} onClick={onHome}>
-          {t('swipe.exitConfirm.home')}
-        </button>
-        <button type="button" className={btn.secondary} onClick={onCancel}>
-          {t('swipe.exitConfirm.cancel')}
-        </button>
-      </div>
-    </Modal>
+      body={t('swipe.exitConfirm.body')}
+      confirmLabel={t('swipe.exitConfirm.newProject')}
+      onConfirm={onNewProject}
+      middle={{ label: t('swipe.exitConfirm.home'), onClick: onHome }}
+      cancelLabel={t('swipe.exitConfirm.cancel')}
+      onCancel={onCancel}
+    />
   )
 }
 
-/* ── DismissConfirmPopup ─────────────────────────────────────────────────── */
-/* Same centered-always rationale as ExitConfirmPopup above. */
 function DismissConfirmPopup({ onConfirm, onCancel }) {
-  const primaryBtnRef = useRef(null)
   const { t } = useTranslation()
-
-  // Auto-focus primary button on mount (after Modal's own panel-focus effect)
-  useEffect(() => { primaryBtnRef.current?.focus() }, [])
-
   return (
-    <Modal
+    <ConfirmDialog
       open
-      onClose={onCancel}
+      focusConfirm
       title={t('swipe.dismissConfirm.title')}
-      zIndex={10001}
-      closeLabel={t('modalB3.close')}
-      width={360}
-      centered
-    >
-      <p style={{
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)', fontWeight: 500,
-        textAlign: 'center', margin: '0 0 20px', lineHeight: 1.5,
-      }}>
-        {t('swipe.dismissConfirm.body')}
-      </p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button ref={primaryBtnRef} type="button" className={btn.cta} onClick={onConfirm}>
-          {t('swipe.dismissConfirm.skip')}
-        </button>
-        <button type="button" className={btn.secondary} onClick={onCancel}>
-          {t('swipe.dismissConfirm.cancel')}
-        </button>
-      </div>
-    </Modal>
+      body={t('swipe.dismissConfirm.body')}
+      confirmLabel={t('swipe.dismissConfirm.skip')}
+      onConfirm={onConfirm}
+      cancelLabel={t('swipe.dismissConfirm.cancel')}
+      onCancel={onCancel}
+    />
   )
 }
 

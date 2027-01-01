@@ -209,6 +209,3 @@
   text-underline-offset: 4px;
   cursor: pointer;
 }
-.confirm { display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.confirmAsk { color: var(--color-text); font-weight: var(--fw-semibold); }
-.footStrong { color: var(--color-text); font-weight: var(--fw-bold); }

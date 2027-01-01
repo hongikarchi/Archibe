@@ -12,6 +12,7 @@ import { stepIndex, isTypingTarget, buildStartDeck } from '../utils/tasteStart.t
 import Round from './tasteStart/Round.tsx'
 import Composer from './tasteStart/Composer.tsx'
 import { LoadingBlock, UserBubble } from './tasteStart/RoundBlocks.tsx'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import QueryReportSheet from './tasteStart/QueryReportSheet.tsx'
 import { loadRounds } from './tasteStart/shared.ts'
 
@@ -34,6 +35,7 @@ export default function TasteStartPage({ onStartTaste, showToast, reentry = null
   const [composerH, setComposerH] = useState(64)
   const roundsRef = useRef(rounds)
   const [sheetRoundId, setSheetRoundId] = useState(null) // round whose query-report sheet is open
+  const [askNew, setAskNew] = useState(false)
   const recognizeReq = useRef(0) // request-id: stale recognize responses are ignored
 
   useEffect(() => { roundsRef.current = rounds }, [rounds])
@@ -280,7 +282,12 @@ export default function TasteStartPage({ onStartTaste, showToast, reentry = null
   }
 
   function handleNewConversation() {
-    if (rounds.length > 0 && !window.confirm(t('search.newConversationConfirm'))) return
+    if (rounds.length > 0) setAskNew(true)
+    else startNewConversation()
+  }
+
+  function startNewConversation() {
+    setAskNew(false)
     recognizeReq.current++ // invalidate any in-flight recognize
     setRounds([])
     setPending(null)
@@ -362,6 +369,16 @@ export default function TasteStartPage({ onStartTaste, showToast, reentry = null
           {errorEl}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={askNew}
+        title={t('search.newConversationTitle')}
+        body={t('search.newConversationBody')}
+        cancelLabel={t('modalB3.cancel')}
+        confirmLabel={t('search.newConversationOk')}
+        onCancel={() => setAskNew(false)}
+        onConfirm={startNewConversation}
+      />
 
       {sheetRound && (
         <QueryReportSheet

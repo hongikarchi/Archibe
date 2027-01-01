@@ -23,7 +23,7 @@ import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
 import PageTitle from '../components/PageTitle.tsx'
-import Modal from '../components/Modal.tsx'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import s from './UploadWorkPage.module.css'
 import { convertToWebP } from '../utils/workImage.ts'
 import { useImageEditor } from './uploadWork/useImageEditor.ts'
@@ -293,8 +293,8 @@ export default function UploadWorkPage() {
 
   /* ── Success modal dismiss ───────────────────────────────────────────── */
   // The underlying form is hidden while uploadState === 'processing', so all
-  // dismiss paths (confirm click, backdrop click, Escape — the last two now
-  // handled by the shared Modal component) perform the same navigation —
+  // dismiss paths (the button, backdrop click, Escape) perform the same
+  // navigation —
   // there is nothing on this page to "return" to.
   const goToCreatedWorks = useCallback(() => {
     navigate('/user/me?tab=created')
@@ -312,37 +312,15 @@ export default function UploadWorkPage() {
       />
 
       {/* ── Success modal overlay ──────────────────────────────────────── */}
-      {uploadState === 'processing' && (
-        <Modal
-          open
-          onClose={goToCreatedWorks}
-          title={t('uploadWork.success.title')}
-          zIndex={1000}
-          closeLabel={t('modalB3.close')}
-        >
-          <p style={{ margin: '0 0 20px', fontSize: 'var(--fs-body)', color: 'var(--color-text)' }}>
-            {t('uploadWork.success.body')}
-          </p>
-          <button
-            type="button"
-            onClick={goToCreatedWorks}
-            style={{
-              padding: '12px 16px',
-              borderRadius: 'var(--radius-pill)',
-              border: 0,
-              background: 'var(--accent-1-fill)',
-              color: '#fff',
-              fontSize: 'var(--fs-body)',
-              fontWeight: 600,
-              cursor: 'pointer',
-              minHeight: 44,
-              width: '100%',
-            }}
-          >
-            {t('uploadWork.success.confirm')}
-          </button>
-        </Modal>
-      )}
+      <ConfirmDialog
+        open={uploadState === 'processing'}
+        zIndex={1000}
+        title={t('uploadWork.success.title')}
+        body={t('uploadWork.success.body')}
+        confirmLabel={t('uploadWork.success.confirm')}
+        onConfirm={goToCreatedWorks}
+        onCancel={goToCreatedWorks}
+      />
 
       <div style={{ maxWidth: 600, margin: '0 auto', padding: '24px 16px var(--tabbar-clearance)' }}>
         <PageTitle>{t('uploadWork.header.title')}</PageTitle>

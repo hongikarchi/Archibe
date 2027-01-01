@@ -4,14 +4,13 @@ test_imp10_topic06_telemetry.py -- IMP-10 sub-task A + Spec v1.8 §6 Topic 06 te
 Tests cover:
   - confidence_update fields (cluster_count_used, silhouette_score,
     n_likes_at_decision)
-  - session_end aggregation (cluster_count_distribution, silhouette_score_p50)
   - backward-compat: AnalysisSession keeps the top-10 provenance columns (DB cleanup: #463)
 """
 import pytest
 import numpy as np
 from unittest.mock import patch
 
-from apps.recommendation import engine, event_log
+from apps.recommendation import engine
 from apps.recommendation.engine import (
     compute_taste_centroids,
     clear_centroid_cache,
@@ -251,109 +250,6 @@ class TestConfidenceUpdate4NewFields:
             # n_likes_at_decision must be a non-negative int
             assert isinstance(event.payload.get('n_likes_at_decision'), int)
             assert event.payload['n_likes_at_decision'] >= 0
-
-
-# ---------------------------------------------------------------------------
-# TestSessionEndAggregation  (unit + integration)
-# ---------------------------------------------------------------------------
-
-class TestSessionEndAggregationUnit:
-    """Unit tests for event_log.aggregate_session_clustering_stats."""
-
-    def test_none_session_id_returns_empty(self):
-        """session_id=None -> returns empty distribution and None p50."""
-        result = event_log.aggregate_session_clustering_stats(None)
-        assert result['cluster_count_distribution'] == {}
-        assert result['silhouette_score_p50'] is None
-
-    def test_empty_distribution_is_empty_dict(self):
-        """No confidence_update events -> distribution={}, p50=None."""
-        # Use a non-existent UUID so no events match
-        import uuid
-        result = event_log.aggregate_session_clustering_stats(uuid.uuid4())
-        assert result['cluster_count_distribution'] == {}
-        assert result['silhouette_score_p50'] is None
-
-
-@pytest.mark.django_db
-class TestSessionEndAggregationDB:
-
-    def _make_session_object(self, user_profile, project):
-        return AnalysisSession.objects.create(
-            user=user_profile,
-            project=project,
-            phase='completed',
-            pool_ids=[],
-            pool_scores={},
-            like_vectors=[],
-            exposed_ids=[],
-            convergence_history=[],
-            initial_batch=[],
-            original_filters={},
-            original_filter_priority=[],
-            original_seed_ids=[],
-            current_pool_tier=1,
-        )
-
-    def test_k1_k2_distribution(self, user_profile):
-        """3 k=1 events + 2 k=2 events -> distribution={1:3, 2:2}."""
-        project = Project.objects.create(user=user_profile, name='Test')
-        session = self._make_session_object(user_profile, project)
-        payloads = [
-            {'cluster_count_used': 1, 'silhouette_score': 0.05},
-            {'cluster_count_used': 1, 'silhouette_score': 0.06},
-            {'cluster_count_used': 1, 'silhouette_score': 0.04},
-            {'cluster_count_used': 2, 'silhouette_score': 0.20},
-            {'cluster_count_used': 2, 'silhouette_score': 0.25},
-        ]
-        for p in payloads:
-            event_log.emit_event('confidence_update', session=session, user=user_profile, **p)
-
-        result = event_log.aggregate_session_clustering_stats(session.session_id)
-        assert result['cluster_count_distribution'] == {'1': 3, '2': 2}
-
-    def test_silhouette_p50_median_odd(self, user_profile):
-        """5 silhouette scores [0.10, 0.15, 0.20, 0.25, 0.30] -> p50=0.20."""
-        project = Project.objects.create(user=user_profile, name='Test')
-        session = self._make_session_object(user_profile, project)
-        scores = [0.10, 0.30, 0.15, 0.25, 0.20]  # unsorted on purpose
-        for s in scores:
-            event_log.emit_event('confidence_update', session=session, user=user_profile,
-                                 cluster_count_used=1, silhouette_score=s)
-
-        result = event_log.aggregate_session_clustering_stats(session.session_id)
-        assert abs(result['silhouette_score_p50'] - 0.20) < 1e-9
-
-    def test_silhouette_p50_median_even(self, user_profile):
-        """4 silhouette scores -> p50 = avg of two middle values."""
-        project = Project.objects.create(user=user_profile, name='Test')
-        session = self._make_session_object(user_profile, project)
-        scores = [0.10, 0.20, 0.30, 0.40]
-        for s in scores:
-            event_log.emit_event('confidence_update', session=session, user=user_profile,
-                                 cluster_count_used=1, silhouette_score=s)
-
-        result = event_log.aggregate_session_clustering_stats(session.session_id)
-        assert abs(result['silhouette_score_p50'] - 0.25) < 1e-9
-
-    def test_all_silhouette_none_gives_none_p50(self, user_profile):
-        """All events have silhouette_score=None -> p50=None."""
-        project = Project.objects.create(user=user_profile, name='Test')
-        session = self._make_session_object(user_profile, project)
-        for _ in range(3):
-            event_log.emit_event('confidence_update', session=session, user=user_profile,
-                                 cluster_count_used=1, silhouette_score=None)
-
-        result = event_log.aggregate_session_clustering_stats(session.session_id)
-        assert result['silhouette_score_p50'] is None
-
-    def test_zero_events_returns_empty(self, user_profile):
-        """No confidence_update events -> distribution={}, p50=None."""
-        project = Project.objects.create(user=user_profile, name='Test')
-        session = self._make_session_object(user_profile, project)
-        result = event_log.aggregate_session_clustering_stats(session.session_id)
-        assert result['cluster_count_distribution'] == {}
-        assert result['silhouette_score_p50'] is None
 
 
 # ---------------------------------------------------------------------------

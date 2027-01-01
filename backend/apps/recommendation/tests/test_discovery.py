@@ -5,7 +5,7 @@ Tests cover:
   - DiscoveryFeedView GET (cold Tier-1, warm Tier-2/3, buffer param, 401)
   - DiscoveryFeedbackView POST (like, dislike, draft_id in/out, validation errors, 401)
   - DiscoveryPromoteView POST (by draft_id, most-recent fallback, 400 no likes)
-  - compute_discovery_tier tier-boundary logic (project_count excludes drafts)
+  - _tier_from_project_rows tier boundaries on DB boards (drafts are counted)
   - create_discovery_draft always creates a new board
   - get_discovery_draft ownership + prefix guard
   - is_discovery_draft_name predicate
@@ -23,13 +23,18 @@ from unittest.mock import patch, MagicMock
 from apps.recommendation.models import Project
 from apps.recommendation.discovery_feed import (
     DISCOVERY_DRAFT_PREFIX,
-    compute_discovery_tier,
     create_discovery_draft,
     get_discovery_draft,
     is_discovery_draft_name,
     _interleave_local_global,
     _greedy_fps,
+    _tier_from_project_rows,
 )
+
+
+def _tier_for(profile):
+    rows = Project.objects.filter(user=profile).values('name', 'liked_ids')
+    return _tier_from_project_rows(list(rows))
 
 
 def _card(building_id):
@@ -119,12 +124,12 @@ def test_get_discovery_draft_none_id_returns_none(user_profile):
     assert get_discovery_draft(user_profile, '') is None
 
 
-# ── compute_discovery_tier unit tests ─────────────────────────────────────────
+# ── _tier_from_project_rows on DB boards ──────────────────────────────────────
 
 @pytest.mark.django_db
 def test_tier1_cold_no_likes(user_profile):
     """Zero likes → Tier 1 (cold), 0 local / 10 global."""
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 1
     assert info['n_local'] == 0
     assert info['n_global'] == 10
@@ -140,7 +145,7 @@ def test_tier1_boundary_9_likes(user_profile):
         name='Real Board',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(9)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 1
     assert info['cumulative_likes'] == 9
 
@@ -153,7 +158,7 @@ def test_tier2_at_10_likes_single_project(user_profile):
         name='Real Board',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(10)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 2
     assert info['n_local'] == 2
     assert info['n_global'] == 8
@@ -168,7 +173,7 @@ def test_tier3_at_4_projects(user_profile):
             user=user_profile, name=f'Board {b}',
             liked_ids=[{'id': f'bld_{b}{i:05d}', 'intensity': 1.0} for i in range(5)],
         )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 3
     assert info['n_local'] == 4
     assert info['n_global'] == 6
@@ -186,7 +191,7 @@ def test_tier2_at_2_projects(user_profile):
         user=user_profile, name='Board B',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(100, 110)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 2
     assert info['project_count'] == 2
 
@@ -198,7 +203,7 @@ def test_tier3_at_50_likes_single_project(user_profile):
         user=user_profile, name='Board A',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(50)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 3
     assert info['project_count'] == 1
 
@@ -216,7 +221,7 @@ def test_draft_included_in_project_count_and_likes(user_profile):
         user=user_profile, name='Real Board',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(10, 20)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     # project_count = 2 (draft + real, both counted)
     assert info['project_count'] == 2
     # 2 projects < tier3_min(4), 11 likes >= 10 → Tier 2
@@ -239,7 +244,7 @@ def test_two_drafts_included_in_project_count(user_profile):
         user=user_profile, name='My Board',
         liked_ids=[{'id': 'bld_000010', 'intensity': 1.0} for _ in range(10)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     # 2 drafts + 1 real, all counted
     assert info['project_count'] == 3
     # cumulative = 10 (real) + 1 (draft1) + 1 (draft2) = 12

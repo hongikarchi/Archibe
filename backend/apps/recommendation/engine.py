@@ -40,11 +40,11 @@ from .engine_buildings import (  # noqa: F401
     get_building_thumbnails, get_top_k_results,
 )
 from .engine_search import (  # noqa: F401
-    search_by_filters, search_by_filters_scored, get_diverse_random,
+    search_by_filters_scored, get_diverse_random,
 )
 from .engine_pools import (  # noqa: F401
-    _random_pool, clear_random_pool_cache, clear_tier1_pool_cache_key,
-    create_pool_with_relaxation, create_taste_seeded_pool, create_bounded_pool,
+    _random_pool, create_pool_with_relaxation, create_taste_seeded_pool,
+    create_bounded_pool,
 )
 from .engine_embeddings import (  # noqa: F401
     get_pool_embeddings, get_last_embedding_call_stats, clear_pool_embedding_cache,

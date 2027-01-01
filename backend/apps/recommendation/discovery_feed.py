@@ -8,7 +8,7 @@ Architecture:
   - get_discovery_draft          — look up a draft by id (ownership + draft guard)
   - is_discovery_draft_name      — predicate for draft-board name detection
   - is_discovery_draft           — the same for a board, also after its report renamed it
-  - compute_discovery_tier       — 3-Tier logic (cold / single / multi)
+  - _tier_from_project_rows      — 3-Tier logic (cold / single / multi)
   - build_discovery_chunk        — Exclusion Zone + FPS split + micro-interleave
 
 Hard rules (also in CLAUDE.md):
@@ -244,27 +244,6 @@ def _tier_from_project_rows(rows):
         'cumulative_likes': cumulative_likes,
         'project_count': project_count,
     }
-
-
-def compute_discovery_tier(profile):
-    """Return tier dict: tier (1|2|3), n_local, n_global, cumulative_likes, project_count.
-
-    Thin wrapper: fetches the most-recent discovery_recent_boards_cap (default 10)
-    boards and delegates to _tier_from_project_rows().  Kept for backwards
-    compatibility with callers that do not pre-fetch rows themselves.
-
-    project_count: counts ALL boards including discovery draft boards.
-    cumulative_likes: from the capped board window only.
-
-    n_local + n_global = discovery_chunk_size (10).
-    """
-    cap = RC.get('discovery_recent_boards_cap', 10)
-    rows = list(
-        Project.objects.filter(user=profile)
-        .order_by('-created_at')[:cap]
-        .values('name', 'liked_ids')
-    )
-    return _tier_from_project_rows(rows)
 
 
 # ── Greedy FPS (mirrors engine.py lines 222-235) ──────────────────────────────
@@ -562,7 +541,7 @@ def build_discovery_chunk(
     # dislike aggregation — no additional DB query is issued.
     # When None, a fresh capped fetch is performed internally (backwards-compat).
     _project_rows=None,
-    # Pre-computed tier_info dict (from _tier_from_project_rows / compute_discovery_tier).
+    # Pre-computed tier_info dict (from _tier_from_project_rows).
     # When None, computed from _project_rows (or fetched internally).
     _tier_info=None,
 ):

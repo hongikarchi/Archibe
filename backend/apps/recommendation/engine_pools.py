@@ -97,12 +97,6 @@ def _refresh_random_pool_async():
         logger.warning('random pool refresher failed to start (%s)', exc)
 
 
-def clear_random_pool_cache():
-    """Clear the random pool ID cache (for testing). Forces re-fetch."""
-    _random_pool_cache['ids'] = None
-    _random_pool_cache['fetched_at'] = 0.0
-
-
 # ── Tier 1 Pool Cache (PERF-3 Step 4) ────────────────────────────────────────
 # Caches the (pool_ids, pool_scores) result of create_bounded_pool for the
 # same (filters, filter_priority, seed_ids, v_initial) inputs.
@@ -126,11 +120,6 @@ def _tier1_cache_key(filters, filter_priority, seed_ids, v_initial):
         v_hash = 'none'
     raw = f'{filters_json}|{fp_json}|{seeds_json}|{v_hash}'
     return 'tier1_pool:' + hashlib.sha1(raw.encode()).hexdigest()[:24]
-
-
-def clear_tier1_pool_cache_key(filters, filter_priority, seed_ids, v_initial=None):
-    """Explicitly invalidate a single Tier 1 cache entry (for testing)."""
-    cache.delete(_tier1_cache_key(filters, filter_priority, seed_ids, v_initial))
 
 
 def create_pool_with_relaxation(

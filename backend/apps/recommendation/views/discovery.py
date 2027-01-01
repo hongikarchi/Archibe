@@ -141,7 +141,7 @@ class DiscoveryFeedView(APIView):
         taste_state = _TIER_TO_TASTE_STATE.get(tier, 'cold')
 
         # Build chunk — pass pre-fetched rows so build_discovery_chunk skips
-        # its own project query and the duplicate compute_discovery_tier call.
+        # its own project query and a second tier computation.
         _t = time.perf_counter()
         cards = build_discovery_chunk(
             profile, centroids,

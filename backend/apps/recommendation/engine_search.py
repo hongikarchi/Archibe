@@ -88,28 +88,6 @@ def get_diverse_random(n=10, filters=None):
     return [_row_to_card(rows[i]) for i in selected]
 
 
-def search_by_filters(filters, limit=20):
-    """
-    Return buildings matching the given filters dict.
-    Used by /inspect/search/ and the QC tooling.
-    """
-    where, params = _build_filter_sql(filters)
-    _required_cols = _CARD_SELECT_COLS
-    _optional_cols = ()
-    _cols = _db._build_select_columns(_required_cols, _optional_cols)
-    # ORDER BY RANDOM() here is intentional: search_by_filters applies a WHERE clause
-    # from _build_filter_sql that narrows to a manageable subset before sorting. The
-    # user-supplied limit is typically ≤20. (Finding #14a: unfiltered sites replaced;
-    # this filtered site left as-is by design.)
-    with _db.connection.cursor() as cur:
-        cur.execute(
-            f'SELECT {_cols} FROM canonical_v2_buildings {where} ORDER BY RANDOM() LIMIT %s',
-            params + [limit],
-        )
-        rows = _db._dictfetchall(cur)
-    return [_row_to_card(r) for r in rows]
-
-
 def search_by_filters_scored(
     filters, raw_query, filter_priority=None, limit=20,
     topk=None,
@@ -176,7 +154,7 @@ def search_by_filters_scored(
         filters or {}, _base_weights, idf_map, filter_priority or [],
     )
 
-    # SELECT columns (same set as search_by_filters)
+    # SELECT columns (the shared card columns)
     _required_cols = _CARD_SELECT_COLS
     # Build tag_score expression; fall back to constant 0 when no cases
     if cases:

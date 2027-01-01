@@ -364,11 +364,6 @@ class TestSearchByFiltersScored:
             )
         assert results == []
 
-    def test_search_by_filters_original_still_exists(self):
-        """Original search_by_filters function is not removed (other callers may use it)."""
-        from apps.recommendation import engine
-        assert callable(engine.search_by_filters)
-
     def test_idf_map_used_in_query_construction(self):
         """Verify that idf_map with _total > 0 does not crash the function."""
         from apps.recommendation import engine

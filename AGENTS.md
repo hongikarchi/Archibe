@@ -51,9 +51,8 @@ GitHub Flow with a `develop` integration branch.
 3. **Never `git push origin main|develop`.** Pushes go from `feature/*`; `develop`
    via PR; `main` via a separate develop→main PR.
 4. **Never `--force`, `--force-with-lease`, `--no-verify`, `rebase -i`,
-   `reset --hard` on shared branches.** The post-deploy force-reset of
-   `origin/develop` is suspended: it would drop the history of `building-data/`.
-   What replaces it is an open decision, `docs/runbooks/deploy.md` §5.
+   `reset --hard` on shared branches.** `develop` takes up `main`'s
+   release commit by a merge instead: `docs/runbooks/deploy.md` §5.
 5. **PRs target `develop`.** `develop → main` is a deploy, needs a deploy keyword.
 6. **Once per clone:** `./tools/install-hooks.sh` (migration-numbering pre-push hook).
 7. **Concurrent workers share carefully.** A separate clone per worker is

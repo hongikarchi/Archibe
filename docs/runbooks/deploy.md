@@ -27,20 +27,20 @@ gh pr create --base main --head develop --title "Release: $(date +%F) — <summa
 gh pr checks <N> --watch && gh pr merge <N> --squash --admin
 ```
 
-Then `develop` has to follow `main`: **section 5, which holds an open decision**.
+Then `develop` takes up `main`'s history: **section 5**. Without it the next release conflicts in dozens of files.
 
 ## 3. Release
 
 In `deploy/`, from Git Bash or [a Mac](../../deploy/RUN.md#7-from-a-mac). Everything is built from `origin/main`; each command prints the commit it uses and may be repeated.
-Times marked ~ are estimates.
+Times were measured on 2027-01-02.
 
 | # | Command | Good when | min | Live site |
 |---|---|---|---|---|
-| 1 | `./archi.sh deploy-api push` | it ends without `STOPPED` | ~12: 10 to build, then the upload | unchanged |
-| 2 | `./archi.sh server migrate plan` | it lists exactly the migrations of section 1. **Anything else: stop** | ~1 | unchanged |
-| 3 | `./archi.sh server migrate apply` | type `migrate`; ends with `OK` for each | ~5, most of it the snapshot | may stand still for a moment while the snapshot starts |
-| 4 | `./archi.sh deploy-api` | `healthy: <commit>` | ~2 | API off while the new one starts |
-| 5 | `./archi.sh deploy-site`, right after 4 | `now shows releases/...` and no `NOTE` | ~3 | new for everyone who reloads |
+| 1 | `./archi.sh deploy-api push` | it ends without `STOPPED` | 2; GitHub builds it | unchanged |
+| 2 | `./archi.sh server migrate plan` | it lists exactly the migrations of section 1. **Anything else: stop** | 1 | unchanged |
+| 3 | `./archi.sh server migrate apply` | type `migrate`; ends with `OK` for each | 4, most of it the snapshot | may stand still for a moment while the snapshot starts |
+| 4 | `./archi.sh deploy-api` | `healthy: <commit>` | 1 | API off while the new one starts, about 6 seconds |
+| 5 | `./archi.sh deploy-site`, right after 4 | `now shows releases/...` and no `NOTE` | 1 | new for everyone who reloads |
 | 6 | the checks below | all as expected | 5 | |
 
 Between 4 and 5 the old site talks to the new API, and calls that the new API no longer has fail. Do not pause there.
@@ -68,20 +68,28 @@ after 5 seconds of waiting for a busy table; that migration is then undone, and 
 
 The review of the seven that wait for the first release on AWS: [2026-12-first-aws-release.md](../research/2026-12-first-aws-release.md).
 
-## 5. develop after the merge — OPEN, the user decides
+## 5. develop after the merge
 
-`main` demands linear history, so a release is a squash: `main` gets the files and not the commits behind them. Until 2026-12
-`develop` was then force-reset to `main`. **Doing that now would drop the 292 commits of `building-data/` (#526) from `develop`.**
-Do not force-reset while this is open.
+`main` demands linear history, so a release is a squash: `main` gets the files and not the commits behind them. `develop` therefore
+joins that one commit into its own history (user, 2027-01-02). No file changes, nobody's clone breaks, and `develop` is never
+force-reset: that would drop the history of `building-data/` (#526).
 
-| | Proposed: merge `main` back | Until now: force-reset |
-|---|---|---|
-| Command, right after the merge | `gh api -X POST repos/hongikarchi/Archibe/merges -f base=develop -f head=main` | see `git log` of this file |
-| History of `building-data/` | stays on `develop` | lost, unless kept on a branch or tag of its own |
-| Force on a shared branch | none; the exception in HARD RULE 4 can go | once per release |
-| Other clones | plain fast-forward | `tools/git-sync-develop.sh` |
+On a new branch off `origin/develop`:
 
-Tried in a throw-away repository: the merge back changes no file, the next release has no conflict, `main` stays linear.
+```bash
+git merge -s ours origin/main -m "chore(release): join main's release commit into develop's history"
+git diff --quiet origin/develop HEAD && echo unchanged     # must say: unchanged
+```
+
+`-s ours` is right only while `main` holds nothing that `develop` lacks. After a repair made on `main` itself, use a plain `git merge origin/main`.
+
+The pull request into `develop` needs a **merge commit**; a squash would throw the join away. The repository allows only squashes, so switch it on for that one merge:
+
+```bash
+gh api -X PATCH repos/hongikarchi/Archibe -F allow_merge_commit=true
+gh pr merge <N> --admin --merge
+gh api -X PATCH repos/hongikarchi/Archibe -F allow_merge_commit=false
+```
 
 ## 6. Way back
 

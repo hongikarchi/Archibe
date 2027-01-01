@@ -166,8 +166,7 @@ installed).
 **Full procedure: [`docs/runbooks/deploy.md`](docs/runbooks/deploy.md)** — the single
 source for releases. In one line: a squash merge of `develop` into `main`, then the
 operator runs the migrations, the API and the site from `main` with `deploy/archi.sh`.
-How `develop` follows `main` afterwards is an open decision (§5 there): no force-reset
-until it is made.
+How `develop` takes up `main`'s commit afterwards: §5 there. Never by a force-reset.
 
 ### DB connection pooling — psycopg 3 pool (INFRA-PY-2, builds on PERF-CONN-1)
 

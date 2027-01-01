@@ -31,7 +31,6 @@ from .sessions import (
 from .swipe import (
     SwipeView,
     BuildingBatchView,
-    DiverseRandomView,
     # Private helpers accessed by tests
     _merge_buffer_into_exposed,
     _async_prefetch_thread,
@@ -77,7 +76,6 @@ __all__ = [
     'SessionResultView',
     'SwipeView',
     'BuildingBatchView',
-    'DiverseRandomView',
     'TasteRecognizeView',
     'TasteCardsView',
     'DiscoveryFeedView',

@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
 import type { CSSProperties, ReactNode, SyntheticEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -8,6 +8,7 @@ import { useTranslation } from '../i18n/index.ts'
 import { useUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
 import { discoveryNavigationGuard } from '../utils/discoveryGuard.ts'
 import { PageRefreshContext } from '../context/_pageRefreshContext.ts'
+import ConfirmDialog from './ConfirmDialog.tsx'
 import FloatingIconButton from './FloatingIconButton.tsx'
 import RefreshIcon from './RefreshIcon.tsx'
 import SegmentedControl from './SegmentedControl.tsx'
@@ -64,6 +65,8 @@ export default function PageTopControls({
     ? `${t('profile.notifications')}, ${t('messaging.unreadCount', { n: unreadCount })}`
     : t('profile.notifications')
 
+  const [askRefresh, setAskRefresh] = useState(false)
+
   const stop = (e: SyntheticEvent) => e.stopPropagation()
   const railClass = onTint ? `${styles.controls} ${styles.onTint}` : styles.controls
 
@@ -82,8 +85,8 @@ export default function PageTopControls({
       return
     }
     const proceed = () => {
-      if (confirmRefresh && !window.confirm(t('topbar.refreshConfirm'))) return
-      pageRefresh?.()
+      if (confirmRefresh) setAskRefresh(true)
+      else pageRefresh?.()
     }
     if (discoveryNavigationGuard.check) {
       discoveryNavigationGuard.check('refresh', proceed)
@@ -190,6 +193,16 @@ export default function PageTopControls({
         </FloatingIconButton>
       )}
       </div>
+      {/* Outside the rails: they stop pointer events and sit on their own layer. */}
+      <ConfirmDialog
+        open={askRefresh}
+        title={t('topbar.refreshTitle')}
+        body={t('topbar.refreshBody')}
+        cancelLabel={t('modalB3.cancel')}
+        confirmLabel={t('topbar.refresh')}
+        onCancel={() => setAskRefresh(false)}
+        onConfirm={() => { setAskRefresh(false); pageRefresh?.() }}
+      />
     </>
   )
 }

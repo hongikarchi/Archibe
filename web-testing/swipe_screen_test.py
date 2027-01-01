@@ -1013,7 +1013,7 @@ def reload_after_a_failed_save_slow_path(w):
 def leave_for_new_project(w, held):
     """The exit and the search screen both look the board up and share one request
     while it runs. An instant answer could end it before the second look: hold it."""
-    w.click("Start new project")
+    w.click("Start over")
     w.wait("taste start screen", lambda: w.page.url == f"{APP}/search" and w.page.locator("textarea").is_visible())
     w.wait_calls("GET", PROJECT, 1)
     w.settle()
@@ -1123,7 +1123,7 @@ def unsaved_report_banner_delete(w):
     before = list(w.calls)
     w.click("Exit session")
     w.on("DELETE", PROJECT, {})
-    w.click("Start new project")
+    w.click("Start over")
     w.wait("banner", lambda: w.see("You have a completed report"))
     w.settle()
     w.expect(before)                            # leaving a finished board deletes nothing

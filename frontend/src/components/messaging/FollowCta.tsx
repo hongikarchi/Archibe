@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import Modal from '../Modal.tsx'
+import ConfirmDialog from '../ConfirmDialog.tsx'
 import { useTranslation } from '../../i18n/index.ts'
 import { getFollowStatus, joinFollowStatus, followUser, unfollowUser } from '../../api/social.ts'
 import { openConversation, findConversation } from '../../api/messaging.ts'
@@ -270,30 +270,19 @@ export default function FollowCta({ userId, name, buttonClassName, hidden = fals
         <p className={`${styles.composeError} ${styles.followError}`} role="alert">{t(actionError)}</p>
       )}
       {showConfirm && (
-        <Modal
+        <ConfirmDialog
           open
-          centered
-          onClose={() => setConfirmOpen(false)}
+          tone="danger"
           zIndex={320}
-          portal
           title={t('follow.unfollowConfirmTitle', { name: name || t('messaging.unknownUser') })}
-          closeLabel={t('messaging.close')}
-        >
-          <p className={styles.dialogText}>{t('follow.unfollowConfirmBody')}</p>
-          <div className={styles.dialogActions}>
-            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => setConfirmOpen(false)}>
-              {t('messaging.cancel')}
-            </button>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnDestructive}`}
-              onClick={handleUnfollowConfirm}
-              disabled={pending !== null}
-            >
-              {t('follow.unfollowConfirm')}
-            </button>
-          </div>
-        </Modal>
+          body={t('follow.unfollowConfirmBody')}
+          // The action is itself a "cancel", so the quiet button says "close".
+          cancelLabel={t('messaging.close')}
+          confirmLabel={t('follow.unfollowConfirm')}
+          confirmDisabled={pending !== null}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={handleUnfollowConfirm}
+        />
       )}
     </>
   )

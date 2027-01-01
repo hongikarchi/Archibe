@@ -842,7 +842,7 @@ export default function DiscoveryPage({ showToast }) {
 
       {/* Leave-warning modal (DISCOVERY-PERF-3) — shown when user tries to navigate
           away or log out while draftLikeCount >= 1. Presentation lives in
-          LeaveDiscoveryModal (shared Modal underneath); the stay / leave logic stays here.
+          LeaveDiscoveryModal (a ConfirmDialog); the stay / leave logic stays here.
             leave, >=10 likes: auto-promote then navigate to the intended destination.
               Dispatches the custom event with skipNav:true so App.jsx persists
               the session without forcing navigate('/swipe').

@@ -5,9 +5,11 @@ import PasswordInput from './PasswordInput.tsx'
 import { deleteAccount, getMe } from '../api/auth.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { deleteConfirmWord, deleteErrorKey, isDeleteReady } from '../utils/accountDelete.ts'
+import btn from './Button.module.css'
+import w from './Window.module.css'
 import styles from './DeleteAccountModal.module.css'
 
-/** Confirm dialog for POST /auth/account/delete/ (settings and /consent). */
+/** Sheet for POST /auth/account/delete/ (settings and /consent). */
 export default function DeleteAccountModal({ onClose, onDeleted }: {
   onClose: () => void
   onDeleted: () => void
@@ -57,10 +59,10 @@ export default function DeleteAccountModal({ onClose, onDeleted }: {
         <p className={styles.warning}>{t('accountDelete.irreversible')}</p>
 
         <label className={styles.field}>
-          <span>{t('accountDelete.typeWord', { word: deleteConfirmWord(language) })}</span>
+          <span className={w.label}>{t('accountDelete.typeWord', { word: deleteConfirmWord(language) })}</span>
           <input
             type="text"
-            className={styles.input}
+            className={w.input}
             value={typed}
             onChange={e => setTyped(e.target.value)}
             autoComplete="off"
@@ -71,12 +73,12 @@ export default function DeleteAccountModal({ onClose, onDeleted }: {
         </label>
         {needsPassword && (
           <label className={styles.field}>
-            <span>{t('account.currentPassword')}</span>
+            <span className={w.label}>{t('account.currentPassword')}</span>
             <PasswordInput
               value={password}
               onChange={e => setPassword(e.target.value)}
               autoComplete="current-password"
-              className={styles.input}
+              className={w.input}
               disabled={busy}
             />
           </label>
@@ -84,7 +86,7 @@ export default function DeleteAccountModal({ onClose, onDeleted }: {
 
         {errorKey && <p className={styles.warning} role="alert">{t(errorKey)}</p>}
 
-        <button type="submit" className={styles.destructive} disabled={!ready || busy}>
+        <button type="submit" className={`${btn.destructive} ${styles.submit}`} disabled={!ready || busy}>
           {busy ? t('accountDelete.deleting') : t('accountDelete.confirm')}
         </button>
       </form>

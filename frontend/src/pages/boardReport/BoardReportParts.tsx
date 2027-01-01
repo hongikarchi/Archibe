@@ -8,6 +8,7 @@ import BuildingTile from '../boardDetail/BuildingTile.tsx'
 import tileStyles from '../boardDetail/BuildingTile.module.css'
 import r from './boardReport.module.css'
 import type { BoardBuilding } from '../../types/api.ts'
+import ConfirmDialog from '../../components/ConfirmDialog.tsx'
 
 /* Presentational pieces of the merged board report page (BoardReportPage).
  * All state lives in the page / hooks; these only render slots handed to
@@ -240,21 +241,37 @@ export function EditGrid({ buildings, selectedIds, onToggleSelect }: EditGridPro
   )
 }
 
-/** Quiet "delete board" link with inline confirm. */
-export function DeleteFooter({ onDelete }: { onDelete: () => void }) {
+/** Quiet "delete board" link; asks in a dialog first. */
+export function DeleteFooter({ onDelete }: { onDelete: () => void | Promise<void> }) {
   const { t } = useTranslation()
   const [asking, setAsking] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+
+  // onDelete leaves the page on success and toasts on failure.
+  async function confirmDelete() {
+    setDeleting(true)
+    try {
+      await onDelete()
+    } finally {
+      setDeleting(false)
+      setAsking(false)
+    }
+  }
+
   return (
     <div className={r.foot}>
-      {asking ? (
-        <div className={r.confirm} role="alertdialog" aria-label={t('board.deleteBoardAsk')}>
-          <span className={r.confirmAsk}>{t('board.deleteBoardAsk')}</span>
-          <button type="button" className={`${r.footLink} ${r.footStrong}`} onClick={onDelete}>{t('board.deleteOk')}</button>
-          <button type="button" className={r.footLink} onClick={() => setAsking(false)}>{t('board.cancel')}</button>
-        </div>
-      ) : (
-        <button type="button" className={r.footLink} onClick={() => setAsking(true)}>{t('board.deleteBoard')}</button>
-      )}
+      <button type="button" className={r.footLink} onClick={() => setAsking(true)}>{t('board.deleteBoard')}</button>
+      <ConfirmDialog
+        open={asking}
+        tone="danger"
+        title={t('board.deleteBoardAsk')}
+        body={t('board.deleteBoardBody')}
+        cancelLabel={t('board.cancel')}
+        confirmLabel={t('board.deleteOk')}
+        busy={deleting}
+        onCancel={() => setAsking(false)}
+        onConfirm={confirmDelete}
+      />
     </div>
   )
 }

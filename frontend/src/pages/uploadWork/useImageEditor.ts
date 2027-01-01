@@ -1,6 +1,9 @@
 import { useState, useRef } from 'react'
 import { drawRotatedCanvas, canvasToBlob, applyEditToBlob } from '../../utils/workImage.ts'
 
+// Editing starts with the whole photo selected, so its corners can be dragged.
+const WHOLE_PHOTO = { unit: '%' as const, x: 0, y: 0, width: 100, height: 100 }
+
 export function useImageEditor({ files, setFiles, setUploadState, setErrorMsg, t }) {
   // Edit modal state
   const [editTarget, setEditTarget] = useState(null) // { id, previewUrl }
@@ -27,7 +30,7 @@ export function useImageEditor({ files, setFiles, setUploadState, setErrorMsg, t
     rotateSeqRef.current++
     const previewUrl = URL.createObjectURL(fileItem.originalBlob)
     setEditTarget({ id: fileItem.id, previewUrl })
-    setCrop(undefined)
+    setCrop(WHOLE_PHOTO)
     setRotation(0)
     displayedRotationRef.current = 0
   }
@@ -53,7 +56,7 @@ export function useImageEditor({ files, setFiles, setUploadState, setErrorMsg, t
 
     const nextRotation = (rotation + delta + 360) % 360
     setRotation(nextRotation)
-    setCrop(undefined)
+    setCrop(WHOLE_PHOTO)
 
     const mySeq = ++rotateSeqRef.current
     try {

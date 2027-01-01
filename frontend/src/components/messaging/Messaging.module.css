@@ -7,7 +7,7 @@
  * radii by role (§3.1); motion via --motion-* tokens (§3.5).
  */
 
-/* ---- Buttons (§8.1 primary / §8.2 secondary / §8.4 destructive) ---------- */
+/* ---- Buttons (§8.1 primary / §8.2 secondary) ---------- */
 
 .btn {
   min-height: 44px;
@@ -54,17 +54,6 @@
 
 .btnSecondary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-surface-2), var(--color-text) 6%);
-}
-
-.btnDestructive {
-  background: transparent;
-  color: var(--color-destructive);
-  border-color: var(--color-destructive);
-}
-
-.btnDestructive:hover:not(:disabled) {
-  background: var(--color-destructive);
-  color: #fff;
 }
 
 /* ---- Badges -------------------------------------------------------------- */
@@ -396,13 +385,6 @@
   border-color: var(--accent-1);
 }
 
-.textareaTall {
-  border-radius: var(--radius-sm);
-  min-height: 96px;
-  max-height: none;
-  width: 100%;
-}
-
 .counter {
   margin: 4px 2px 0;
   text-align: right;
@@ -471,33 +453,6 @@
 
 .menuItemDanger {
   color: var(--color-destructive);
-}
-
-/* ---- Dialog body copy ---------------------------------------------------- */
-
-.dialogText {
-  margin: 0 0 16px;
-  font-size: var(--fs-body);
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-
-.dialogLabel {
-  display: block;
-  margin: 0 0 6px;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
-  color: var(--color-text-muted);
-}
-
-.dialogActions {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.dialogActions > .btn {
-  flex: 1 1 0;
 }
 
 /* ---- Follow CTA (SNS-FOLLOW-1) -------------------------------------------- */

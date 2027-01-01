@@ -100,6 +100,8 @@
 
   /* Destructive (§1.3 exact) */
   --color-destructive: #D73A49;
+  --color-destructive-fill: #D73A49;
+  --color-destructive-fill-text: #FFFFFF;
 
   /* Derived spirit tokens — light-mode alpha-on-bg math */
   --color-header-bg:        rgba(255,255,255,0.92);
@@ -170,6 +172,8 @@
   --accent-3: #e3b341;
 
   --color-destructive: #F85149;
+  --color-destructive-fill: #F85149;
+  --color-destructive-fill-text: #0B0C0E;
 
   --color-header-bg:        rgba(11,12,14,0.92);
   --color-progress-track:   var(--accent-tint);
@@ -219,6 +223,8 @@
   --accent-3: #E6BA7E;
 
   --color-destructive: #E5524B;
+  --color-destructive-fill: #C93A33;
+  --color-destructive-fill-text: #FFFFFF;
 
   --color-header-bg:        rgba(252,252,252,0.92);
   --color-progress-track:   var(--accent-tint);
@@ -268,6 +274,8 @@
   --accent-3: #FDE24F;
 
   --color-destructive: #FF6188;
+  --color-destructive-fill: #FF6188;
+  --color-destructive-fill-text: #0B0C0E;
 
   --color-header-bg:        rgba(38,35,53,0.92);
   --color-progress-track:   var(--accent-tint);

@@ -1,175 +1,32 @@
-/*
- * SaveBoardModal.module.css
- * Backdrop/panel chrome lives in the shared Modal component (Modal.module.css,
- * DESIGN.md §8.10). This file styles SaveBoardModal's own content: form label,
- * input, visibility pills, error row, and the single save pill. Stamp / title /
- * body are inline (card language, same as LeaveDiscoveryModal).
- */
+/* SaveBoardModal — what the shared sheet parts (Window.module.css) do not cover. */
 
-/* ── Form label ────────────────────────────────────────────────────────────── */
-.label {
-  display: block;
-  font-size: var(--fs-caption);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--color-text-muted);
-  margin-bottom: 8px;
-}
-
-/* ── Text input (DESIGN.md §8.5 glassmorphic 3-state focus) ────────────────── */
-.input {
-  width: 100%;
-  box-sizing: border-box;
-  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-  color: var(--color-text);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-pill);
-  padding: 13px 16px;
-  font-size: var(--fs-body);
-  font-family: inherit;
-  outline: none;
-  margin-bottom: 18px;
-  transition: border-color var(--motion-fast), box-shadow var(--motion-slow) var(--motion-ease-out);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-.input:focus {
-  border-color: var(--accent-1);
-}
-
-/* ── Visibility pills (selected = ink border, no tint) ─────────────────────── */
-.toggleRow {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.chips {
+  display: flex;
   gap: 8px;
 }
-
-.toggleBtn {
+.chips > button {
+  flex: 1;
   min-height: 44px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--color-border-soft);
-  background: var(--color-surface);
-  color: var(--color-text-dim);
-  font-size: var(--fs-body);
-  font-weight: 500;
-  cursor: pointer;
-  font-family: inherit;
-  transition:
-    border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
+  font-weight: var(--fw-bold);
 }
 
-.toggleBtn:hover {
-  color: var(--color-text);
-}
-
-.toggleBtnActive {
-  border: 1.5px solid var(--color-text);
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-weight: 700;
-}
-
-/* ── Error row: no box; red filled-circle X icon + text ────────────────────── */
+/* Error row: no box; red filled-circle X icon + text. */
 .error {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin: 20px 0 0;
   color: var(--color-destructive);
   font-size: var(--fs-body);
   line-height: 1.5;
-  margin: 20px 0 -6px;
-  padding: 0 2px;
-  position: relative;
-  z-index: 2;
 }
-
 .error svg {
   flex: 0 0 18px;
   width: 18px;
   height: 18px;
 }
 
-/* ── Action block: one ink pill over blurred half-ellipses ─────────────────────
-   Same recipe as LeaveDiscoveryModal (kept local, not cross-imported). The Modal
-   panel has overflow-y:auto, so the ellipse BOXES must stay inside its padding
-   box (layer spans the panel width and ends at the panel bottom); only x is
-   clipped (overflow-x: clip) — never overflow:hidden, which hard-edges the blur. */
-.choices {
-  position: relative;
-  margin: 26px -24px -4px;
-  padding: 0 24px;
-}
-
-.moons {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: -18px;
-  bottom: -19px;
-  overflow-x: clip;
-  pointer-events: none;
-}
-
-.moon {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 250px;
-  opacity: 0.7;
-}
-
-.moonLeft { left: -125px; --tone: 15%; }
-.moonRight { right: -125px; --tone: 22%; }
-
-.blob {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--color-text) var(--tone), transparent);
-  filter: blur(16px);
-}
-
-.row {
-  position: relative;
-  z-index: 2;
-  display: flex;
-}
-
-.pill {
-  flex: 1;
-  min-height: 48px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  border: none;
-  background: var(--color-text);
-  color: var(--color-bg);
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  text-align: center;
-  word-break: keep-all;
-  cursor: pointer;
-}
-
-.pill:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.spinner {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--color-bg) 30%, transparent);
-  border-top-color: var(--color-bg);
-  animation: spin 0.8s linear infinite;
+/* element + class: outranks .stack whatever the stylesheet order */
+div.save {
+  margin-top: 24px;
 }

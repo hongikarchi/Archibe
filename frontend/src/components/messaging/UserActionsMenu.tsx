@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import Modal from '../Modal.tsx'
+import ConfirmDialog from '../ConfirmDialog.tsx'
 import FloatingIconButton from '../FloatingIconButton.tsx'
 import ReportDialog from './ReportDialog.tsx'
 import { useTranslation } from '../../i18n/index.ts'
@@ -156,31 +156,19 @@ export default function UserActionsMenu({ userId, name, onBlocked, onUnblocked }
       )}
 
       {confirmOpen && (
-        <Modal
+        <ConfirmDialog
           open
-          centered
-          onClose={() => setConfirmOpen(false)}
+          tone="danger"
           zIndex={320}
-          portal
           title={t('messaging.blockConfirmTitle', { name })}
-          closeLabel={t('messaging.close')}
-        >
-          <p className={styles.dialogText}>{t('messaging.blockConfirmBody')}</p>
-          {error && <p className={styles.composeError} role="alert">{t(error)}</p>}
-          <div className={styles.dialogActions}>
-            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => setConfirmOpen(false)}>
-              {t('messaging.cancel')}
-            </button>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnDestructive}`}
-              onClick={handleBlockConfirm}
-              disabled={busy}
-            >
-              {t('messaging.blockConfirm')}
-            </button>
-          </div>
-        </Modal>
+          body={t('messaging.blockConfirmBody')}
+          error={error ? t(error) : null}
+          busy={busy}
+          cancelLabel={t('messaging.cancel')}
+          confirmLabel={t('messaging.blockConfirm')}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={handleBlockConfirm}
+        />
       )}
 
       {reportOpen && (

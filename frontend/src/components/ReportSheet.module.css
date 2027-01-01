@@ -6,7 +6,6 @@ div.sheet[role='dialog'] {
   display: flex;
   flex-direction: column;
   overflow: visible;
-  background: var(--color-card);
   max-height: min(85vh, 100vh - 90px);
   max-height: min(85dvh, 100dvh - 90px);
 }
@@ -29,23 +28,7 @@ div.sheet[role='dialog'] > div:last-child {
 }
 
 div.sheet[role='dialog'] > h2 {
-  margin: 0 0 4px;
-  padding-right: 52px;
-  font-family: var(--font-family-title);
-  font-size: var(--fs-display);
-  font-weight: var(--fw-regular);
-  line-height: 1.25;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-/* 44px round close button */
-div.sheet[role='dialog'] > button {
-  --icon-btn-size: 44px;
-  --icon-size: 20px;
-  background: var(--color-surface-2);
-  border-color: transparent;
-  color: var(--color-text);
+  margin-bottom: 4px;
 }
 
 .peek {

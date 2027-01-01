@@ -16,6 +16,7 @@ div.sheet[role='dialog'] > h2 {
   font-family: var(--font-family-title);
   font-size: var(--fs-title);
   font-weight: var(--fw-regular);
+  line-height: inherit;
 }
 
 /* 44px round close button, level with the title */

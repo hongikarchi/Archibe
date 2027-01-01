@@ -101,6 +101,13 @@ Other themes (the theme switcher changes this in lockstep):
 - GitHub Dark → `#F85149`
 - SynthWave '84 → `#FF6188`
 
+The filled red button (§8.4) has its own pair, so its label keeps a contrast of 4.5:1:
+
+| | GitHub Light | GitHub Dark | Ayu Light | SynthWave '84 |
+|---|---|---|---|---|
+| `--color-destructive-fill` | `#D73A49` | `#F85149` | `#C93A33` | `#FF6188` |
+| `--color-destructive-fill-text` | `#FFFFFF` | `#0B0C0E` | `#FFFFFF` | `#0B0C0E` |
+
 ### 1.4 Scrim (themed)
 Black-alpha overlay family for **content-over-content separation** — modal /
 dialog backdrops and the opaque end of photo-caption gradients. Not for
@@ -491,21 +498,16 @@ Same shape and size as §8.1. A row holds at most one primary or strong button.
 with white text. Replaces the ghost button.
 
 ### 8.4 Destructive Button
-Dangerous actions — delete / block / cancel. Only the account deletion dialog has one today, so
-it lives in `DeleteAccountModal.module.css`; move it to `Button.module.css` with a second use.
+For an action that cannot be undone or that cuts a person off: delete, block, unfollow, close the
+account. Filled, same shape, size and states as §8.1 (2027-01-01; before, a red outline).
 
 ```css
-background: transparent;
-color: var(--destructive);
-border: 1px solid var(--destructive);
-border-radius: var(--radius-pill);
-padding: 14px 16px;
-font-weight: 600;
-min-height: 44px;
+background: var(--color-destructive-fill);
+color: var(--color-destructive-fill-text);
 ```
 
-> Whether hover switches to a filled style (`bg: var(--destructive); color:
-> #fff`) is decided at the interaction-design stage.
+Class `.destructive` in `components/Button.module.css`. `--color-destructive` stays the color of
+red text and error marks; the fill is its own token so the label always has a contrast of 4.5:1.
 
 ### 8.5 Input
 `--color-surface-2` fill, no border, no blur. One line: `--radius-pill`, 52px high.
@@ -680,26 +682,34 @@ spinner-duration:      "1.2s"   # one rotation
 Principle: **never build a catastrophic full-screen error** — always isolate at
 the component level so the user can keep using the rest.
 
-### 8.10 Modal / Bottom Sheet
-**Auto-selected per environment**
-- Mobile (≤768px): **Bottom Sheet** — swipe-up from the bottom. Matches the
-  gesture-friendly Vibe.
-- Desktop (≥769px): **Centered Modal** — center-aligned, dimmed backdrop.
+### 8.10 Sheet and Dialog
+Two kinds of window (decided 2027-01-01). **One question answered with a button is a dialog;
+everything else is a sheet.** `window.confirm` and `window.alert` are not used.
 
-```yaml
-sheet-radius-top:    "var(--radius-lg)"   # 36px, top corners only
-sheet-handle:        "4px × 36px"                    # top swipe handle bar
-sheet-max-height:    "85vh"                          # up to 85% of the screen
-sheet-backdrop:      "var(--color-scrim-modal)"   # 0.4, §1.4
-modal-max-width:     "480px"
-modal-radius:        "var(--radius-lg)"   # 36px (§3.1 roles)
-modal-padding:       "24px"
-sheet-anim-duration: "var(--motion-flip)"            # 500ms slide-up
-sheet-anim-easing:   "var(--motion-ease)"
-```
+| | **Sheet** (`Modal`) | **Dialog** (`ConfirmDialog`) |
+|---|---|---|
+| For | choosing, typing, looking at something | one question, or one short result |
+| Phone (≤768px) | rises from the bottom, full width | in the middle, 24px from each side |
+| Desktop (≥769px) | in the middle, max 480px | in the middle, max 360px |
+| Title | Jua `--fs-display` 30px, left | Jua `--fs-title` 24px, left |
+| Text | 16px `--color-text-muted`, left | the same |
+| Close | 44px round button on `--color-surface-2`, tap outside, ESC | no ✕ and no handle: the buttons answer it; tap outside and ESC mean "cancel" |
+| Corners | `--radius-lg`, on a phone only the top ones | `--radius-lg`, all four |
 
-Closing: mobile = swipe-down + backdrop tap; desktop = ESC + backdrop click +
-top-right ✕ button.
+- Ground `--color-card`, padding 24px, backdrop `--color-scrim-modal` (0.4, §1.4).
+- Buttons are the shared classes (§8.1, §8.2, §8.4). Two stand side by side, the quiet one left;
+  three stand one above the other, the main one on top. One button takes the full width.
+- When the action itself is called "취소" (unfollow: "팔로우 취소"), the quiet button says "닫기".
+- Copy: the title is the question or the result, one or two short sentences below it, 해요 tone.
+- A sheet is at most 85vh high, has a 36×4px handle on a phone and slides up in `--motion-flip`
+  with `--motion-ease`. A window that holds unsaved work (photo crop) ignores a tap outside.
+- Exceptions: the business card (§8.17) keeps a 24px title so the card fits; the pentagon (§8.14)
+  keeps its own ground.
+
+Sheets today: save board, e-mail check, close account, photo edit, work, report a person, both
+report sheets, pentagon, business card. Dialogs: regenerate report, delete board, leave discovery,
+stop swiping, first skip, new conversation, refresh with unsaved input, unfollow, block, report
+received, work uploaded.
 
 ### 8.11 Toast
 - **Position**: **bottom-center** (does not cover the mobile nav bar, natural on
@@ -858,7 +868,8 @@ then "링크 복사" and "공유하기". On a small screen the sheet may use the
 | Character | **the arch replaces AI building pictures; one persona arch per report, by rule** (2026-12-31) | §8.12 ✅ |
 | Loading State | **Skeleton + Spinner combination (no shimmer)** | §8.8 ✅ |
 | Error / Empty | **3-tier: Empty component / Inline Error / Toast** | §8.9 ✅ |
-| Modal / Sheet | **auto per environment: mobile Bottom Sheet, desktop Centered Modal** | §8.10 ✅ |
+| Sheet and dialog | **by purpose: choose, type or look = sheet from the bottom; one question = dialog in the middle** (2027-01-01) | §8.10 ✅ |
+| Destructive button | **filled red, own fill token per theme** (2027-01-01) | §8.4 ✅ |
 | Toast | **bottom-center · 3s · ink pill** | §8.11 ✅ |
 | Discovery Interaction | **keyboard ←/→ + drag → swipe, Enter + photo click → flip** | §8.6 ✅ |
 | Hover implementation | **CSS `:hover` pseudo-class only (inline JS forbidden)** | §4 ✅ |

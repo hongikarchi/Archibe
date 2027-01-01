@@ -4,12 +4,14 @@
  *
  *   .cta          primary      .secondary    quiet fill
  *   .strong       ink fill
+ *   .destructive  red fill: cannot be undone, or cuts a person off
  *   .chip         selected with aria-pressed="true"
  */
 
 .cta,
 .strong,
 .secondary,
+.destructive,
 .chip {
   display: inline-flex;
   align-items: center;
@@ -27,7 +29,8 @@
 
 .cta,
 .strong,
-.secondary {
+.secondary,
+.destructive {
   min-height: 50px;
   padding: 0 20px;
   font-size: var(--fs-emphasis);
@@ -59,6 +62,14 @@
   background: color-mix(in srgb, var(--color-surface-2), var(--color-text) 6%);
 }
 
+.destructive {
+  background: var(--color-destructive-fill);
+  color: var(--color-destructive-fill-text);
+}
+.destructive:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-destructive-fill), #000 8%);
+}
+
 .chip {
   min-height: 36px;
   padding: 0 16px;
@@ -81,6 +92,7 @@
 .cta:active:not(:disabled),
 .strong:active:not(:disabled),
 .secondary:active:not(:disabled),
+.destructive:active:not(:disabled),
 .chip:active:not(:disabled) {
   transform: scale(0.97);
 }
@@ -88,6 +100,7 @@
 .cta:focus-visible,
 .strong:focus-visible,
 .secondary:focus-visible,
+.destructive:focus-visible,
 .chip:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 3px;
@@ -96,6 +109,7 @@
 .cta:disabled,
 .strong:disabled,
 .secondary:disabled,
+.destructive:disabled,
 .chip:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -105,6 +119,7 @@
   .cta:active:not(:disabled),
   .strong:active:not(:disabled),
   .secondary:active:not(:disabled),
+  .destructive:active:not(:disabled),
   .chip:active:not(:disabled) {
     transform: none;
   }

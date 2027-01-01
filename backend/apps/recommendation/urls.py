@@ -3,7 +3,7 @@ from .views import (
     ProjectListCreateView, ProjectDetailView, ProjectRecommendationsView, UserProjectsListView,
     SessionCreateView, SessionStateView, SwipeView, SessionResultView,
     DiscoveryFeedView, DiscoveryFeedbackView, DiscoveryPromoteView,
-    DiverseRandomView, BuildingBatchView,
+    BuildingBatchView,
     ProjectReportGenerateView,
     ImageLoadTelemetryView,
     RecommendedArchitectsView, ArchitectDetailView, ArchitectFollowView,
@@ -29,7 +29,6 @@ urlpatterns = [
     path('discovery/',                                   DiscoveryFeedView.as_view()),
     path('discovery/feedback/',                          DiscoveryFeedbackView.as_view()),
     path('discovery/promote-to-taste/',                  DiscoveryPromoteView.as_view()),
-    path('images/diverse-random/',                       DiverseRandomView.as_view()),
     path('images/batch/',                                BuildingBatchView.as_view()),
     # Telemetry
     path('telemetry/image-load/',                        ImageLoadTelemetryView.as_view(), name='telemetry_image_load'),

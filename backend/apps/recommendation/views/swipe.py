@@ -111,14 +111,6 @@ def _async_prefetch_thread(
 
 # ── Images ────────────────────────────────────────────────────────────────────
 
-class DiverseRandomView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        cards = engine.get_diverse_random(n=10)
-        return Response(cards)
-
-
 class BuildingBatchView(APIView):
     permission_classes = [IsAuthenticated]
 

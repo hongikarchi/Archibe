@@ -1,13 +1,16 @@
+import type { LegalLanguage } from './types.ts'
+
 /**
  * Facts about the operator that only the operator can supply. Fill every null before
  * launch: while one is null, the page shows a "draft" notice and a marked blank.
  */
-export const OPERATOR: Record<OperatorField, string | null> = {
-  name: null,             // legal name of the person or company that runs Archibe
-  privacyOfficer: null,   // name (or department) responsible for personal data
-  contactEmail: null,     // address that receives privacy requests
+export const OPERATOR: Record<OperatorField, string | Record<LegalLanguage, string> | null> = {
+  // No company yet: change it when one is registered.
+  name: { ko: 'Archibe 팀(대표 김민석)', en: 'Archibe team (represented by 김민석)' },
+  privacyOfficer: '김민석', // responsible for personal data
+  contactEmail: 'help@archibe.app', // receives privacy requests
   effectiveDate: null,    // date the documents take effect, e.g. 2027-02-01
-  tagServiceCountry: null, // country where TypeSafe AI processes the search text
+  tagServiceCountry: { ko: '미국', en: 'United States' }, // typesafe.ai/privacy, read 2027-01-02
 }
 
 export type OperatorField = 'name' | 'privacyOfficer' | 'contactEmail' | 'effectiveDate' | 'tagServiceCountry'
@@ -17,7 +20,7 @@ export const POLICY_VERSION = '2.0'
 
 export const isOperatorComplete = Object.values(OPERATOR).every(Boolean)
 
-const BLANK: Record<'ko' | 'en', Record<OperatorField, string>> = {
+const BLANK: Record<LegalLanguage, Record<OperatorField, string>> = {
   ko: {
     name: '[운영자 이름: 출시 전 입력]',
     privacyOfficer: '[개인정보 보호책임자: 출시 전 입력]',
@@ -34,6 +37,8 @@ const BLANK: Record<'ko' | 'en', Record<OperatorField, string>> = {
   },
 }
 
-export function operatorText(field: OperatorField, language: 'ko' | 'en'): string {
-  return OPERATOR[field] || BLANK[language][field]
+export function operatorText(field: OperatorField, language: LegalLanguage): string {
+  const value = OPERATOR[field]
+  const text = typeof value === 'object' ? value?.[language] : value
+  return text || BLANK[language][field]
 }

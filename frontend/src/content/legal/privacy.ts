@@ -77,7 +77,7 @@ const ko = (): LegalDoc => ({
         head: ['받는 곳', '국가', '보내는 때와 정보', '목적과 보관 기간', '연락처'],
         rows: [
           ['Google LLC (Gemini API)', '미국 등 Google 데이터센터가 있는 국가', '리포트를 만들 때: 고른 건축물의 특징. 작업을 올릴 때: 대표 사진 1장', '글 만들기, 건축 사진 확인. Google이 부정 이용 확인에 필요한 기간 동안 보관', 'policies.google.com/privacy'],
-          ['TypeSafe AI', operatorText('tagServiceCountry', 'ko'), '취향을 문장으로 검색할 때: 검색 문장', '취향 단어 찾기. 요청을 처리하는 동안', 'typesafe.ai'],
+          ['TypeSafe AI', operatorText('tagServiceCountry', 'ko'), '취향을 문장으로 검색할 때: 검색 문장', '취향 단어 찾기. TypeSafe가 서비스 제공에 필요한 기간 동안 보관', 'typesafe.ai/privacy'],
         ],
       },
       list: [
@@ -194,7 +194,7 @@ const en = (): LegalDoc => ({
         head: ['Recipient', 'Country', 'When and what', 'Purpose and period', 'Contact'],
         rows: [
           ['Google LLC (Gemini API)', 'United States and other countries with Google data centres', 'When a report is made: features of the buildings you chose. When you upload work: its cover photo', 'Making text, checking for architecture. Kept by Google as long as needed to detect abuse', 'policies.google.com/privacy'],
-          ['TypeSafe AI', operatorText('tagServiceCountry', 'en'), 'When you search with a sentence: the search text', 'Finding taste words. While the request is processed', 'typesafe.ai'],
+          ['TypeSafe AI', operatorText('tagServiceCountry', 'en'), 'When you search with a sentence: the search text', 'Finding taste words. Kept by TypeSafe as long as needed to provide its service', 'typesafe.ai/privacy'],
         ],
       },
       list: [

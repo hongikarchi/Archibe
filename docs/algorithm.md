@@ -12,7 +12,7 @@
 > Implementation sessions only append dated `_(Updated YYYY-MM-DD <sha>: …)_`
 > one-liners under the section whose behaviour they changed, and bump the line below.
 
-**Last verified against code:** 2026-10-07 (docs restructure S3). Phase notes carry
+**Last verified against code:** 2027-01-01 (#360 Love intensity removal). Phase notes carry
 their own dates; the newest note in a section is the current behaviour.
 
 Production LLM providers (2026-08-05 decision): query parsing + board naming run on
@@ -76,6 +76,10 @@ _(Updated 2026-05-24 0e9217b: Half A async prefetch implemented; flag gated on R
 
 _(Updated 2026-06-04 BACK-RECOMMEND-4: `compute_user_taste_vector` now also ingests `UserProfile.liked_building_ids` (Discovery-mode right-swipe likes), so a Discovery-only user warms the taste vector instead of staying cold; Discovery exclude-set + BoardSurprise also drop already-liked buildings. Recency caveat: >50 Discovery likes can push Project likes out of the recent-50 cap — flagged for algorithm-owner tuning.)_
 
+_(Updated 2026-12-30 fb52239: #545 D3 — the Discovery feed centroids (`caches.get_or_build_discovery_centroids`) keep the 50 newest likes across the 10 newest boards (newest board first, newest like first within a board) and pass them oldest -> newest, so the newest like carries the most recency weight. Before, the oldest boards' likes filled the cap and were weighted most.)_
+
+_(Updated 2026-12-30 #545 T5: `compute_user_taste_vector` was removed; it had no caller after #546. The notes above that name it are history. `engine.py` is now split into `engine_db`, `engine_buildings`, `engine_search`, `engine_pools`, `engine_embeddings` and `engine_taste`, behind the same `engine` names.)_
+
 _(Updated 2026-07-13 92237d8: `compute_user_taste_vector` Project queryset now filters `is_temp=False` (FULL-ONBOARDING-2) — unsaved temp boards no longer contribute liked_ids to the cross-project taste vector; discovery feed row fetches apply the same exclusion. Data-scope filter only, no formula/weight change.)_
 
 _(Updated 2026-04-25 a9305e4: `farthest_point_from_pool()` (engine.py:421-455) corrected from inverted max-max accumulator to true Gonzalez max-min sampling per Spec v1.1 §11.1 IMP-1. Pre-fix code silently picked near-duplicates of exposed items. Bundled with NumPy batch matmul vectorization (~22ms → ~1ms per call, 20-50× speedup). Topic 11's 2-approximation bound and Section 4 C-3 Better layer 3's "first 3-5 diverse seeds" now actually deliver diverse selection.)_
@@ -94,6 +98,8 @@ _(Updated 2026-04-25 03c697b: Sprint 4 Topic 02 Gemini session-end setwise reran
 _(Updated 2026-04-25 de9bfa3: Sprint 4 Topic 04(b) DPP greedy MAP at session-final top-K — when `dpp_topk_enabled` (default OFF) AND len(predicted_cards) >= 2 AND session.like_vectors, services-side compute_dpp_topk applies Wilhelm 2018 kernel L_ii=q², L_ij=α·q_i·q_j·⟨v_i,v_j⟩ via Chen 2018 Cholesky-incremental greedy MAP O(N·k²). Standalone q = max centroid cosine (RRF rescale ships in Topic 02 ∩ 04 composition). α clamped [0,1] (α>1 breaks PSD). Singularity (residual<eps=1e-9) → pad q-ordered. SessionResultView runs DPP AFTER Topic 02 rerank, preserving cosine→rerank→DPP composition order.)_
 
 _(Updated 2026-04-25 ebbafd2: Sprint 4 Topic 02 ∩ 04 Option α composition (Investigation 07) — when BOTH `gemini_rerank_enabled` AND `dpp_topk_enabled`, SessionResultView composes the two flags via RRF fusion of cosine_rank + rerank_rank, then min-max rescale to [0.01, 1.0] (per Investigation 14 q-scale fix), then DPP with q_override. Single integration point: q_i in L-ensemble reads from RRF-fused score (Topic 02 output) instead of pure cosine. Standalone behaviors of either flag preserved when only one is on. Failure cascade: rerank returning input order = sentinel None = DPP falls back to cosine q. Sprint 4 algorithm batch (Topic 06 + 02 + 04 + composition) milestone reached.)_
+
+_(Updated 2026-12-30 f945e4d: #545 F2 — the eight off-by-default experiments were removed with their code: Topic 01 hybrid RRF, Topic 02 Gemini rerank, Topic 03 HyDE V_initial, Topic 04 (a) λ ramp and (b) DPP, Topic 06 adaptive k and soft relevance, IMP-7 pool precompute. The notes above describe history; the live path is the flags-off path they mention.)_
 
 _(Updated 2026-05-23 1004912: caller over-fetches 3× when dpp_topk_enabled=True so MAP narrow runs — `dpp_overfetch_multiplier=3` added to RECOMMENDATION; SessionResultView passes candidate window `n = top_k_results * multiplier` before DPP greedy MAP to widen diversity selection.)_
 
@@ -151,6 +157,8 @@ _(Updated 2026-05-26: convergence_threshold 0.08→0.13 + `convergence_min_recen
 - Dislike: +dislike_weight (-1.0) added to preference vector, L2-normalized
 
 _(Updated 2026-04-25 190c830: Like writes now carry an `intensity` field (default 1.0; future Sprint 3 A-1 Love sets 1.8). Backend stores `liked_ids` as list[{id, intensity}]; intensity is clamped [0, 2] at write time. The recency-weighted preference vector update is unchanged in formula; intensity will modulate `like_weight` once Sprint 3 A-1 wires the up-swipe gesture.)_
+
+_(Updated 2027-01-01 #360: Love was never built and is dropped. The swipe request's `intensity` is ignored, every like is stored as `{id, intensity: 1.0}` (key kept for the stored shape), the swipe event no longer records it, and no formula reads it.)_
 
 ---
 

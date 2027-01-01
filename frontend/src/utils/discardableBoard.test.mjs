@@ -43,6 +43,14 @@ test('a fetch or delete error keeps the board', async t => {
   assert.equal(await setup({ deleteError: new Error('500') }).discard(local), false)
 })
 
+test('a board already deleted elsewhere (404) counts as gone', async () => {
+  const notFound = Object.assign(new Error('Not found.'), { status: 404 })
+  const onGet = setup({ getError: notFound })
+  assert.equal(await onGet.discard(local), true)
+  assert.deepEqual(onGet.calls, ['get p1'])
+  assert.equal(await setup({ deleteError: notFound }).discard(local), true)
+})
+
 test('concurrent callers for one board share one DELETE', async () => {
   const { calls, discard } = setup()
   assert.deepEqual(await Promise.all([discard(local), discard(local)]), [true, true])

@@ -27,7 +27,7 @@ write the feature code yourself in place of the maker.
    checkout (HARD RULE 7).
 2. Read the GitHub Issue for the item (`gh issue list --label now`, `gh issue view <N>`); read the
    code you will touch — the running code is the source of truth.
-3. Algorithm work (`engine*.py`, `services/embeddings.py`, `services/rerank.py`,
+3. Algorithm work (`engine*.py`,
    hyperparameters) is owned by the algorithm collaborator — surface and decline
    unless the user assigns it.
 
@@ -47,8 +47,8 @@ write the feature code yourself in place of the maker.
 7. **browser-verify** skill — SKIP / SMOKE / FEATURE-SCOPED / FULL-SWIPE per the
    changed surface (FULL-SWIPE for recommendation/swipe path). FAIL → one more fix
    cycle if budget remains; ABORTED (drift) → sync and re-run, not a cycle.
-8. **Audit** — `reporter-inline` skill (`Closes #N`, deferred → issues, `node tools/gen-state.js`),
-   committed on the same branch.
+8. **Audit** — `reporter-inline` skill (`Closes #N`, deferred → issues); a changed
+   file is committed on the same branch.
 9. **Publish gate** — default STOP. Open only on a trigger word from `AGENTS.md`
    § Working and publishing or an approved plan that authorizes publishing. Then
    `git-publish` (base=develop). `develop → main` is never done here.
@@ -59,5 +59,5 @@ write the feature code yourself in place of the maker.
 - Never push ad-hoc; never `--force` / `--no-verify`; never commit on `main`/`develop`.
 - Trivial changes (< 50 LOC, no migration, no auth/network/model change, or pure
   docs) may skip steps 2–5 and 7: edit → `git-commit`.
-- Direct edits by the session are fine for `tools/`, `hooks/`, `.github/`, `.codex/`,
+- Direct edits by the session are fine for `tools/`, `deploy/`, `.github/`, `.codex/`,
   `.agents/`, docs.

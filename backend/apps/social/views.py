@@ -12,9 +12,10 @@ removal — no counter drift possible.
 """
 import logging
 
+from django.conf import settings
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
@@ -22,36 +23,18 @@ from rest_framework.views import APIView
 from apps.accounts.models import UserProfile
 from apps.accounts.serializers import UserMiniSerializer
 from apps.social.models import Reaction
+from apps.social.services import follow_flags, is_guest_account
+from apps.social.throttling import ReactorsReadThrottle
 from apps.recommendation.caches import evict_project_detail
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_reaction
-from apps.messaging.services import is_blocked_between
+from apps.messaging.services import blocked_profile_ids, is_blocked_between
+from apps.pagination import paginate_queryset
 
 logger = logging.getLogger('apps.social')
 
 _PAGE_SIZE_DEFAULT = 50
 _PAGE_SIZE_MAX = 50
-
-
-def _paginate_queryset(qs, request):
-    """Minimal inline pagination: page (1-indexed), page_size (capped at 50).
-
-    Returns (items, meta_dict).
-    """
-    try:
-        page = max(1, int(request.query_params.get('page', 1)))
-    except (ValueError, TypeError):
-        page = 1
-    try:
-        page_size = min(_PAGE_SIZE_MAX, max(1, int(request.query_params.get('page_size', _PAGE_SIZE_DEFAULT))))
-    except (ValueError, TypeError):
-        page_size = _PAGE_SIZE_DEFAULT
-
-    total = qs.count()
-    offset = (page - 1) * page_size
-    items = list(qs[offset: offset + page_size])
-    has_more = (offset + page_size) < total
-    return items, {'page': page, 'page_size': page_size, 'has_more': has_more, 'total': total}
 
 
 # ---------------------------------------------------------------------------
@@ -166,49 +149,72 @@ class ReactionView(APIView):
 class ProjectReactorsListView(APIView):
     """GET /api/v1/projects/{project_id}/reactors/
 
-    Users who reacted to a project.
+    Users who reacted to a project, latest reaction to THIS project first. Profiles
+    blocked in either direction with the requester are left out (so `total` and
+    `has_more` can be smaller than Project.reaction_count).
 
     Visibility gate (mirrors POST):
-      - public project: anyone can list (200)
+      - no account: 401
+      - public project: anyone signed in can list (200)
       - private project + owner viewing: 200 with full list
-      - private project + non-owner / anonymous: 403
+      - private project + non-owner: 403
 
     Query params:
       page (default 1), page_size (default 50, max 50)
-      same as _paginate_queryset.
+      same as apps.pagination.paginate_queryset.
 
     Response 200:
-      {results: [UserMiniSerializer...], page, page_size, has_more, total}
+      {results: [{user_id, display_name, handle, avatar_url,
+                  is_me, is_following, is_followed_by, can_follow}],
+       page, page_size, has_more, total, reason?}
+      The four booleans mean what follow_status() means (services.follow_flags);
+      with FOLLOW_ENABLED off all but is_me are false. `reason` is present only
+      as 'verify_required', for a guest requester while FOLLOW_ENABLED is on.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ReactorsReadThrottle]
 
     def get(self, request, project_id):
         from apps.recommendation.models import Project
         project = get_object_or_404(Project, project_id=project_id)
 
+        requester = getattr(request.user, 'profile', None)
         # Visibility gate mirrors POST in ReactionView.
         if project.visibility != 'public' or project.is_temp:
-            if request.user.is_authenticated:
-                requester = getattr(request.user, 'profile', None)
-            else:
-                requester = None
             if requester is None or project.user_id != requester.pk:
                 return Response(
                     {'detail': 'Forbidden'},
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
+        blocked_ids = set() if requester is None else blocked_profile_ids(requester)
+        # order_by reuses the filter's join: one row per person, ordered by the
+        # reaction to this project; -pk makes ties stable across pages.
         qs = (
             UserProfile.objects
             .filter(reactions__project=project)
+            .exclude(pk__in=blocked_ids)
             .select_related('user')
-            .order_by('-reactions__created_at')
+            .order_by('-reactions__created_at', '-pk')
         )
-        items, meta = _paginate_queryset(qs, request)
-        return Response({
-            'results': UserMiniSerializer(items, many=True).data,
+        items, meta = paginate_queryset(
+            qs, request, default_size=_PAGE_SIZE_DEFAULT, max_size=_PAGE_SIZE_MAX,
+        )
+        flags = follow_flags(requester, items, blocked_ids=blocked_ids)
+        body = {
+            'results': [
+                {**row, **flags[profile.pk]}
+                for profile, row in zip(items, UserMiniSerializer(items, many=True).data)
+            ],
             **meta,
-        })
+        }
+        if (
+            requester is not None
+            and getattr(settings, 'FOLLOW_ENABLED', False)
+            and is_guest_account(requester)
+        ):
+            body['reason'] = 'verify_required'
+        return Response(body)
 
 
 class UserSavedStudiosView(APIView):
@@ -251,7 +257,7 @@ class UserSavedStudiosView(APIView):
             cur.execute(
                 """
                 SELECT DISTINCT ON (unnested_id) unnested_id AS architect_id,
-                       cover_image_url_default
+                       COALESCE(NULLIF(display_cover_url, ''), cover_image_url_default)
                 FROM canonical_v2_buildings,
                      unnest(architect_canonical_ids) AS unnested_id
                 WHERE unnested_id = ANY(%s)

@@ -10,9 +10,7 @@ Query discipline: every section filters on (event_type, created_at) --
 the composite index defined on SessionEvent.Meta.indexes -- then pulls
 payloads via .values_list('payload', flat=True) and aggregates in PYTHON.
 payload is a JSONField with no functional index, so no query-side key
-lookups are attempted (see apps.recommendation.event_log.
-aggregate_session_clustering_stats for the established pattern this
-command follows).
+lookups are attempted.
 
 Every payload key is read via .get() with a safe default -- a session's
 payload shape can vary across app versions, and malformed / missing keys
@@ -76,6 +74,14 @@ def _outcome_rates(outcome_counts, group_total):
         outcome: _fraction_true(count, group_total)
         for outcome, count in outcome_counts.items()
     }
+
+
+def _printable(value):
+    """Escape control characters: client-sent text must not drive the operator's terminal."""
+    return ''.join(
+        ch if ch.isprintable() else ch.encode('unicode_escape').decode('ascii')
+        for ch in str(value)
+    )
 
 
 def _build_image_load_section(since):
@@ -465,14 +471,14 @@ class Command(BaseCommand):
         for domain, stats in sorted(section['by_domain'].items()):
             self.stdout.write(
                 "  %s: count=%d outcome_rate=%s p50=%s p95=%s"
-                % (domain, stats['count'], stats['outcome_rate'],
+                % (_printable(domain), stats['count'], stats['outcome_rate'],
                    stats['load_ms_p50'], stats['load_ms_p95'])
             )
         self.stdout.write("by context:")
         for context, stats in sorted(section['by_context'].items()):
             self.stdout.write(
                 "  %s: count=%d outcome_rate=%s p50=%s p95=%s"
-                % (context, stats['count'], stats['outcome_rate'],
+                % (_printable(context), stats['count'], stats['outcome_rate'],
                    stats['load_ms_p50'], stats['load_ms_p95'])
             )
 

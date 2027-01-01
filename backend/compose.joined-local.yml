@@ -14,7 +14,7 @@ services:
 
   loader:    # Make DB's own DDL and loaders, with the made-up rows of trial-seed.py
     build:
-      context: ../pipeline
+      context: ../building-data
       dockerfile_inline: |
         FROM python:3.12-slim
         RUN pip install --no-cache-dir psycopg2-binary==2.9.13 python-dotenv==1.2.4 numpy==2.5.5

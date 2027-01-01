@@ -65,11 +65,12 @@ class UserProfile(models.Model):
     persona_summary = models.JSONField(
         default=dict,
         blank=True,
-        # {persona_type, one_liner, styles[], programs[]} — Phase 17 LLM-derived (future).
+        # {persona_type, styles[], programs[]} — Phase 17 LLM-derived (future).
         # Empty dict at PROF2 v0; populated by Phase 17 reverse-Q classifier later.
     )
     # -- App-preference fields (design-system PR2) --
     theme = models.CharField(max_length=20, choices=THEME_CHOICES, default='github-light')
+    # font: no longer read/written, removal is a separate decision.
     font = models.CharField(max_length=20, choices=FONT_CHOICES, default='plex')
     language = models.CharField(max_length=5, choices=LANGUAGE_CHOICES, default='ko')
 
@@ -175,6 +176,48 @@ class PersonalityProfile(models.Model):
 
     def __str__(self):
         return f'{self.user_id}:{self.type_code}'
+
+
+class ConsentRecord(models.Model):
+    """What a user agreed to, and when. Append-only: rows are never updated."""
+    KIND_TERMS = 'terms'
+    KIND_AGE_18 = 'age_18'
+    KIND_CHOICES = [(KIND_TERMS, 'Terms and privacy policy'), (KIND_AGE_18, '18 or older')]
+    KINDS = (KIND_TERMS, KIND_AGE_18)
+
+    user = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='consent_records')
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    policy_version = models.CharField(max_length=10)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'kind', 'policy_version'], name='uniq_consent_user_kind_version'),
+        ]
+
+    def __str__(self):
+        return f'{self.user_id}:{self.kind}:{self.policy_version}'
+
+
+class PendingFileDeletion(models.Model):
+    """A stored file still to be removed. A row exists until the storage confirms it.
+
+    storage 'avatar': key is the avatar URL. storage 'work': key is an object key,
+    or a prefix 'works/<profile id>/' (every object under it).
+    """
+    STORAGE_AVATAR = 'avatar'
+    STORAGE_WORK = 'work'
+    STORAGE_CHOICES = [(STORAGE_AVATAR, 'Avatar'), (STORAGE_WORK, 'Work')]
+
+    storage = models.CharField(max_length=10, choices=STORAGE_CHOICES)
+    key = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    attempts = models.PositiveIntegerField(default=0)
+    last_error = models.TextField(blank=True, default='')
+
+    def __str__(self):
+        return f'{self.storage}:{self.key}'
 
 
 class SocialAccount(models.Model):

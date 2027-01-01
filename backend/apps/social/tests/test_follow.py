@@ -107,6 +107,7 @@ class TestStatus:
         assert r.data == {
             'is_following': False, 'is_followed_by': False,
             'can_follow': True, 'blocked_by_me': False, 'has_conversation': False,
+            'conversation_id': None,
         }
 
     def test_unassessed_target_can_be_followed(self, ca):
@@ -129,6 +130,7 @@ class TestStatus:
         assert r.data == {
             'is_following': False, 'is_followed_by': False,
             'can_follow': False, 'blocked_by_me': False, 'has_conversation': False,
+            'conversation_id': None,
         }
 
     def test_is_followed_by(self, ca, alice, bob):
@@ -149,6 +151,7 @@ class TestStatus:
         assert r.data == {
             'is_following': False, 'is_followed_by': False,
             'can_follow': False, 'blocked_by_me': False, 'has_conversation': False,
+            'conversation_id': None,
         }
 
     def test_target_blocked_me_indistinguishable_from_optout(self, ca, alice, bob):
@@ -172,15 +175,18 @@ class TestStatus:
 class TestHasConversation:
     def test_false_without_room(self, ca, bob):
         assert ca.get(url(bob)).data['has_conversation'] is False
+        assert ca.get(url(bob)).data['conversation_id'] is None
 
     def test_true_after_open_conversation_for_both_sides(self, ca, cb, alice, bob):
         from apps.messaging import services as ms
         UserFollow.objects.create(follower=alice[1], following=bob[1])
-        ms.open_conversation(alice[1], bob[1])
+        conv, _ = ms.open_conversation(alice[1], bob[1])
         assert ca.get(url(bob)).data['has_conversation'] is True
+        assert ca.get(url(bob)).data['conversation_id'] == conv.id
         # bob does NOT follow alice but was messaged: still True for him
         assert not UserFollow.objects.filter(follower=bob[1]).exists()
         assert cb.get(url(alice)).data['has_conversation'] is True
+        assert cb.get(url(alice)).data['conversation_id'] == conv.id
 
     @pytest.mark.parametrize('blocker', ['alice', 'bob'])
     def test_false_after_either_side_blocks(self, ca, cb, alice, bob, blocker):
@@ -190,16 +196,23 @@ class TestHasConversation:
         c = ca if blocker == 'alice' else cb
         other = bob if blocker == 'alice' else alice
         assert c.post(f'/api/v1/users/{other[0].id}/block/').status_code == 201
-        assert ca.get(url(bob)).data['has_conversation'] is False
-        assert cb.get(url(alice)).data['has_conversation'] is False
+        for status in (ca.get(url(bob)).data, cb.get(url(alice)).data):
+            assert status['has_conversation'] is False and status['conversation_id'] is None
+
+    def test_a_room_closed_by_their_block_reads_like_no_room(self, ca, cb, alice, bob):
+        from apps.messaging import services as ms
+        UserFollow.objects.create(follower=alice[1], following=bob[1])
+        ms.open_conversation(alice[1], bob[1])
+        cb.post(f'/api/v1/users/{alice[0].id}/block/')
+        never_met = make_user('optout4', opt_in=False)
+        assert ca.get(url(bob)).data == ca.get(url(never_met)).data
 
     def test_self_false(self, ca, alice):
         assert ca.get(url(alice)).data['has_conversation'] is False
 
     def test_key_present_in_every_response(self, ca, bob):
-        assert 'has_conversation' in ca.get(url(bob)).data
-        assert 'has_conversation' in ca.post(url(bob)).data   # 201
-        assert 'has_conversation' in ca.post(url(bob)).data   # 200 duplicate
+        for r in (ca.get(url(bob)), ca.post(url(bob)), ca.post(url(bob))):  # 200, 201, 200
+            assert {'has_conversation', 'conversation_id'} <= set(r.data)
 
 
 class TestFollow:
@@ -378,9 +391,9 @@ class TestProfileCounts:
         ca.delete(url(bob))
         assert c.get(f'/api/v1/users/{bob[0].id}/').data['follower_count'] == 0
 
-    def test_counts_present_when_flag_off(self, settings, bob):
+    def test_counts_present_when_flag_off(self, settings, ca, bob):
         settings.FOLLOW_ENABLED = False
-        r = APIClient().get(f'/api/v1/users/{bob[0].id}/')
+        r = ca.get(f'/api/v1/users/{bob[0].id}/')
         assert r.status_code == 200
         assert r.data['follower_count'] == 0
 

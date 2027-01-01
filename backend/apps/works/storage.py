@@ -10,8 +10,10 @@ uploads is presigned PUT (developers.cloudflare.com/r2/objects/upload-objects/),
 so this module generates presigned PUT URLs instead of POST policies.
 
 Public API:
-  generate_presigned_put(key, content_type) -> {url, key}
+  generate_presigned_put(key, content_type, content_length) -> {url, key}
   verify_key_exists(key) -> (exists: bool, size: int|None)
+  extension_for(content_type) -> 'webp' | 'jpg' | 'png'
+  content_type_for(key) -> 'image/webp' | 'image/jpeg' | 'image/png'
 """
 import logging
 
@@ -19,18 +21,36 @@ from django.conf import settings
 
 logger = logging.getLogger('apps.works')
 
+# Lifetime of a signed upload URL.
+UPLOAD_URL_SECONDS = 600
+
+_EXTENSIONS = {'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png'}
+
+
+def extension_for(content_type: str) -> str:
+    """Key ending for a declared content type. Other types are named 'webp'; client text never reaches the key."""
+    return _EXTENSIONS.get(content_type, 'webp')
+
+
+def content_type_for(key: str) -> str:
+    """Content type by the ending of a key or URL, 'image/webp' when unknown."""
+    for content_type, extension in _EXTENSIONS.items():
+        if key.endswith(f'.{extension}'):
+            return content_type
+    return 'image/webp'
+
 
 class WorksR2DisabledError(Exception):
     """Raised when WORKS_R2_ENABLED is False and an R2 operation is attempted."""
 
 
-def generate_presigned_put(key: str, content_type: str) -> dict:
+def generate_presigned_put(key: str, content_type: str, content_length: int) -> dict:
     """Generate a presigned PUT URL for direct browser-to-R2 upload.
 
     Parameters
     ----------
     key : str
-        R2 object key, e.g. 'works/<profile_id>/<hex>_cover.webp'.
+        R2 object key, e.g. 'works/<profile_id>/<hex>_cover.jpg'.
     content_type : str
         Declared content type (e.g. 'image/webp'). This is baked into the
         SigV4 signature (Params={'ContentType': ...}) — the client MUST send
@@ -38,9 +58,9 @@ def generate_presigned_put(key: str, content_type: str) -> dict:
         upload with 403. This enforces an EXACT match, which is stronger
         than the old POST-policy 'starts-with' condition.
 
-        Note: a presigned PUT cannot express a size cap (the POST policy's
-        'content-length-range' condition has no PUT equivalent) — size
-        enforcement moves server-side to finalize (see verify_key_exists).
+    content_length : int
+        Exact size in bytes, signed as well: a body of another size is
+        rejected with 403. The browser sets the Content-Length header itself.
 
     Returns
     -------
@@ -60,13 +80,18 @@ def generate_presigned_put(key: str, content_type: str) -> dict:
     s3 = _make_s3_client()
     url = s3.generate_presigned_url(
         'put_object',
-        Params={'Bucket': settings.R2_WORKS_BUCKET, 'Key': key, 'ContentType': content_type},
-        ExpiresIn=600,
+        Params={
+            'Bucket': settings.R2_WORKS_BUCKET,
+            'Key': key,
+            'ContentType': content_type,
+            'ContentLength': content_length,
+        },
+        ExpiresIn=UPLOAD_URL_SECONDS,
     )
     return {'url': url, 'key': key}
 
 
-def _make_s3_client():
+def _make_s3_client(config=None):
     """Create a boto3 S3 client configured for the Works R2 bucket.
 
     Extracted so callers that verify multiple keys can build one client and
@@ -76,21 +101,21 @@ def _make_s3_client():
     """
     import boto3  # noqa: PLC0415 -- lazy import intentional (see module docstring)
 
+    extra = {'config': config} if config is not None else {}
     return boto3.client(
         's3',
         endpoint_url=settings.R2_ENDPOINT_URL,
         aws_access_key_id=settings.R2_ACCESS_KEY_ID,
         aws_secret_access_key=settings.R2_SECRET_ACCESS_KEY,
         region_name=settings.R2_REGION,
+        **extra,
     )
 
 
 def verify_key_exists(key: str, s3_client=None) -> tuple:
     """Check whether an object key exists in the Works R2 bucket, and its size.
 
-    A presigned PUT cannot express a server-side size cap the way a POST
-    policy's 'content-length-range' condition could, so finalize enforces
-    the 10 MB cap itself using the size returned here (see FinalizeView).
+    Finalize checks the 10 MB cap with the size returned here (see FinalizeView).
 
     Parameters
     ----------

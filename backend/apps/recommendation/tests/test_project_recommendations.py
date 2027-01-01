@@ -2,8 +2,6 @@
 test_project_recommendations.py -- FULL-REPORT-UI-1 (WP5):
 GET /api/v1/projects/<pk>/recommendations/ shows a board's recommended
 buildings to the owner AND to non-owners of a public board.
-
-Also pins ProjectReportImageView: a failed regeneration keeps the stored image.
 """
 import uuid
 from unittest.mock import patch
@@ -59,31 +57,29 @@ class TestProjectRecommendations:
         assert resp.status_code == 200
         assert resp.json() == {'predicted_like_images': _CARDS}
 
-    def test_anonymous_public_board_gets_cards(self, api_client, user_profile):
+    def test_anonymous_public_board_refused(self, api_client, user_profile):
         project = _project(user_profile, visibility='public')
         _session(project, user_profile)
-        with patch(_BUILD, return_value=(_CARDS, [], None, None)):
-            resp = api_client.get(_url(project.project_id))
-        assert resp.status_code == 200
-        assert resp.json() == {'predicted_like_images': _CARDS}
+        assert api_client.get(_url(project.project_id)).status_code == 401
 
-    def test_non_owner_temp_public_board_403(self, other_auth_client, user_profile):
+    def test_non_owner_temp_public_board_404(self, other_auth_client, user_profile):
         project = Project.objects.create(
             user=user_profile, name='T', visibility='public', is_temp=True,
         )
         resp = other_auth_client.get(_url(project.project_id))
-        assert resp.status_code == 403
+        assert resp.status_code == 404
 
-    def test_non_owner_private_board_403(self, other_auth_client, user_profile):
+    def test_non_owner_private_board_same_404_as_unknown(self, other_auth_client, user_profile):
         project = _project(user_profile, visibility='private')
         _session(project, user_profile)
         with patch(_BUILD) as build:
             resp = other_auth_client.get(_url(project.project_id))
-        assert resp.status_code == 403
-        assert resp.json() == {'detail': 'Forbidden'}
+            unknown = other_auth_client.get(_url(uuid.uuid4()))
+        assert resp.status_code == unknown.status_code == 404
+        assert resp.json() == unknown.json() == {'detail': 'Not found'}
         build.assert_not_called()
 
-    def test_anonymous_private_temp_unknown_identical_404(self, api_client, user_profile):
+    def test_anonymous_private_temp_unknown_identical_401(self, api_client, user_profile):
         private = _project(user_profile, visibility='private')
         temp = _project(user_profile)
         Project.objects.filter(pk=temp.pk).update(is_temp=True)
@@ -92,7 +88,7 @@ class TestProjectRecommendations:
             api_client.get(_url(temp.project_id)),
             api_client.get(_url(uuid.uuid4())),
         ]
-        assert [r.status_code for r in resps] == [404, 404, 404]
+        assert [r.status_code for r in resps] == [401, 401, 401]
         assert resps[0].json() == resps[1].json() == resps[2].json()
 
     def test_unknown_project_404(self, auth_client):
@@ -133,8 +129,8 @@ class TestProjectRecommendations:
         with patch(_BUILD, return_value=(_CARDS, [], None, None)):
             assert auth_client.get(_url(project.project_id)).status_code == 200  # warms cache
             resp = other_auth_client.get(_url(project.project_id))
-        assert resp.status_code == 403
-        assert resp.json() == {'detail': 'Forbidden'}
+        assert resp.status_code == 404
+        assert resp.json() == {'detail': 'Not found'}
 
     def test_evict_project_detail_invalidates_cache(self, auth_client, user_profile):
         from apps.recommendation.caches import evict_project_detail
@@ -145,22 +141,3 @@ class TestProjectRecommendations:
             evict_project_detail(str(project.project_id))
             auth_client.get(_url(project.project_id))
         assert build.call_count == 2
-
-
-@pytest.mark.django_db
-def test_failed_image_regeneration_keeps_stored_image(auth_client, user_profile):
-    project = Project.objects.create(
-        user=user_profile, name='Img',
-        liked_ids=[{'id': 'L1', 'intensity': 1.0}],
-        report_image='OLDIMG', report_image_mime='image/png',
-        final_report={'one_liner': 'x'},
-    )
-    with patch('apps.recommendation.services.generate_persona_image', return_value=None):
-        resp = auth_client.post(
-            f'/api/v1/projects/{project.project_id}/report/generate-image/',
-            {'regenerate': True}, format='json',
-        )
-    assert resp.status_code == 500
-    project.refresh_from_db()
-    assert project.report_image == 'OLDIMG'
-    assert project.report_image_mime == 'image/png'

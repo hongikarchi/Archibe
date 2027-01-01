@@ -1,113 +1,291 @@
-/* TasteStartPage — interactive states only; layout lives inline (DESIGN.md §4). */
+/* TasteStartPage — first screen, chat result and composer (DESIGN.md §8.16). */
 
-.composer {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  width: 100%;
-  box-sizing: border-box;
-  padding: 10px 10px 10px 14px;
-  background: var(--color-input-bg);
-  border: 1px solid var(--color-border-soft);
-  border-radius: 18px;
-  transition: border-color var(--motion-fast) var(--motion-ease);
-}
-.composer:focus-within { border-color: var(--accent-1); }
-
-.textarea {
+/* ── first screen ───────────────────────────────────────────────────────── */
+.home {
   flex: 1;
-  min-width: 0;
-  resize: none;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--color-text-2);
-  font-family: inherit;
-  font-size: 13px;
-  line-height: 1.5;
-  padding: 2px 0;
-}
-.textarea::placeholder { color: var(--color-text-dim); }
-
-.sendBtn {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  flex-shrink: 0;
+  min-height: 0;
+  overflow: hidden;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-  border-radius: 10px;
-  background: var(--color-cta-neutral);
-  color: #fff;
-  cursor: pointer;
-  transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
+  flex-direction: column;
+  padding: 0 16px;
 }
-/* 44x44 touch target without changing the 34px visual size */
-.sendBtn::after { content: ''; position: absolute; inset: -5px; }
-.sendBtn:hover:not(:disabled) { opacity: 0.88; }
-.sendBtn:active:not(:disabled) { transform: scale(0.95); }
-.sendBtn:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
-.sendBtn:disabled { opacity: 0.35; cursor: default; }
-
-.ctaPrimary,
-.ctaSecondary {
+.intro {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
   width: 100%;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  font-family: inherit;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.headline {
+  margin: clamp(8px, 5vh, 52px) 0 0;
+  padding: 0 6px;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-hero);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
+  color: var(--color-text);
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* Low screens: a long title would push the lead and the banner under the input. */
+@media (max-height: 700px) {
+  .headline { font-size: var(--fs-display); }
+}
+/* White glares on the dark themes: the title takes the light grey of the arch there. */
+:global([data-theme="github-dark"]) .headline,
+:global([data-theme="synthwave-84"]) .headline {
+  color: color-mix(in srgb, var(--color-text) 88%, var(--color-bg));
+}
+.lead {
+  margin: 14px 0 0;
+  padding: 0 6px;
+  font-size: var(--fs-emphasis);
+  line-height: 1.55;
+  color: var(--color-text-muted);
+  word-break: keep-all;
+}
+
+/* The arch takes what is left above the input and shrinks with it. */
+.walkway {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  container-type: size;
+  pointer-events: none;
+}
+/* As wide as the free run, so 100% puts the arch at the right edge. */
+.walker {
+  --arch-w: min(108px, 84cqh);
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: calc(100% - var(--arch-w));
+  line-height: 0;
+  animation: walk 9s ease-in-out infinite;
+}
+@keyframes walk {
+  0%, 100% { transform: translateX(0); }
+  45%, 55% { transform: translateX(100%); }
+}
+@container (max-height: 40px) {
+  .walker { display: none; }
+}
+
+/* ── chat result ────────────────────────────────────────────────────────── */
+.userBubble {
+  padding: 9px 16px;
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-xs) var(--radius-md);
+  background: var(--accent-1-fill);
+  color: #fff;
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
-  cursor: pointer;
-  transition: opacity var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
-.ctaPrimary {
-  border: none;
-  background: var(--color-cta-neutral);
-  color: #fff;
+.tag {
+  padding: 3px 13px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
 }
-.ctaSecondary {
-  background: transparent;
-  border: 1px solid var(--color-border-soft);
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.queryLink {
+  position: relative;
+  padding: 2px 0;
+  border: 0;
+  background: none;
   color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
-.ctaPrimary:hover:not(:disabled),
-.ctaSecondary:hover:not(:disabled) { opacity: 0.85; }
-.ctaPrimary:active:not(:disabled),
-.ctaSecondary:active:not(:disabled) { transform: scale(0.98); }
-.ctaPrimary:focus-visible,
-.ctaSecondary:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
-.ctaPrimary:disabled,
-.ctaSecondary:disabled { opacity: 0.4; cursor: default; }
+/* 44px touch target around the one-line link */
+.queryLink::after { content: ''; position: absolute; inset: -9px 0; }
+.queryLink:hover { color: var(--color-text); }
+.queryLink:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+
+.says {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  box-sizing: border-box;
+  margin: 0 auto -8px;
+  padding-left: 22px;
+}
+.saysArch {
+  flex: none;
+  line-height: 0;
+  transform-origin: 50% 100%;
+}
+.bubble {
+  min-width: 0;
+  margin-bottom: 14px;
+  padding: 6px 14px;
+  border-radius: var(--radius-sm) var(--radius-sm) var(--radius-sm) var(--radius-xs);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  word-break: keep-all;
+}
 
 .stack {
   position: relative;
+  z-index: 1; /* cards cover the feet of the arch above */
   touch-action: pan-y;
   user-select: none;
   cursor: grab;
 }
-.stack:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 4px; border-radius: var(--radius-lg); }
+.stack:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 4px; border-radius: var(--radius-md); }
 
 .card {
   position: absolute;
   top: 0;
   left: 0;
   overflow: hidden;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--color-surface-2);
-  border: 1px solid var(--color-border-soft);
+  box-shadow: 0 0 0 2px var(--color-bg); /* separates the stacked edges */
   transition: transform var(--motion-normal) var(--motion-ease-out), opacity var(--motion-normal) var(--motion-ease-out);
   will-change: transform;
   perspective: 1200px; /* gallery flip (rotateY) */
 }
 .cardDragging { transition: none; }
 
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions > .start {
+  flex: 999 1 200px;
+  padding: 6px 16px;
+  word-break: keep-all;
+}
+.actions > .again {
+  flex: 1 0 auto;
+  font-size: var(--fs-body);
+}
+
+/* ── composer ───────────────────────────────────────────────────────────── */
+.dock {
+  position: fixed;
+  bottom: var(--tabbar-clearance);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: 8px 16px 0;
+}
+/* Over a chat the dock hides what scrolls behind it; on the first screen the arch shows. */
+.dockSolid { background: var(--color-bg); }
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 6px 6px 20px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.composerAccent {
+  background: var(--accent-1-fill);
+  color: #fff;
+}
+.composerMulti { border-radius: var(--radius-sm); }
+.composer:focus-within { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+
+.field {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.field::after,
+.textarea {
+  grid-area: 1 / 1 / 2 / 2;
+  box-sizing: border-box;
+  max-height: 92px; /* three lines */
+  margin: 0;
+  padding: 10px 0;
+  font-family: inherit;
+  font-size: var(--fs-emphasis);
+  line-height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.field::after {
+  content: attr(data-mirror) ' ';
+  overflow: hidden;
+  visibility: hidden;
+}
+.textarea {
+  align-self: stretch;
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+}
+.textarea::placeholder { color: var(--color-text-muted); }
+.composerAccent .textarea::placeholder { color: rgba(255, 255, 255, 0.65); }
+
+/* ink in every theme (scene palette) */
+.sendBtn {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--scene-ink);
+  color: var(--scene-plate);
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--motion-ease);
+}
+.sendBtn:active:not(:disabled) { transform: scale(0.97); }
+.sendBtn:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+.sendBtn:disabled { cursor: default; }
+
 .skelBlock {
-  background: var(--color-surface-3);
+  background: var(--accent-tint);
   animation: tasteSkelPulse 1.6s var(--motion-ease) infinite;
 }
 @keyframes tasteSkelPulse {
   0%, 100% { opacity: 0.45; }
   50%      { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walker {
+    animation: none;
+    transform: translateX(14%);
+  }
+  .skelBlock { animation: none; }
 }

@@ -9,17 +9,10 @@ import { classifyApiError } from './apiError.ts'
 
 // SETTINGS-POLISH-1: re-exported from constants/roles.js (bundled fallback,
 // mirrors backend ONBOARDING_ROLE_CHOICES — 5 entries). Export name kept for
-// backward compatibility with existing imports (isRoleReady, tests, etc).
+// backward compatibility with existing imports (tests, etc).
 // Live callers should prefer api/meta.js getRoles() to pick up backend-added
-// roles without a frontend redeploy; this constant is the fallback + the
-// value used for validation (isRoleReady), which only needs the `value` set.
+// roles without a frontend redeploy; this constant is the fallback.
 export const ONBOARDING_ROLES = ROLES
-
-export const LOGIN_SWIPE_ACTIONS: Record<string, string> = { left: 'returning', right: 'new' }
-
-export function getLoginSwipeAction(direction: string) {
-  return LOGIN_SWIPE_ACTIONS[direction] || null
-}
 
 /**
  * Client-side mirror of backend unified ID validator.
@@ -37,25 +30,6 @@ export function isIdFormatValid(value: unknown) {
   return /^[가-힣ᄀ-ᇿꥠ-꥿ힰ-퟿a-zA-Z0-9_]+$/.test(nfc)
 }
 
-// Kept for backward compatibility with test suite.
-export function isDisplayNameReady(value: unknown) {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-export function isRoleReady(value: unknown) {
-  return ONBOARDING_ROLES.some(role => role.value === value)
-}
-
-/**
- * Validate the new unified flow: id must be format-valid, objective required.
- * Affiliation is optional.
- */
-export function isGuestProfileReady(profile: { id?: unknown; displayName?: unknown; role?: unknown } = {}) {
-  // New shape: { id, role } — also accepts legacy { displayName, role } for tests
-  const idOk = isIdFormatValid(profile.id) || isDisplayNameReady(profile.displayName)
-  return idOk && isRoleReady(profile.role)
-}
-
 /**
  * i18n key for a failed ID + password login. Only HTTP 400 means wrong ID or
  * password; a throttle or a network failure must not read as one.
@@ -66,6 +40,16 @@ export function idLoginErrorKey(err: any) {
   const { kind } = classifyApiError(err)
   if (kind === 'network' || kind === 'timeout') return 'login.error.network'
   return 'login.error.idFailed'
+}
+
+/**
+ * i18n key for a social login the server refused for a known reason, whatever
+ * the provider; null = the page shows its own failure sentence.
+ */
+export function socialLoginErrorKey(err: any) {
+  if (err?.status === 429) return 'login.error.tooManyTries'
+  if (err?.data?.detail === 'use_google') return 'login.useGoogle'
+  return null
 }
 
 /**

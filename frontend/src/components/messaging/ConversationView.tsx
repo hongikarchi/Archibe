@@ -7,7 +7,7 @@ import ReportDialog from './ReportDialog.tsx'
 import { listMessages, sendMessage, markConversationRead } from '../../api/messaging.ts'
 import { VerifyRequiredError } from '../../api/projects.ts'
 import { refreshUnreadMessages } from '../../hooks/useUnreadMessages.ts'
-import { formatMessageTime, maxMessageId } from './messagingUtils.ts'
+import { formatMessageTime, maxMessageId, peerName } from './messagingUtils.ts'
 import type { ChatMessage, ConversationItem, MessagesPage } from '../../types/api.ts'
 import styles from './Messaging.module.css'
 import { userHandle } from '../../utils/userIdentity.ts'
@@ -33,27 +33,35 @@ const STICK_THRESHOLD = 80
 interface ConversationViewProps {
   conversation: ConversationItem
   onOpenProfile?: (userId: number | string) => void
+  /** Reports a half-typed message / a send in flight (top-bar refresh guard). */
+  onComposerChange?: (state: { dirty: boolean, sending: boolean }) => void
 }
 
-export default function ConversationView({ conversation, onOpenProfile }: ConversationViewProps) {
+export default function ConversationView({ conversation, onOpenProfile, onComposerChange }: ConversationViewProps) {
   const { t, language } = useTranslation()
   const { id: conversationId, other } = conversation
-  const otherName = userHandle(other) || t('messaging.unknownUser')
+  const otherName = peerName(other, t)
 
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading') // 'loading' | 'ready' | 'error'
   const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [closed, setClosed] = useState(Boolean(conversation.closed))
+  const [closed, setClosed] = useState(Boolean(conversation.closed || other?.deleted))
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [reportMessageId, setReportMessageId] = useState<number | null>(null)
 
+  const dirty = !closed && draft.trim() !== ''
+  useEffect(() => {
+    onComposerChange?.({ dirty, sending })
+    return () => onComposerChange?.({ dirty: false, sending: false })
+  }, [dirty, sending, onComposerChange])
+
   const listRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const stickRef = useRef(true)
   const lastIdRef = useRef(0)
-  const closedRef = useRef(Boolean(conversation.closed))
+  const closedRef = useRef(Boolean(conversation.closed || other?.deleted))
 
   // Mirror `closed` so the poll loop can stop scheduling once closed.
   useEffect(() => { closedRef.current = closed }, [closed])
@@ -245,9 +253,9 @@ export default function ConversationView({ conversation, onOpenProfile }: Conver
       <div ref={listRef} className={styles.list} onScroll={handleScroll} aria-live="polite">
         {loadState === 'loading' && (
           <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '8px 0' }}>
-            <Skeleton width="55%" height={36} radius="var(--radius-md)" />
-            <Skeleton width="45%" height={36} radius="var(--radius-md)" style={{ alignSelf: 'flex-end' }} />
-            <Skeleton width="60%" height={36} radius="var(--radius-md)" />
+            <Skeleton width="55%" height={36} radius="var(--radius-sm)" />
+            <Skeleton width="45%" height={36} radius="var(--radius-sm)" style={{ alignSelf: 'flex-end' }} />
+            <Skeleton width="60%" height={36} radius="var(--radius-sm)" />
           </div>
         )}
 
@@ -297,7 +305,7 @@ export default function ConversationView({ conversation, onOpenProfile }: Conver
         })}
       </div>
 
-      {closed ? (
+      {closed || other?.deleted ? (
         <div className={styles.closedNotice} role="status">{t('messaging.closedNotice')}</div>
       ) : (
         <div className={styles.composer}>

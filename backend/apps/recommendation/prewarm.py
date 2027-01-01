@@ -39,7 +39,7 @@ def _step_imports():
     (views -> engine -> sklearn/numpy, services)."""
     import importlib
     importlib.import_module(settings.ROOT_URLCONF)
-    importlib.import_module('apps.recommendation.engine')   # sklearn.cluster / silhouette
+    importlib.import_module('apps.recommendation.engine')   # sklearn.cluster
     importlib.import_module('apps.recommendation.views')
 
 
@@ -67,7 +67,7 @@ def _step_llm_clients():
     elif settings.GEMINI_API_KEY:
         services._get_client()
     if settings.GEMINI_API_KEY:
-        services._get_gemini_client()  # image path is Gemini-pinned regardless of provider
+        services._get_gemini_client()  # report text is Gemini-pinned regardless of provider
 
 
 def _step_tag_sets():

@@ -13,11 +13,11 @@ export default function LoadingState() {
       <PageLogoHeader />
       <Skeleton width="100%" height="50vh" radius="0" />
       <div style={{ padding: '22px 20px' }}>
-        <Skeleton width="72%" height={28} radius="var(--radius-sm)" style={{ marginBottom: 14 }} />
-        <Skeleton width="46%" height={16} radius="var(--radius-sm)" style={{ marginBottom: 24 }} />
+        <Skeleton width="72%" height={28} radius="var(--radius-xs)" style={{ marginBottom: 14 }} />
+        <Skeleton width="46%" height={16} radius="var(--radius-xs)" style={{ marginBottom: 24 }} />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           {[0, 1, 2, 3].map(i => (
-            <Skeleton key={i} width="100%" height={58} radius="var(--radius-md)" />
+            <Skeleton key={i} width="100%" height={58} radius="var(--radius-sm)" />
           ))}
         </div>
       </div>

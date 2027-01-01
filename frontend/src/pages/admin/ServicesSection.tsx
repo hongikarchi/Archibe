@@ -50,14 +50,19 @@ function Usage({ usage, language }: { usage?: AdminService['usage'], language: s
   return (
     <div className={styles.svcRow}>
       <span className={styles.svcRowLabel}>{t('admin.services.usage')}</span>
-      {items.map((item, i) => (
-        <div key={`${item.label}-${i}`} className={styles.usageRow}>
-          <span>{item.label}</span>
-          <span className={styles.usageValue}>
-            {fmtValue(item.value, language)}{item.unit ? ` ${item.unit}` : ''}
-          </span>
-        </div>
-      ))}
+      {items.map((item, i) => {
+        const label = item.key ? t(`admin.services.items.${item.key}`, { bucket: item.bucket }) : item.label
+        // USD and GB come with the item; the counting words are ours.
+        const unit = item.key && !item.unit ? t(`admin.services.units.${item.key}`) : item.unit
+        return (
+          <div key={`${label}-${i}`} className={styles.usageRow}>
+            <span>{label}</span>
+            <span className={styles.usageValue}>
+              {fmtValue(item.value, language)}{unit ? ` ${unit}` : ''}
+            </span>
+          </div>
+        )
+      })}
       {usage.cost && (
         <div className={styles.usageRow}>
           <span>

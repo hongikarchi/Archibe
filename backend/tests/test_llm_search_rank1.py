@@ -291,6 +291,7 @@ class TestSearchByFiltersScored:
         the function is defined) and the engine connection cursor.
         """
         from apps.recommendation import engine
+        from apps.recommendation import engine_db
 
         mock_cursor = MagicMock()
         mock_cursor.__enter__ = lambda s: mock_cursor
@@ -298,7 +299,7 @@ class TestSearchByFiltersScored:
         mock_cursor.description = [(col,) for col in rows[0].keys()] if rows else []
         mock_cursor.fetchall.return_value = [tuple(r.values()) for r in rows]
 
-        with patch.object(engine.connection, 'cursor', return_value=mock_cursor), \
+        with patch.object(engine_db.connection, 'cursor', return_value=mock_cursor), \
              patch('apps.recommendation.caches.get_corpus_tag_df',
                    return_value={'_total': 0}):
             return engine.search_by_filters_scored(
@@ -329,6 +330,7 @@ class TestSearchByFiltersScored:
     def test_empty_results_returns_empty_list(self):
         """When cursor returns no rows, empty list is returned (no crash)."""
         from apps.recommendation import engine
+        from apps.recommendation import engine_db
 
         mock_cursor = MagicMock()
         mock_cursor.__enter__ = lambda s: mock_cursor
@@ -336,7 +338,7 @@ class TestSearchByFiltersScored:
         mock_cursor.description = []
         mock_cursor.fetchall.return_value = []
 
-        with patch.object(engine.connection, 'cursor', return_value=mock_cursor), \
+        with patch.object(engine_db.connection, 'cursor', return_value=mock_cursor), \
              patch('apps.recommendation.caches.get_corpus_tag_df',
                    return_value={'_total': 0}):
             results = engine.search_by_filters_scored(
@@ -347,13 +349,14 @@ class TestSearchByFiltersScored:
     def test_db_failure_returns_empty_list(self):
         """On DB exception, search_by_filters_scored returns [] gracefully."""
         from apps.recommendation import engine
+        from apps.recommendation import engine_db
 
         mock_cursor = MagicMock()
         mock_cursor.__enter__ = lambda s: mock_cursor
         mock_cursor.__exit__ = MagicMock(return_value=False)
         mock_cursor.execute.side_effect = Exception('DB error')
 
-        with patch.object(engine.connection, 'cursor', return_value=mock_cursor), \
+        with patch.object(engine_db.connection, 'cursor', return_value=mock_cursor), \
              patch('apps.recommendation.caches.get_corpus_tag_df',
                    return_value={'_total': 0}):
             results = engine.search_by_filters_scored(
@@ -361,14 +364,10 @@ class TestSearchByFiltersScored:
             )
         assert results == []
 
-    def test_search_by_filters_original_still_exists(self):
-        """Original search_by_filters function is not removed (other callers may use it)."""
-        from apps.recommendation import engine
-        assert callable(engine.search_by_filters)
-
     def test_idf_map_used_in_query_construction(self):
         """Verify that idf_map with _total > 0 does not crash the function."""
         from apps.recommendation import engine
+        from apps.recommendation import engine_db
 
         mock_cursor = MagicMock()
         mock_cursor.__enter__ = lambda s: mock_cursor
@@ -376,7 +375,7 @@ class TestSearchByFiltersScored:
         mock_cursor.description = []
         mock_cursor.fetchall.return_value = []
 
-        with patch.object(engine.connection, 'cursor', return_value=mock_cursor), \
+        with patch.object(engine_db.connection, 'cursor', return_value=mock_cursor), \
              patch('apps.recommendation.caches.get_corpus_tag_df',
                    return_value={
                        '_total': 2614,

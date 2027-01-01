@@ -16,13 +16,17 @@ Loaded on top of the root `AGENTS.md` when working under `frontend/`.
   `tokens.css` (4 themes). Never hardcode hex in components.
 - Treat existing inline styles as load-bearing; do not rewrite them without a
   DESIGN.md rule — surface such changes in the PR description.
-- User-facing strings go through i18n (`t()` / `i18n/locales.js`); Korean is the
+- Icon: drawn in `assets/brand/` at the repository root (Paseo reads its project icon there);
+  `public/favicon.svg` is a copy of `logo.svg`, the PNG files are made from the two. The live
+  site serves only `/favicon.svg` and `/assets/`, and browsers keep `/assets/` files for a
+  year: a changed file in `public/assets/` gets a new `-v<n>` name.
+- User-facing strings go through i18n (`t()` / `i18n/locales.ts`); Korean is the
   primary locale, English is supported.
-- API calls go through `src/api/client.js`; never build URL paths from user input.
+- API calls go through `src/api/client.ts`; never build URL paths from user input.
   JWT lives in `localStorage` (`archithon_access` / `archithon_refresh`) — never in
   URLs or logs.
 - Dev: `make frontend` (Vite on :5174, API on :8001). `./tools/front-validate.sh` =
   eslint + build; CI runs the same.
-- Swipe deck uses a vendored `react-tinder-card` fork (`lib/tinderCard.js`):
+- Swipe deck uses a vendored `react-tinder-card` fork (`lib/tinderCard.ts`):
   callback identity must be stable (`useCallback` + latest-ref) or an in-progress
   drag is killed; interactive card children need `className="pressable"`.

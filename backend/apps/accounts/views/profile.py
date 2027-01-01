@@ -13,88 +13,19 @@ from rest_framework.views import APIView
 
 from django.core.cache import cache
 
+from apps.recommendation.board_items import build_board_items
+
 from ..models import PersonalityProfile, UserProfile
 from ..serializers import UserSerializer, UserProfileSerializer, UserProfileSelfUpdateSerializer
-from ..throttling import AvatarUploadThrottle
+from ..throttling import AvatarUploadThrottle, ProfileViewThrottle
 
 logger = logging.getLogger('apps.accounts')
 
+# Highest boards_page served; larger values are clamped (huge offsets, cache keys).
+_MAX_BOARDS_PAGE = 1000
+
 
 # -- User Profile (Phase 13 PROF2 + BOARD1) --------------------------------
-
-def _build_board_items(projects):
-    """Board card dicts for an already-paged list of Project rows.
-
-    Shared by the profile board list and GET /liked-boards/. Liked buildings
-    only: building_count, cover and thumbnails come from liked_ids. One batched
-    thumbnail lookup for the whole slice (no per-board query).
-    """
-    from apps.recommendation import engine
-
-    # Collect all building_ids needed for image resolution (cover + thumbnails).
-    # Per project: take first 7 unique ids from liked_ids ONLY (boards show liked
-    # buildings).
-    # Cover uses first; thumbnails use up to 6 from the rest.
-    def _extract_ids(project):
-        liked = [
-            (entry if isinstance(entry, str) else entry.get('id', ''))
-            for entry in (project.liked_ids or [])
-        ]
-        # De-dup while preserving order; take first 7 to have cover + 6 thumbs
-        seen, result = set(), []
-        for bid in liked:
-            if bid and bid not in seen:
-                seen.add(bid)
-                result.append(bid)
-                if len(result) == 7:
-                    break
-        return result
-
-    project_bid_lists = {p.project_id: _extract_ids(p) for p in projects}
-    all_bids = list({bid for bids in project_bid_lists.values() for bid in bids})
-
-    # Single batch query for the paged slice's buildings only.
-    # Use thumbnail-only fetch (2 columns) instead of full card (17 columns)
-    # to avoid transferring heavy text/JSONB fields we don't use here.
-    image_map = {}  # canonical_bld_id → image_url
-    if all_bids:
-        thumbs = engine.get_building_thumbnails(all_bids)
-        image_map = {t['canonical_bld_id']: t['image_url'] for t in thumbs}
-
-    items = []
-    for p in projects:
-        # Callers that deferred report_image (GET /liked-boards/) attach a
-        # SQL-computed `_has_report_image`; otherwise read the loaded column.
-        has_image = getattr(p, '_has_report_image', None)
-        if has_image is None:
-            has_image = bool(p.report_image)
-        bids = project_bid_lists[p.project_id]
-        cover_url = next((image_map.get(bid, '') for bid in bids if image_map.get(bid)), '')
-        thumbnails = [image_map[bid] for bid in bids if image_map.get(bid)][:6]
-        building_count = len(p.liked_ids or [])
-        items.append({
-            'project_id':     str(p.project_id),
-            'name':           p.name,
-            'date':           p.created_at.isoformat(),
-            'visibility':     p.visibility,
-            'building_count': building_count,
-            'cover_image_url': cover_url,
-            'thumbnails':     thumbnails,
-            # FRONT-PEOPLE-THUMB-1: the board card's cover is the persona report
-            # image when the board has one. Only a POINTER ships here —
-            # Project.report_image is base64 TEXT (~200KB each) and page_size
-            # goes up to 50, so inlining would make one profile response
-            # megabytes wide. Same split the /people feed uses.
-            # The flag is precomputed (`_has_report_image`) or read from a
-            # loaded column, so it costs no extra query.
-            'has_report_image': bool(has_image),
-            'report_image_url': (
-                f'/api/v1/projects/{p.project_id}/report-image/'
-                if has_image else ''
-            ),
-        })
-    return items
-
 
 def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
     """Build boards pagination dict for UserProfileDetailView response.
@@ -110,9 +41,7 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
       }
 
     Each board card contains: project_id, name, date (created_at), visibility,
-    building_count, cover_image_url, thumbnails (up to 6),
-    has_report_image + report_image_url (pointer to the persona report
-    image; the card prefers it over cover_image_url).
+    building_count, cover_image_url, thumbnails (up to 6).
 
     Liked buildings only: building_count, cover and thumbnails come from
     liked_ids. Cover = first liked building
@@ -120,13 +49,11 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
     Image batch lookup is performed only for the paged slice to avoid N+1 at
     scale.
     """
-    from django.db.models import Exists, OuterRef
-
     from apps.recommendation.models import Project
 
     # Clamp pagination params
     page_size = min(max(1, page_size), 50)
-    page = max(1, page)
+    page = min(max(1, page), _MAX_BOARDS_PAGE)
 
     # v3.2: discovery draft boards (name prefix 'discovery_') are now visible on
     # the profile — they are normal boards and must appear in the board list.
@@ -138,25 +65,14 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
 
     total_count = qs.count()
     offset = (page - 1) * page_size
-    # Defer the heavy columns (report_image is base64 TEXT, ~200KB/row); the
-    # card only needs a has-image flag, computed in SQL. Keep this list in sync
-    # with what _build_board_items reads (a missed column costs a query per row).
-    paged_qs = (
-        qs.defer(
-            'report_image', 'report_image_mime', 'analysis_report',
-            'final_report', 'conversation_history', 'axis_scores',
-        )
-        .annotate(_has_image=Exists(
-            Project.objects
-            .filter(pk=OuterRef('pk'))
-            .exclude(report_image__isnull=True)
-            .exclude(report_image='')
-        ))
-        [offset: offset + page_size]
-    )
+    # Defer the heavy columns (report_image is base64 TEXT, ~200KB/row). Keep
+    # this list in sync with what build_board_items reads (a missed column costs
+    # a query per row).
+    paged_qs = qs.defer(
+        'report_image', 'report_image_mime', 'analysis_report',
+        'final_report', 'conversation_history', 'axis_scores',
+    )[offset: offset + page_size]
     projects = list(paged_qs)
-    for p in projects:
-        p._has_report_image = bool(p._has_image)
 
     has_more = offset + page_size < total_count
     next_page = page + 1 if has_more else None
@@ -171,7 +87,7 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
             'next_page': next_page,
         }
 
-    items = _build_board_items(projects)
+    items = build_board_items(projects)
 
     return {
         'items': items,
@@ -186,12 +102,22 @@ def _build_boards_field(target_profile, is_owner, page=1, page_size=12):
 class UserProfileDetailView(APIView):
     """GET /api/v1/users/{user_id}/ — public UserProfile detail.
 
-    Per spec §1.3: profile data is public-readable. Privacy of individual fields
-    (e.g. email visibility) is a UI presentation concern, NOT API gating, in v0.
+    Any logged-in caller gets the full profile. A caller without an account (the
+    page behind the business-card QR code) gets the same keys, but only name
+    (display_name, handle), photo, role + affiliation (role, onboarding_role,
+    affiliation), personality type_code (discovery_opt_in owners only) and public
+    boards carry values; bio, mbti, external_links and persona_summary are empty,
+    the follower/following/saved_studios counts are 0 and the axis values are
+    left out.
+
+    404 for every caller when the owner's account is deactivated, and for callers
+    without an account when the owner has not accepted the terms. Callers without
+    an account are limited per IP (ProfileViewThrottle).
 
     boards[] — BOARD1: non-owner sees public projects only; owner sees all.
     """
     permission_classes = [AllowAny]
+    throttle_classes = [ProfileViewThrottle]
 
     def get(self, request, user_id):
         from apps.recommendation.caches import (
@@ -199,8 +125,13 @@ class UserProfileDetailView(APIView):
             PROFILE_DETAIL_TTL,
         )
 
-        profile = get_object_or_404(UserProfile, user__id=user_id)
-        requester_profile = getattr(request.user, 'profile', None) if request.user.is_authenticated else None
+        logged_out = not request.user.is_authenticated
+        visible = UserProfile.objects.select_related('user').filter(user__is_active=True)
+        if logged_out:
+            visible = visible.filter(consent_accepted_at__isnull=False)
+        # Before the cache read, so a cached payload never outlives visibility.
+        profile = get_object_or_404(visible, user__id=user_id)
+        requester_profile = None if logged_out else getattr(request.user, 'profile', None)
         is_owner = requester_profile and requester_profile.pk == profile.pk
         try:
             page = int(request.query_params.get("boards_page", 1))
@@ -210,13 +141,22 @@ class UserProfileDetailView(APIView):
             page_size = int(request.query_params.get("boards_page_size", 12))
         except (TypeError, ValueError):
             page_size = 12
+        # Clamp before the cache key, so out-of-range values share an entry.
+        page = min(max(1, page), _MAX_BOARDS_PAGE)
+        page_size = min(max(1, page_size), 50)
 
         # Response-level cache: key includes viewer identity + pagination params
-        # so owner/non-owner payloads (boards visibility) and pagination state
-        # are never mixed. Version-based invalidation bumps the version key on
-        # any profile mutation, rendering old entries unreachable without explicit
+        # so logged-out (trimmed), owner and non-owner payloads and pagination
+        # state are never mixed. Version-based invalidation bumps the version key
+        # on any profile mutation, rendering old entries unreachable without explicit
         # delete_pattern (which LocMemCache doesn't support).
-        requester_id_for_cache = str(requester_profile.id) if requester_profile else 'anon'
+        if logged_out:
+            requester_id_for_cache = 'anon'
+        elif requester_profile:
+            requester_id_for_cache = str(requester_profile.id)
+        else:
+            # Logged in without a profile: full payload, so never the 'anon' entry.
+            requester_id_for_cache = f'user{request.user.id}'
         cache_key = get_user_profile_detail_cache_key(
             user_id, requester_id_for_cache, page, page_size
         )
@@ -224,12 +164,12 @@ class UserProfileDetailView(APIView):
         if cached_payload is not None:
             return Response(cached_payload)
 
-        data = UserProfileSerializer(profile).data
+        data = UserProfileSerializer(profile, context={'logged_out': logged_out}).data
         # SNS-FOLLOW-1: COUNT(*) follow counts, detail view only (no N+1 in lists).
         # Cached with the payload; follow/unfollow/block evict this user's entries.
         from apps.social import services as social_services
-        data['follower_count'] = social_services.follower_count(profile)
-        data['following_count'] = social_services.following_count(profile)
+        data['follower_count'] = 0 if logged_out else social_services.follower_count(profile)
+        data['following_count'] = 0 if logged_out else social_services.following_count(profile)
         data['boards'] = _build_boards_field(profile, is_owner, page=page, page_size=page_size)
 
         # Personality field: all 5 axes included — axis_5 (bonus) is needed for
@@ -237,10 +177,13 @@ class UserProfileDetailView(APIView):
         # FULL-PRIVACY-1: non-owner viewers only see this when the profile
         # owner has discovery_opt_in=True; the owner always sees their own
         # personality regardless of the toggle (it's a public-visibility
-        # switch, not a self-visibility one).
+        # switch, not a self-visibility one). Logged-out callers get the type
+        # name only, no axis values.
         try:
             p = profile.personality
-            if is_owner or p.discovery_opt_in:
+            if logged_out and p.discovery_opt_in:
+                data['personality'] = {'type_code': p.type_code}
+            elif is_owner or p.discovery_opt_in:
                 data['personality'] = {
                     'axis_1': p.axis_1,
                     'axis_2': p.axis_2,

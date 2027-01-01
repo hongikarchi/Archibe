@@ -1,16 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import styles from './BoardCover.module.css'
+import AiLabel from '../../components/AiLabel.tsx'
+import ArchScene from '../../components/ArchScene.tsx'
+import scene from '../../components/ArchScene.module.css'
 
 /**
- * BoardCover — cover card for BoardDetailPage (FULL-REPORT-UI-1 WP4,
- * mock `boardDetail`): aspect 4:3, radius-lg, soft border, E5 shadow, bottom
- * scrim, board name (24px bold, white; an inline input in owner edit mode)
- * + meta line (12px, white 72%).
- *
- * Image chain is decided by the caller (persona image -> first building cover);
- * with no image a neutral accent gradient face is rendered so the title still
- * has a surface to sit on.
+ * BoardCover — cover card for BoardDetailPage: aspect 4:3, radius-md, the arch
+ * scene (DESIGN.md §8.15) with the board name (an inline input in owner edit
+ * mode) + meta line on the white label plate.
  *
  * ownerChips (owner only, independent of edit mode): { isPrivate, onToggleVisibility,
  * onDelete, labels: { makePublic, makePrivate, nowPublic, nowPrivate, deleteBoard, deleteConfirm,
@@ -157,8 +155,8 @@ function OwnerChips({ chips }: { chips: OwnerChipsConfig }) {
 }
 
 interface BoardCoverProps {
-  imageUrl?: string | null
-  alt?: string
+  arch?: unknown // raw persona_arch of the board
+  aiTitle?: boolean
   title?: ReactNode
   meta?: ReactNode
   rightSlot?: ReactNode
@@ -173,7 +171,7 @@ interface BoardCoverProps {
 }
 
 export default function BoardCover({
-  imageUrl, alt, title, meta, rightSlot,
+  arch, aiTitle = false, title, meta, rightSlot,
   titleEditable = false, titleDraft = '', onTitleDraftChange, onTitleCommit, onTitleCancel,
   titleSaving = false, titleLabel,
   ownerChips = null,
@@ -185,103 +183,69 @@ export default function BoardCover({
         position: 'relative',
         width: '100%',
         aspectRatio: '4 / 3',
-        borderRadius: 'var(--radius-lg)',
+        borderRadius: 'var(--radius-md)',
         overflow: 'hidden',
-        border: '1px solid var(--color-border-soft)',
-        boxShadow: '0 8px 24px rgba(0,0,0,.12)',
-        background: [
-          'radial-gradient(120% 120% at 15% 10%, color-mix(in srgb, var(--accent-1) 18%, var(--color-surface)) 0%, transparent 60%)',
-          'radial-gradient(120% 120% at 90% 95%, color-mix(in srgb, var(--accent-2) 16%, var(--color-surface)) 0%, transparent 60%)',
-          'var(--color-surface-2)',
-        ].join(', '),
       }}
     >
-      {imageUrl && (
-        <img
-          src={imageUrl}
-          alt={alt || ''}
-          {...({ fetchpriority: 'high' } as Record<string, string>)}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            display: 'block',
-          }}
-        />
-      )}
-      <div
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          background: imageUrl
-            ? 'linear-gradient(to top, rgba(0,0,0,.78) 0%, rgba(0,0,0,.2) 50%, rgba(0,0,0,0) 75%)'
-            : 'linear-gradient(to top, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 65%)',
-        }}
-      />
-      {ownerChips && <OwnerChips chips={ownerChips} />}
-      <div style={{
-        position: 'absolute', left: 0, right: 0, bottom: 0, padding: '18px 18px 16px',
-        display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12,
-      }}>
-        <div style={{ minWidth: 0, flex: titleEditable ? 1 : undefined }}>
-        {titleEditable ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 4px' }}>
-            <input
-              value={titleDraft}
-              onChange={e => onTitleDraftChange?.(e.target.value)}
-              onKeyDown={e => {
-                // IME guard: Enter/Escape while composing (Korean) must not commit/cancel.
-                if (e.nativeEvent?.isComposing || e.keyCode === 229) return
-                if (e.key === 'Enter') { e.preventDefault(); onTitleCommit?.() }
-                else if (e.key === 'Escape') onTitleCancel?.()
-              }}
-              onFocus={() => setFocused(true)}
-              onBlur={() => setFocused(false)}
-              readOnly={titleSaving}
-              maxLength={100}
-              aria-label={titleLabel}
-              style={{
-                flex: 1,
-                minWidth: 0,
-                boxSizing: 'border-box',
-                padding: '0 0 2px',
-                margin: 0,
-                color: '#fff',
-                fontFamily: 'inherit',
-                fontSize: 'var(--fs-title)',
-                fontWeight: 'var(--fw-bold)',
-                lineHeight: 1.2,
-                background: 'transparent',
-                border: 0,
-                borderRadius: 0,
-                borderBottom: `1px solid ${focused ? 'var(--accent-1)' : 'rgba(255,255,255,.6)'}`,
-                outline: 'none',
-              }}
-            />
+      <ArchScene arch={arch} archShare={0.3}>
+        <div className={scene.plate} style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 }}>
+          <div style={{ minWidth: 0, flex: titleEditable ? 1 : undefined }}>
+          {aiTitle && <AiLabel style={{ marginBottom: 6, background: 'var(--scene-chip)', color: 'var(--scene-muted)' }} />}
+          {titleEditable ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 4px' }}>
+              <input
+                value={titleDraft}
+                onChange={e => onTitleDraftChange?.(e.target.value)}
+                onKeyDown={e => {
+                  // IME guard: Enter/Escape while composing (Korean) must not commit/cancel.
+                  if (e.nativeEvent?.isComposing || e.keyCode === 229) return
+                  if (e.key === 'Enter') { e.preventDefault(); onTitleCommit?.() }
+                  else if (e.key === 'Escape') onTitleCancel?.()
+                }}
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                readOnly={titleSaving}
+                maxLength={100}
+                aria-label={titleLabel}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  boxSizing: 'border-box',
+                  padding: '0 0 2px',
+                  margin: 0,
+                  color: 'var(--scene-ink)',
+                  fontFamily: 'var(--font-family-title)',
+                  fontSize: 'var(--fs-title)',
+                  fontWeight: 'var(--fw-regular)',
+                  lineHeight: 1.2,
+                  background: 'transparent',
+                  border: 0,
+                  borderRadius: 0,
+                  borderBottom: focused ? '2px solid var(--scene-ink)' : '2px solid var(--scene-chip)',
+                  outline: 'none',
+                }}
+              />
+            </div>
+          ) : (
+            <h1 style={{
+              margin: 0,
+              color: 'var(--scene-ink)',
+              fontFamily: 'var(--font-family-title)',
+              fontSize: 'var(--fs-title)',
+              fontWeight: 'var(--fw-regular)',
+              lineHeight: 1.2,
+              wordBreak: 'keep-all',
+              overflowWrap: 'anywhere',
+            }}>
+              {title}
+            </h1>
+          )}
+          {meta && <p className={scene.plateMeta}>{meta}</p>}
           </div>
-        ) : (
-          <h1 style={{
-            margin: '0 0 4px',
-            color: '#fff',
-            fontSize: 'var(--fs-title)',
-            fontWeight: 'var(--fw-bold)',
-            lineHeight: 1.2,
-            wordBreak: 'keep-all',
-          }}>
-            {title}
-          </h1>
-        )}
-        {meta && (
-          <p style={{ margin: 0, color: 'rgba(255,255,255,.72)', fontSize: 'var(--fs-caption)' }}>
-            {meta}
-          </p>
-        )}
+          {rightSlot && <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>{rightSlot}</div>}
         </div>
-        {rightSlot && <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>{rightSlot}</div>}
-      </div>
+      </ArchScene>
+      {ownerChips && <OwnerChips chips={ownerChips} />}
     </div>
   )
 }

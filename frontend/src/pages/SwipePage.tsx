@@ -11,29 +11,45 @@ import { useKeyboardSwipe } from '../hooks/useKeyboardSwipe.ts'
 import { useTranslation } from '../i18n/index.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
+import RefreshIcon from '../components/RefreshIcon.tsx'
 import FloatingIconButton from '../components/FloatingIconButton.tsx'
 import FinishReportButton from '../components/FinishReportButton.tsx'
-import Modal from '../components/Modal.tsx'
-import ChoiceCard from '../components/ChoiceCard.tsx'
+import ProgressBar from '../components/ProgressBar.tsx'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
+import StageCard from '../components/StageCard.tsx'
+import Arch from '../components/Arch.tsx'
+import btn from '../components/Button.module.css'
 import { useCardLeanSource } from '../hooks/useCardLean.ts'
 
 /* ── ActionCard ──────────────────────────────────────────────────────────── */
 // Rendered when card_type === 'action' (backend-emitted when session converges).
-// Right swipe = view the taste report, left swipe = keep exploring. Visuals are
-// the shared ChoiceCard (same language as the Discovery trigger / 50-cap cards).
+// Right swipe or button = view the taste report, left = keep exploring. Without
+// `onSwipe` it is the hidden under-card: its buttons leave the tab order.
 // Copy comes only from i18n: the backend's action_card_message / _subtitle are
-// intentionally ignored (its subtitle repeats the direction hints).
-function ActionCard({ leanStore }) {
+// intentionally ignored (its subtitle repeats the button labels).
+function ActionCard({ leanStore, onSwipe }) {
   const { t } = useTranslation()
+  const button = (dir, label) => (
+    <button
+      type="button"
+      className={`${btn.cta} pressable`}
+      tabIndex={onSwipe ? undefined : -1}
+      onClick={() => onSwipe?.(dir)}
+    >
+      {label}
+    </button>
+  )
   return (
-    <ChoiceCard
+    <StageCard
       leanStore={leanStore}
-      stamp={t('swipe.actionCard.stamp')}
+      rock={!!onSwipe}
+      mood="happy"
       title={t('swipe.actionCard.message')}
       body={t('swipe.actionCard.subtitle')}
-      left={{ line1: t('swipe.actionCard.leftLine1'), line2: t('swipe.actionCard.leftLine2') }}
-      right={{ line1: t('swipe.actionCard.rightLine1'), line2: t('swipe.actionCard.rightLine2') }}
-      hint={t('swipe.actionCard.hint')}
+      actions={<>
+        {button('left', t('swipe.actionCard.keep'))}
+        {button('right', t('swipe.actionCard.report'))}
+      </>}
     />
   )
 }
@@ -41,193 +57,59 @@ function ActionCard({ leanStore }) {
 /* ── ConfidenceBar (swipe progress toward Aha! moment) ──────────────────── */
 const TARGET_SWIPES = 15 // Product promise: 10-15 swipes → Aha!
 
-function ConfidenceBar({ phase, progress }: { value?: any; phase: any; progress: any }) {
+function ConfidenceBar({ phase, progress }: { phase: any; progress: any }) {
   const { t } = useTranslation()
-  // `value` (confidence [0,1]) is intentionally omitted from destructuring —
-  // the bar is now driven purely by swipe count, not confidence.
-  // The prop remains valid on the call site; callers need no changes.
-  // progress: full progress object for swipe count display.
-
-  const swipeCount =
-    progress?.swipe_count ??
-    ((progress?.like_count ?? 0) + (progress?.dislike_count ?? 0))
-
-  let pct
+  // Driven purely by swipe count, not confidence. Capped at 95 until converged.
+  const swipeCount = progress?.swipe_count ?? 0
+  let pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
   let stageLabel
 
   if (phase === 'converged' || phase === 'completed') {
     pct = 100
     stageLabel = t('swipe.stage.found')
   } else if (phase === 'analyzing') {
-    pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
     stageLabel = t('swipe.stage.tuning')
   } else if (phase === 'exploring') {
-    pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
     stageLabel = t('swipe.stage.exploring')
   } else {
-    // Unknown / loading phase — fall back to swipe-count progress.
-    pct = Math.min(Math.round((swipeCount / TARGET_SWIPES) * 100), 95)
+    // Unknown / loading phase
     stageLabel = t('swipe.stage.calibrating')
   }
 
-  return (
-    <div style={{ width: '100%' }}>
-      {/* Two-column info row above the bar */}
-      <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-        marginBottom: 5,
-      }}>
-        <span style={{
-          fontSize: 13, fontWeight: 600, color: 'var(--color-text)',
-          lineHeight: 1.2,
-        }}>
-          {stageLabel}
-        </span>
-        <span style={{
-          fontSize: 12, fontWeight: 500, color: 'var(--color-text-dim)',
-        }}>
-          {pct}%
-        </span>
-      </div>
-
-      {/* Bar */}
-      <div style={{
-        height: 4, borderRadius: 999,
-        background: 'var(--color-progress-track)',
-        overflow: 'hidden',
-      }}>
-        <div style={{
-          height: '100%',
-          width: `${pct}%`,
-          background: 'var(--accent-1)',
-          borderRadius: 999,
-          transition: 'width 300ms ease',
-        }} />
-      </div>
-    </div>
-  )
+  return <ProgressBar label={stageLabel} valueText={`${pct}%`} value={pct} />
 }
 
-/* ── ExitConfirmPopup ────────────────────────────────────────────────────── */
-/* Built on the shared Modal, `centered` (Phase 3 addition — see Modal.jsx doc
- * comment) so it stays a centered interrupt dialog at every viewport width
- * instead of auto-switching to a bottom sheet mid-swipe-session. */
+/* ── Confirm dialogs ─────────────────────────────────────────────────────── */
 function ExitConfirmPopup({ onNewProject, onHome, onCancel }) {
-  const primaryBtnRef = useRef(null)
   const { t } = useTranslation()
-
-  // Auto-focus primary button on mount (after Modal's own panel-focus effect)
-  useEffect(() => { primaryBtnRef.current?.focus() }, [])
-
   return (
-    <Modal
+    <ConfirmDialog
       open
-      onClose={onCancel}
+      focusConfirm
       title={t('swipe.exitConfirm.title')}
-      zIndex={10001}
-      closeLabel={t('modalB3.close')}
-      width={360}
-      centered
-    >
-      <p style={{
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)', fontWeight: 500,
-        textAlign: 'center', margin: '0 0 20px', lineHeight: 1.5,
-      }}>
-        {t('swipe.exitConfirm.body')}
-      </p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button
-          ref={primaryBtnRef}
-          onClick={onNewProject}
-          style={{
-            padding: '13px 24px', borderRadius: 'var(--radius-md)',
-            background: 'var(--accent-1-fill)', color: '#fff',
-            fontSize: 'var(--fs-body)', fontWeight: 600, border: 'none',
-            cursor: 'pointer', fontFamily: 'inherit', minHeight: 44,
-          }}
-        >
-          {t('swipe.exitConfirm.newProject')}
-        </button>
-        <button
-          onClick={onHome}
-          style={{
-            padding: '13px 24px', borderRadius: 'var(--radius-md)',
-            background: 'var(--color-surface-2)', color: 'var(--color-text)',
-            fontSize: 'var(--fs-body)', fontWeight: 600,
-            border: '1px solid var(--color-border)',
-            cursor: 'pointer', fontFamily: 'inherit', minHeight: 44,
-          }}
-        >
-          {t('swipe.exitConfirm.home')}
-        </button>
-        <button
-          onClick={onCancel}
-          style={{
-            padding: '10px 24px', borderRadius: 'var(--radius-md)',
-            background: 'transparent', color: 'var(--color-text-dim)',
-            fontSize: 'var(--fs-caption)', fontWeight: 500, border: 'none',
-            cursor: 'pointer', fontFamily: 'inherit', minHeight: 40,
-          }}
-        >
-          {t('swipe.exitConfirm.cancel')}
-        </button>
-      </div>
-    </Modal>
+      body={t('swipe.exitConfirm.body')}
+      confirmLabel={t('swipe.exitConfirm.newProject')}
+      onConfirm={onNewProject}
+      middle={{ label: t('swipe.exitConfirm.home'), onClick: onHome }}
+      cancelLabel={t('swipe.exitConfirm.cancel')}
+      onCancel={onCancel}
+    />
   )
 }
 
-/* ── DismissConfirmPopup ─────────────────────────────────────────────────── */
-/* Same centered-always rationale as ExitConfirmPopup above. */
 function DismissConfirmPopup({ onConfirm, onCancel }) {
-  const primaryBtnRef = useRef(null)
   const { t } = useTranslation()
-
-  // Auto-focus primary button on mount (after Modal's own panel-focus effect)
-  useEffect(() => { primaryBtnRef.current?.focus() }, [])
-
   return (
-    <Modal
+    <ConfirmDialog
       open
-      onClose={onCancel}
+      focusConfirm
       title={t('swipe.dismissConfirm.title')}
-      zIndex={10001}
-      closeLabel={t('modalB3.close')}
-      width={360}
-      centered
-    >
-      <p style={{
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)', fontWeight: 500,
-        textAlign: 'center', margin: '0 0 20px', lineHeight: 1.5,
-      }}>
-        {t('swipe.dismissConfirm.body')}
-      </p>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <button
-          ref={primaryBtnRef}
-          onClick={onConfirm}
-          style={{
-            padding: '13px 24px', borderRadius: 'var(--radius-md)',
-            background: 'var(--color-surface-2)', color: 'var(--color-text)',
-            fontSize: 'var(--fs-body)', fontWeight: 600,
-            border: '1px solid var(--color-border)',
-            cursor: 'pointer', fontFamily: 'inherit', minHeight: 44,
-          }}
-        >
-          {t('swipe.dismissConfirm.skip')}
-        </button>
-        <button
-          onClick={onCancel}
-          style={{
-            padding: '10px 24px', borderRadius: 'var(--radius-md)',
-            background: 'transparent', color: 'var(--color-text-dim)',
-            fontSize: 'var(--fs-caption)', fontWeight: 500, border: 'none',
-            cursor: 'pointer', fontFamily: 'inherit', minHeight: 40,
-          }}
-        >
-          {t('swipe.dismissConfirm.cancel')}
-        </button>
-      </div>
-    </Modal>
+      body={t('swipe.dismissConfirm.body')}
+      confirmLabel={t('swipe.dismissConfirm.skip')}
+      onConfirm={onConfirm}
+      cancelLabel={t('swipe.dismissConfirm.cancel')}
+      onCancel={onCancel}
+    />
   )
 }
 
@@ -235,10 +117,9 @@ function DismissConfirmPopup({ onConfirm, onCancel }) {
 export default function SwipePage({
   currentCard, cardResetToken = 0, progress, isCompleted, isLoading, isResultLoading = false,
   keepExploringChosen = false,
-  onSwipe, onViewResults, onExtendSession, // eslint-disable-line @typescript-eslint/no-unused-vars
+  onSwipe, onViewResults,
   onExitToNewProject, onExitToHome,
   nextCard = null,
-  onLogout,
 }) {
   const { t } = useTranslation()
   const { width: CARD_WIDTH } = useCardSize()
@@ -269,7 +150,6 @@ export default function SwipePage({
 
   const phase            = progress?.phase
   const filter_relaxed   = progress?.filter_relaxed || false
-  const confidence       = progress?.confidence ?? null
   // isAt100: show the top "Finish & View Report" button once the user has
   // PASSED the action card (keepExploringChosen) or the pool is exhausted
   // (isCompleted). Order on a fresh session: converge → action card →
@@ -281,7 +161,7 @@ export default function SwipePage({
   // NO exit to the results page at all. Once swipeCount overshoots the target
   // by 5, surface the button regardless of convergence state (still a button,
   // not auto-navigation — the user must choose to leave).
-  const swipeCount = progress?.swipe_count ?? ((progress?.like_count ?? 0) + (progress?.dislike_count ?? 0))
+  const swipeCount = progress?.swipe_count ?? 0
   const targetSwipes = Math.max(1, progress?.target_swipes ?? 10)
   const isAt100 = keepExploringChosen || isCompleted || swipeCount >= targetSwipes + 5
 
@@ -306,22 +186,24 @@ export default function SwipePage({
     onCommit: (action) => onSwipe(action),
   })
 
-  useKeyboardSwipe({
-    onSwipe: (dir) => {
-      if (!cardRef.current) return
-      if (dir === 'left' && !hasShownDismissTutorial.current && !isActionCard(currentCard)) {
-        pendingDismissDir.current = dir
-        setShowDismissConfirm(true)
-        return
-      }
-      swipedCardId.current = currentCard?.image_id
-      pendingAction.current = dir === 'right' ? 'like' : 'dislike'
-      cardRef.current.swipe(dir)
-    },
-    guardCondition: () =>
-      !!(isLoading || !cardRef.current || !currentCard || showExitConfirm ||
-         showDismissConfirm || pendingAction.current || swipedCardId.current === currentCard?.image_id),
-  })
+  const isSwipeBlocked = () =>
+    !!(isLoading || !cardRef.current || !currentCard || showExitConfirm ||
+       showDismissConfirm || pendingAction.current || swipedCardId.current === currentCard?.image_id)
+
+  // Arrow keys and the action card's buttons: the same path as a drag.
+  function swipeTopCard(dir: string) {
+    if (isSwipeBlocked()) return
+    if (dir === 'left' && !hasShownDismissTutorial.current && !isActionCard(currentCard)) {
+      pendingDismissDir.current = dir
+      setShowDismissConfirm(true)
+      return
+    }
+    swipedCardId.current = currentCard?.image_id
+    pendingAction.current = dir === 'right' ? 'like' : 'dislike'
+    cardRef.current.swipe(dir)
+  }
+
+  useKeyboardSwipe({ onSwipe: swipeTopCard, guardCondition: isSwipeBlocked })
 
   function handleDismissConfirm() {
     hasShownDismissTutorial.current = true
@@ -369,26 +251,22 @@ export default function SwipePage({
         position: 'relative',
       }}>
         <PageTopControls
-          onLogout={onLogout}
+          refresh={false}
           leading={
             <FloatingIconButton
               onClick={() => setShowExitConfirm(true)}
-              ariaLabel="Exit session"
+              ariaLabel={t('swipe.exitSession')}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                   stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="1 4 1 10 7 10" />
-                <path d="M3.51 15a9 9 0 1 0 .49-4.95" />
-              </svg>
+              <RefreshIcon />
             </FloatingIconButton>
           }
         />
 
         {/* Header / confidence bar — Arch|ibe logo (DESIGN.md-mock parity, taste-swipe.html) */}
         <div style={{ textAlign: 'center', width: '100%' }}>
-          <PageLogoHeader padding="0 0 6px" marginBottom={8} />
+          <PageLogoHeader padding="0 0 6px" marginBottom={16} />
           <div style={{ maxWidth: CARD_WIDTH, margin: '0 auto' }}>
-            <ConfidenceBar value={confidence} phase={phase} progress={progress} />
+            <ConfidenceBar phase={phase} progress={progress} />
           </div>
         </div>
 
@@ -398,7 +276,8 @@ export default function SwipePage({
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           gap: 16, width: '100%',
         }}>
-          <div style={{ width: CARD_WIDTH, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ width: CARD_WIDTH, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+            <Arch size={96} />
             <FinishReportButton
               onClick={onViewResults}
               disabled={isResultLoading}
@@ -406,7 +285,7 @@ export default function SwipePage({
             />
             <p style={{
               color: 'var(--color-text-dim)',
-              fontSize: 13,
+              fontSize: 'var(--fs-body)',
               textAlign: 'center',
               margin: 0,
               lineHeight: 1.5,
@@ -430,17 +309,13 @@ export default function SwipePage({
   return (
     <>
       <PageTopControls
-          onLogout={onLogout}
+          refresh={false}
           leading={
             <FloatingIconButton
               onClick={() => setShowExitConfirm(true)}
-              ariaLabel="Exit session"
+              ariaLabel={t('swipe.exitSession')}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-                   stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="1 4 1 10 7 10" />
-                <path d="M3.51 15a9 9 0 1 0 .49-4.95" />
-              </svg>
+              <RefreshIcon />
             </FloatingIconButton>
           }
         />
@@ -471,12 +346,12 @@ export default function SwipePage({
 
         {/* Header — Arch|ibe logo (DESIGN.md-mock parity, taste-swipe.html) */}
         <div style={{ textAlign: 'center', width: '100%' }}>
-          <PageLogoHeader padding="0 0 6px" marginBottom={8} />
+          <PageLogoHeader padding="0 0 6px" marginBottom={16} />
           <div style={{ maxWidth: CARD_WIDTH, margin: '0 auto' }}>
-            <ConfidenceBar value={confidence} phase={phase} progress={progress} />
+            <ConfidenceBar phase={phase} progress={progress} />
             {filter_relaxed && (
               <p style={{ color: 'var(--color-text-dim)', fontSize: 'var(--fs-caption)', marginTop: 6, textAlign: 'center' }}>
-                Filters were relaxed to find more buildings
+                {t('swipe.filterRelaxed')}
               </p>
             )}
           </div>
@@ -498,7 +373,7 @@ export default function SwipePage({
         )}
 
         {/* Card */}
-        <SwipeDeck active={!!currentCard}>
+        <SwipeDeck active={!!currentCard} tone={isActionCard(currentCard) ? 'accent' : undefined}>
           {currentCard ? (
             <>
               {/* FRONT-UX-14-SIMPLIFY — full-size under-card stack. Render the
@@ -540,7 +415,10 @@ export default function SwipePage({
                       onSwipeRequirementUnfulfilled={isTop && isActionCard(card) ? actionLean.onUnfulfilled : undefined}
                     >
                       {isActionCard(card) ? (
-                        <ActionCard leanStore={isTop ? actionLean.store : undefined} />
+                        <ActionCard
+                          leanStore={isTop ? actionLean.store : undefined}
+                          onSwipe={isTop ? swipeTopCard : undefined}
+                        />
                       ) : (
                         <SwipeCard
                           card={card}
@@ -555,7 +433,8 @@ export default function SwipePage({
                 <div style={{
                   position: 'absolute', top: 0, left: 0, width: '100%', height: '100%',
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  borderRadius: 20, background: 'rgba(0,0,0,0.15)', pointerEvents: 'none',
+                  borderRadius: isActionCard(currentCard) ? 'var(--radius-lg)' : 'var(--radius-md)',
+                  background: 'rgba(0,0,0,0.15)', pointerEvents: 'none',
                   zIndex: 6,
                 }}>
                   <div style={{

@@ -42,7 +42,7 @@ flowchart TD
     WF -->|"Opus judge"| Ver["adversarial-verify<br/>(confirm real, drop false positives)"]
     Main -->|"dispatches (post-commit)"| Gate["app-test<br/>(pre-push: browser journey + drift)"]
     Main -->|runs skill| Cmt["git-commit<br/>(single commit on feature branch)"]
-    Main -->|runs skill| RIn["reporter-inline<br/>(Issues + state.js + algorithm.md)"]
+    Main -->|runs skill| RIn["reporter-inline<br/>(Issues + algorithm.md)"]
     Main -->|"runs skill (gate-open only)"| Pub["git-publish<br/>(feature → develop)"]
     Main -.->|escalation only| PubA["git-publisher agent<br/>(deploy PR / external PR / rebase)"]
     Impl --> Code["backend/ · frontend/"]
@@ -97,7 +97,7 @@ pins Sonnet on workers and Opus on the verify pass.
 | Skill | Role | Touches |
 |-------|------|---------|
 | **orchestrate** | Feature playbook — decomposes, launches the `feature` workflow, then owns commit/test/audit/publish-gate | — (orchestrates) |
-| **reporter-inline** | Session-end audit — issue closure (`Closes #N`), deferred follow-ups → issues, `project/state.js` regen, conditional `docs/algorithm.md` notes. Runs INLINE before squash | GitHub Issues, `project/state.js`, narrow `docs/algorithm.md` |
+| **reporter-inline** | Session-end audit — issue closure (`Closes #N`), deferred follow-ups → issues, conditional `docs/algorithm.md` notes. Runs INLINE before squash | GitHub Issues, narrow `docs/algorithm.md` |
 | **git-commit** | Single commit on a feature branch — caveman conventional commit + secret guards. Never pushes | `git commit` |
 | **git-publish** | feature → develop (push + PR + admin squash + cleanup). Publish gate at Step 0 | `git push`, `gh pr create/merge` |
 
@@ -187,8 +187,8 @@ those bundled commits — same PR.
 4. `gh issue list --label session-start-todo` and `--label now`; surface them before starting the request.
 
 **Session end** (before the PR squash merges):
-1. `reporter-inline` skill — PR body `Closes #N`, deferred follow-ups filed as issues, `project/state.js` regenerated (conditionally `docs/algorithm.md` notes). Once per push-worthy unit.
-2. `git-commit` skill — audit commit on the same feature branch.
+1. `reporter-inline` skill — PR body `Closes #N`, deferred follow-ups filed as issues (conditionally `docs/algorithm.md` notes). Once per push-worthy unit.
+2. `git-commit` skill — audit commit on the same feature branch, only when the audit changed a file.
 3. `git-publish` Step 4 — admin squash merge (gate-open only).
 4. Something must fire next session → an issue labelled `session-start-todo`.
 
@@ -245,8 +245,6 @@ the heavy lane is opt-in via the workflow, with cost controlled by model tiering
 |---|---|---|
 | `tools/git-new-feature.sh` auto-stashes only the "safe" review artifacts (`Task.md`, …); it still refuses a tree with dirty source files | LOW | Commit or `git stash push <paths>` the source changes first, then run it |
 | Local `develop` diverges after a deploy run from another clone (squash + origin force-reset) — `git pull` conflicts | LOW | `tools/git-sync-develop.sh` (ff, else reset to origin + `backup/develop-<sha>`); used by `git-new-feature.sh` + `git-publish` Step 5 |
-| Local `pytest` gives a false-pass signal — `backend/conftest.py`'s SQLite override is not load-bearing for direct-DB tests; plain `pytest` also fails on CREATEDB | MEDIUM | `make test-local` (CI-shape run as `neondb_owner`, INFRA-DB-2); CI stays the canonical gate |
-| `reporter-inline`'s `meta.head` in `state.js` is the pre-squash develop SHA, lags one PR | LOW (by design) | Self-correcting next pass |
 | Workflow `agent()` model defaults to inherit (Opus) — an unpinned worker silently runs Opus | MEDIUM | Pin `model` on every `agent()` call in `.claude/workflows/*.js` (§ 1.1) |
 | Workflow `args` arrives as a JSON **string** across the background-task boundary, not a parsed object | MEDIUM | The script parses it (`feature.js` top); any new workflow reading `args` as an object must `JSON.parse` if `typeof args === 'string'`. Verified by dry-run 2026-06-13 |
 | `Workflow({name:'X'})` snapshots the script by name and does not re-read mid-session edits | LOW | After editing a workflow in-session, relaunch via `Workflow({scriptPath:'<abs>/.claude/workflows/X.js'})`. Fresh sessions load the committed file |
@@ -258,7 +256,7 @@ the heavy lane is opt-in via the workflow, with cost controlled by model tiering
 | Feature work runs through the `orchestrate` skill → `feature` workflow | The session never implements feature code directly from the main thread |
 | Workflows perform no git | `feature.js` stops at `commitReady`; the publish gate lives in the session |
 | Pin model on every workflow `agent()` | `agentType` does not carry the tier; default is inherit-session-model (most expensive) |
-| Direct edit allowed for | meta/infra (`tools/`, `hooks/`, `.github/`, `.claude/workflows/`), single-line fixes, sub-MINOR follow-ups, pure docs (`CLAUDE.md`, `.claude/*`, `docs/*`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`) — direct edit + `git-commit` skill |
+| Direct edit allowed for | meta/infra (`tools/`, `deploy/`, `.github/`, `.claude/workflows/`), single-line fixes, sub-MINOR follow-ups, pure docs (`CLAUDE.md`, `.claude/*`, `docs/*`, `CONTRIBUTING.md`, `DESIGN.md`, `README.md`) — direct edit + `git-commit` skill |
 | Makers are sandboxed | `back-maker`: `backend/` only · `front-maker`: `frontend/` only |
 | Git operations use skills first | `git-commit`, `git-publish`; `git-publisher` agent only for the deploy PR / external PR / complex rebase |
 | Shared rules live in `AGENTS.md` | HARD RULES, publish keywords, data rules, Constitution — one copy; `CLAUDE.md` imports it and holds only Claude-specific material |

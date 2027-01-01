@@ -5,10 +5,9 @@ from dotenv import load_dotenv
 from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-# Guard: skip .env load under pytest — DB config comes from conftest setdefaults
-# (plain pytest / local), inline env vars (make test-local), or the CI job env.
-# Loading the real .env would overwrite those placeholders and connect to the
-# real Neon DB, leaking the password in connection-DSN tracebacks (488 errors).
+# Guard: skip .env load under pytest — the DB config comes from the environment or
+# the setdefaults in backend/conftest.py, and tests/database.py picks the database.
+# Loading the real .env would put the real address and password into a test run.
 if 'pytest' not in sys.modules:
     load_dotenv(BASE_DIR / '.env')
 
@@ -206,6 +205,13 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
+# -- Legal / privacy -------------------------------------------------------
+# Version of the terms of service and privacy policy a user has to accept. The
+# frontend sends the same value (a frontend test compares the two).
+CONSENT_POLICY_VERSION = '2.0'
+# How long a user report is kept; `manage.py purge_personal_data` deletes older ones.
+REPORT_RETENTION_DAYS = 3 * 365
+
 # -- REST Framework --------------------------------------------------------
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
@@ -214,6 +220,11 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    # Callers without an account are counted by address. One proxy (CloudFront)
+    # stands before the server and adds the visitor's address as the LAST entry of
+    # X-Forwarded-For; whatever the visitor put in front of it is not looked at.
+    # One more proxy = one more here, or all visitors share one count.
+    'NUM_PROXIES': 1,
     'DEFAULT_THROTTLE_RATES': {
         # Scoped throttle for the anonymous image-load telemetry beacon.
         # Budget: ~1-2 images/card × 30 swipes/min = 60-90 events/min; 120/min is a safe cap.
@@ -222,9 +233,6 @@ REST_FRAMEWORK = {
         'reaction_write': '60/min',
         # Social board feed: one feed call per page (infinite scroll) ...
         'people_feed': '60/min',
-        # ... plus one lazy report-image call per card (<=30 per page), so a
-        # few fast pages stay under the cap while a scraper loop is bounded.
-        'people_board_image': '180/min',
         # BACK-CONTEST-2: contest interest toggle.
         'contest_interest': '60/min',
         # NOTE (BACK-THROTTLE-2): entries below whose throttle CLASS also sets a
@@ -240,18 +248,22 @@ REST_FRAMEWORK = {
         'link_email': '5/min',
         # AUTH-CRITICAL: set/change-password brute-force guard (current_password check).
         'set_password': '5/min',
+        # Account deletion (registry; effective value = class attr).
+        'account_delete': '5/hour',
+        # Logged-out profile reads, per IP (registry; effective value = class attr).
+        'profile_view': '60/min',
         # FRONT-AVATAR-1: avatar upload is expensive (Pillow + R2 PUT); tight rate.
         'avatar_upload': '10/min',
         # HIGH-THROTTLE-1: LLM-endpoint throttles (audit 2026-07-17) — provider-
         # agnostic; parse path serves settings.LLM_PROVIDER (openai in prod, #290),
-        # report/image are Gemini-pinned. Effective values = class attrs in
+        # report text is Gemini-pinned. Effective values = class attrs in
         # apps/recommendation/throttles.py (see NOTE above).
         'llm_search':       '10/min',
         # Daily cap on paid JEV taste recognitions (registry; effective value = class attr).
         'taste_recognize_day': '200/day',
         'project_recommendations': '30/min',
         'report_generate':  '10/hour',
-        'report_image':     '5/hour',
+        'report_generate_day': '30/day',
         # Discovery promote-to-taste (registry; effective value = class attr).
         'promote_to_taste': '20/min',
         # MESSAGING (FULL-MESSAGING-1): registry only — effective values are class attrs
@@ -264,6 +276,7 @@ REST_FRAMEWORK = {
         # in apps/social/throttling.py).
         'follow':          '200/day',
         'follow_status':   '60/min',
+        'reactors_read':   '120/min',
         # ADMIN-DASH-1: admitted admin-dashboard calls (registry; effective value = class attr
         # in apps/admin_dashboard/throttling.py).
         'admin': '120/min',
@@ -291,8 +304,9 @@ SIMPLE_JWT = {
 # -- CORS ------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = os.getenv('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://localhost:5174').split(',')
 CORS_ALLOW_CREDENTIALS = True
-# Let browser JS read the Server-Timing header (ServerTimingMiddleware) on cross-origin calls.
-CORS_EXPOSE_HEADERS = ['server-timing']
+# Let browser JS read these headers on cross-origin calls: Server-Timing (ServerTimingMiddleware)
+# and Retry-After (429 backoff in the frontend).
+CORS_EXPOSE_HEADERS = ['server-timing', 'retry-after']
 
 # -- Cache (required for DRF throttling, IMP-5 Gemini context-cache, IMP-8 async prefetch) --
 # INFRA-REDIS-1 (2026-05-26): Redis is the prod cache backend so PR 3 (BACK-AUTH-1 JWT user-row cache)
@@ -453,29 +467,6 @@ RECOMMENDATION = {
     'top_k_results': 20,             # buildings returned at session end (Completed: Top-K)
     'like_weight': 0.5,              # kept for pref vector update
     'dislike_weight': -1.0,          # pref-vector update weight for a dislike (like_weight is the positive counterpart)
-    'adaptive_k_clustering_enabled': False,  # Topic 06: silhouette-based k selection {1, 2}
-    'soft_relevance_enabled':        False,  # Topic 06: softmax over centroid distances vs max
-    'gemini_rerank_enabled':         False,  # Topic 02: Gemini setwise rerank at session end
-    'mmr_lambda_ramp_enabled':       False,  # Topic 04 (a): per-swipe λ ramp
-    'mmr_lambda_ramp_n_ref':         10,     # N_ref for ramp denominator
-    'dpp_topk_enabled':              False,  # Topic 04 (b): DPP greedy MAP at session-final top-K
-    'dpp_overfetch_multiplier':      3,      # Topic 04 (b): candidate window multiplier when DPP ON (n=k*mult so DPP can MAP-narrow)
-    'dpp_alpha':                     1.0,    # Wilhelm-form diversity strength; Optuna search [0.5, 1.0]
-    'dpp_singularity_eps':           1e-9,   # Cholesky residual threshold for singularity
-    'hyde_vinitial_enabled':         False,  # Topic 03: HyDE V_initial embedding rerank
-    'hyde_hf_model':                 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2',  # HF Inference API model that embeds the HyDE visual description (same model as the corpus)
-    'hyde_hf_timeout_seconds':       5,      # HF embed call timeout; on timeout V_initial falls back to filters-only
-    'hyde_score_weight':             50.0,   # HyDE similarity score additive weight
-    # Topic 01: Hybrid Retrieval (RRF) -- Cormack et al. 2009
-    'hybrid_retrieval_enabled':      False,  # CRITICAL: default OFF for backward compat
-    'hybrid_rrf_k':                  60,     # Cormack 2009 default; uniform fusion 1/(k+rank)
-    'hybrid_bm25_dict':              'simple',  # tsvector dictionary; 'simple' = multilingual-safe (no stemming)
-    'hybrid_filter_channel_enabled': True,   # True: filter is a 3rd RRF rank channel; False: filter is a predicate gate
-    # IMP-7: per-building-id embedding cache (frozenset -> building_id key refactor)
-    'pool_precompute_enabled': False,        # Currently gates a no-op: cache is warmed naturally via
-                                             # the existing get_pool_embeddings(pool_ids) call in
-                                             # SessionCreateView. Reserved for future explicit-warming
-                                             # paths (e.g., IMP-8 async background warming).
     'pool_embedding_cache_max_size': 5000,   # IMP-7 FIFO eviction bound; ~5MB max. Bump for larger corpora.
     # IMP-8 (Spec v1.6 §11.1): async prefetch background thread
     'async_prefetch_enabled': True,                    # Re-enabled after PERF-PREFETCH-CHAIN (PR 4 of 4 perf sweep): thread write off-by-one fixed + cache.get consumer wired + Redis backend (INFRA-REDIS-1) provides multi-worker cache coherence.
@@ -592,6 +583,12 @@ MESSAGING_ENABLED = os.getenv('MESSAGING_ENABLED', 'false').lower() == 'true'
 # stay reachable when either is on). Schema/migrations are applied regardless.
 FOLLOW_ENABLED = os.getenv('FOLLOW_ENABLED', 'false').lower() == 'true'
 
+# Whether account deletion and purge_personal_data delete stored objects. ON in
+# production only (deploy/server/settings.py): a database copied from production
+# has the same profile ids, so elsewhere a deletion could remove real files.
+# While off, the removals stay queued in PendingFileDeletion.
+ACCOUNT_FILE_DELETION_ENABLED = os.getenv('ACCOUNT_FILE_DELETION_ENABLED', 'false').lower() == 'true'
+
 # ADMIN-DASH-1: in-app admin dashboard allow-list. Comma-separated emails, stripped +
 # lowercased; empty/unset -> empty set -> IsAdminOperator denies everyone. Team members are
 # added via the Railway env var (no code change). One of several locks (is_staff + Google
@@ -601,7 +598,7 @@ ADMIN_EMAILS = frozenset(
 )
 # GitHub REST for the dashboard's deploy/CI panel. Repo is public -> token optional
 # (unauth = 60 req/h per egress IP; results are cached 15 min regardless).
-GITHUB_REPO  = os.getenv('GITHUB_REPO', 'hongikarchi/archi-tinder')
+GITHUB_REPO  = os.getenv('GITHUB_REPO', 'hongikarchi/Archibe')
 GITHUB_TOKEN = os.getenv('GITHUB_TOKEN', '')
 # External-services panel (ADMIN-DASH-2a). READ-ONLY credentials only; empty = that provider's
 # usage block shows "not configured" and no outbound call is made. Never returned or logged.
@@ -613,12 +610,11 @@ CLOUDFLARE_ACCOUNT_ID = os.getenv('CLOUDFLARE_ACCOUNT_ID', '')
 GEMINI_API_KEY              = os.getenv('GEMINI_API_KEY', '')
 GEMINI_TEXT_MODEL           = os.getenv('GEMINI_TEXT_MODEL', 'gemini-3.1-flash-lite')
 GEMINI_TEXT_MODEL_FALLBACK  = os.getenv('GEMINI_TEXT_MODEL_FALLBACK', 'gemini-2.5-flash')
+# Reads the pictures of uploaded works (apps/works/services.py).
 GEMINI_IMAGE_MODEL          = os.getenv('GEMINI_IMAGE_MODEL', 'gemini-3.1-flash-image')
-GEMINI_IMAGE_MODEL_FALLBACK = os.getenv('GEMINI_IMAGE_MODEL_FALLBACK', 'gemini-2.5-flash-image')
-GEMINI_IMAGE_FORMAT         = os.getenv('GEMINI_IMAGE_FORMAT', 'webp')   # webp|native
 # BACK-LLM-PROVIDER-1: A/B provider switch for the TEXT-PARSE path only
-# (apps.recommendation.services._gemini). Image generation always uses Gemini
-# regardless of this flag (see _get_gemini_client() in _gemini.py).
+# (apps.recommendation.services._gemini). The persona report text always uses
+# Gemini regardless of this flag (see _get_gemini_client() in _gemini.py).
 LLM_PROVIDER      = os.getenv('LLM_PROVIDER', 'gemini')  # gemini|openai
 OPENAI_API_KEY    = os.getenv('OPENAI_API_KEY', '')
 OPENAI_TEXT_MODEL = os.getenv('OPENAI_TEXT_MODEL', 'gpt-5.6-luna')
@@ -634,15 +630,14 @@ _OPENAI_EFFORT_ALLOWED = ('', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh
 OPENAI_REASONING_EFFORT = os.getenv('OPENAI_REASONING_EFFORT', '')
 if OPENAI_REASONING_EFFORT not in _OPENAI_EFFORT_ALLOWED:
     OPENAI_REASONING_EFFORT = ''
-# BACK-LLM-PROVIDER-2: separate A/B provider switch for the IMAGE-GEN path
-# (generation.py _gen_native), independent of LLM_PROVIDER above so text/image
-# providers mix freely (e.g. LLM_PROVIDER=openai + LLM_IMAGE_PROVIDER=gemini).
-LLM_IMAGE_PROVIDER = os.getenv('LLM_IMAGE_PROVIDER', 'gemini')  # gemini|openai
-OPENAI_IMAGE_MODEL = os.getenv('OPENAI_IMAGE_MODEL', 'gpt-image-2')
-_OPENAI_IMAGE_QUALITY_ALLOWED = ('low', 'medium', 'high')
-OPENAI_IMAGE_QUALITY = os.getenv('OPENAI_IMAGE_QUALITY', 'medium')  # low|medium|high
-if OPENAI_IMAGE_QUALITY not in _OPENAI_IMAGE_QUALITY_ALLOWED:
-    OPENAI_IMAGE_QUALITY = 'medium'
+# Paid AI calls in one day (UTC), all accounts together. Counted in
+# apps.recommendation.services.spend; when a total is used up, the feature
+# answers as it does when the provider is down.
+PAID_CALLS_PER_DAY = {
+    'tags':  int(os.getenv('PAID_TAG_CALLS_PER_DAY', '5000')),    # taste-start tag recognition
+    'text':  int(os.getenv('PAID_TEXT_CALLS_PER_DAY', '1000')),   # reports, board names
+    'works': int(os.getenv('PAID_WORKS_CALLS_PER_DAY', '300')),   # reading uploaded works
+}
 HF_TOKEN          = os.getenv('HF_TOKEN', '')
 GOOGLE_CLIENT_ID  = os.getenv('GOOGLE_CLIENT_ID', '')
 GOOGLE_CLIENT_SECRET = os.getenv('GOOGLE_CLIENT_SECRET', '')

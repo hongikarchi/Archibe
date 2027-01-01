@@ -3,10 +3,9 @@ from .views import (
     ProjectListCreateView, ProjectDetailView, ProjectRecommendationsView, UserProjectsListView,
     SessionCreateView, SessionStateView, SwipeView, SessionResultView,
     DiscoveryFeedView, DiscoveryFeedbackView, DiscoveryPromoteView,
-    DiverseRandomView, BuildingBatchView,
-    ProjectReportGenerateView, ProjectReportImageView,
-    ProjectReportImageFetchView,
-    ImageLoadTelemetryView, BoardSurpriseView,
+    BuildingBatchView,
+    ProjectReportGenerateView,
+    ImageLoadTelemetryView,
     RecommendedArchitectsView, ArchitectDetailView, ArchitectFollowView,
     InspectBuildingsListView, InspectBuildingDetailView, InspectSearchView,
     TasteRecognizeView, TasteCardsView,
@@ -18,8 +17,6 @@ urlpatterns = [
     # Project detail — GET (public/visibility-gated) + PATCH + DELETE
     path('projects/<uuid:pk>/',                               ProjectDetailView.as_view()),
     path('projects/<uuid:pk>/recommendations/',               ProjectRecommendationsView.as_view()),
-    path('projects/<uuid:pk>/report/generate-image/',        ProjectReportImageView.as_view()),
-    path('projects/<uuid:pk>/report-image/',                  ProjectReportImageFetchView.as_view(), name='project-report-image'),
     path('projects/<uuid:pk>/report/generate/',               ProjectReportGenerateView.as_view()),
     # User-scoped project list — BOARD1 Phase 13
     path('users/<int:user_id>/projects/',                     UserProjectsListView.as_view()),
@@ -32,10 +29,7 @@ urlpatterns = [
     path('discovery/',                                   DiscoveryFeedView.as_view()),
     path('discovery/feedback/',                          DiscoveryFeedbackView.as_view()),
     path('discovery/promote-to-taste/',                  DiscoveryPromoteView.as_view()),
-    path('images/diverse-random/',                       DiverseRandomView.as_view()),
     path('images/batch/',                                BuildingBatchView.as_view()),
-    # Surprise board
-    path('recommendations/board-surprise/',              BoardSurpriseView.as_view()),
     # Telemetry
     path('telemetry/image-load/',                        ImageLoadTelemetryView.as_view(), name='telemetry_image_load'),
     # Architect recommendation

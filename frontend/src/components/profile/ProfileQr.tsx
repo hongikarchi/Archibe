@@ -11,9 +11,9 @@
  *   fgColor {string}        — module fill color (default: '#0A0A0A' = INK1)
  *   bgColor {string}        — background color (default: '#FFFFFF' = PAPER)
  *
- * Design note: QR is intentionally hardcoded dark-on-white (theme-independent).
- * The business card is a white paper artifact across all 4 app themes.
- * marginSize={2} provides the quiet zone needed for reliable scanning.
+ * Design note: QR is intentionally hardcoded dark-on-white (theme-independent)
+ * so that cameras read it in all 4 app themes. marginSize={2} plus the white
+ * panel around it (BusinessCard) is the quiet zone.
  */
 
 import { QRCodeSVG } from 'qrcode.react'

@@ -5,14 +5,15 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import EmailValidator, URLValidator
 from rest_framework import serializers
 
+from .consent import has_current_consent
 from .models import PersonalityProfile, UserProfile
 
 
 class UserSerializer(serializers.ModelSerializer):
     """Login / auth-token response serializer. Used by _make_token_response() and MeView.
 
-    theme and font are intentionally included as bootstrap-critical app preferences —
-    the frontend must know the correct theme/font immediately on login to avoid a flash
+    theme is intentionally included as a bootstrap-critical app preference —
+    the frontend must know the correct theme immediately on login to avoid a flash
     of the wrong design system. PROF2 *profile-content* fields (bio, mbti,
     external_links, persona_summary) must stay out of this serializer.
 
@@ -33,12 +34,13 @@ class UserSerializer(serializers.ModelSerializer):
     has_password = serializers.SerializerMethodField()
     is_admin     = serializers.SerializerMethodField()
     onboarding_required = serializers.SerializerMethodField()
+    consent_required = serializers.SerializerMethodField()
 
     class Meta:
         model  = UserProfile
         fields = [
-            'onboarding_required',
-            'user_id', 'display_name', 'avatar_url', 'providers', 'theme', 'font',
+            'onboarding_required', 'consent_required',
+            'user_id', 'display_name', 'avatar_url', 'providers', 'theme',
             'language', 'is_guest', 'onboarding_role', 'consent_accepted_at', 'handle',
             'notifications', 'role', 'affiliation',
             # AUTH-LOGIN-1 self-only fields
@@ -47,6 +49,10 @@ class UserSerializer(serializers.ModelSerializer):
 
     def get_onboarding_required(self, obj):
         return obj.consent_accepted_at is None
+
+    def get_consent_required(self, obj):
+        """Onboarded, but the current policy version is not on record."""
+        return obj.consent_accepted_at is not None and not has_current_consent(obj)
 
     def get_providers(self, obj):
         return list(obj.social_accounts.values_list('provider', flat=True))
@@ -94,6 +100,9 @@ class UserProfileSerializer(serializers.ModelSerializer):
     Excludes:
         - is_following: removed with user-to-user follow (SNS-FOLLOW-REMOVE)
         - boards[]:     BOARD1 territory — view-injected when wired with Project visibility
+
+    context['logged_out']=True (caller without an account): same keys, but bio,
+    mbti, external_links, persona_summary and saved_studios_count are empty.
     """
     user_id = serializers.IntegerField(source='user.id', read_only=True)
     saved_studios_count = serializers.SerializerMethodField()
@@ -120,8 +129,16 @@ class UserProfileSerializer(serializers.ModelSerializer):
         # Local import keeps accounts.serializers free of a module-level
         # dependency on apps.social (it once also broke an import cycle with
         # apps.social.serializers, since removed).
+        if self.context.get('logged_out'):
+            return 0
         from apps.social.models import ArchitectFollow
         return ArchitectFollow.objects.filter(follower=obj).count()
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if self.context.get('logged_out'):
+            data.update(bio='', mbti='', external_links={}, persona_summary={})
+        return data
 
 
 _HANDLE_RESERVED = frozenset({
@@ -250,7 +267,7 @@ class UserProfileSelfUpdateSerializer(serializers.ModelSerializer):
         model = UserProfile
         fields = [
             'display_name', 'bio', 'mbti', 'external_links',
-            'theme', 'font', 'language', 'onboarding_role',
+            'theme', 'language', 'onboarding_role',
             'handle', 'notifications', 'role', 'affiliation',
         ]
 
@@ -310,6 +327,8 @@ class UserProfileSelfUpdateSerializer(serializers.ModelSerializer):
         """
         if not isinstance(value, dict):
             raise serializers.ValidationError('external_links must be an object.')
+        if len(value) > 10 or any(len(str(k)) > 40 for k in value):
+            raise serializers.ValidationError('external_links has too many or too long names.')
 
         _CONTROL_RE = re.compile(r'[\n\r\x00]')
         _INSTAGRAM_RE = re.compile(r'^[A-Za-z0-9._]{1,30}$')

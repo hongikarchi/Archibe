@@ -5,7 +5,7 @@ Two layers:
   1. Pure unit tests of apps.recommendation.services.taste_facts
      (compute_taste_facts + its private helpers) -- no DB, no LLM, no Django
      fixtures beyond what backend/conftest.py already sets up at import time.
-  2. A handful of generation.generate_persona_report tests with Gemini + the
+  2. A handful of report_text.generate_persona_report tests with Gemini + the
      buildings DB cursor fully mocked, covering the grounding wiring
      (language -> system prompt, taste_facts attachment, forced-empty
      pattern_paragraph, backward-compatible call shape).
@@ -18,6 +18,7 @@ Two layers:
 import json
 import logging
 from unittest.mock import MagicMock
+
 
 from apps.recommendation.services import taste_facts as tf
 from apps.recommendation.services.taste_facts import (
@@ -372,7 +373,7 @@ class TestExtractionRules:
 
 
 # ---------------------------------------------------------------------------
-# generation.generate_persona_report wiring (Gemini + DB fully mocked)
+# report_text.generate_persona_report wiring (Gemini + DB fully mocked)
 # ---------------------------------------------------------------------------
 
 def _mock_cursor(monkeypatch, rows):
@@ -395,7 +396,6 @@ def _fake_gemini_response(payload):
 
 _STUB_REPORT = {
     'persona_type': 'The Minimalist',
-    'one_liner': 'Clean concrete lines.',
     'pattern_paragraph': 'stub pattern text',
     'description': 'stub description text',
     'dominant_programs': ['Housing'],
@@ -407,13 +407,11 @@ _STUB_REPORT = {
 _STUB_BILINGUAL_REPORT = {
     'ko': {
         'persona_type': '미니멀리스트',
-        'one_liner': '노출 콘크리트 건물을 고르는 미니멀리스트예요.',
         'pattern_paragraph': '보여드린 건물 중 노출 콘크리트 건물을 자주 고르셨어요.',
         'description': '차갑고 단단한 재료를 절제된 형태로 쓴 건물에 눈이 가는 편이에요.',
     },
     'en': {
         'persona_type': 'The Minimalist',
-        'one_liner': 'Chooses buildings with exposed concrete.',
         'pattern_paragraph': 'Among the buildings shown, you often chose exposed concrete ones.',
         'description': 'You tend to be drawn to cold, solid materials used in a restrained form.',
     },
@@ -426,7 +424,7 @@ _STUB_BILINGUAL_REPORT = {
 class TestGeneratePersonaReportGrounding:
 
     def test_language_passed_into_system_prompt(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [
             _row('B1', style='x'), _row('B2', style='y'),
@@ -441,14 +439,14 @@ class TestGeneratePersonaReportGrounding:
             assert kwargs['config'].system_instruction == 'SYSTEM_PROMPT_EN'
             return _fake_gemini_response(_STUB_REPORT)
 
-        monkeypatch.setattr(generation, 'build_persona_prompt', fake_build_prompt)
+        monkeypatch.setattr(report_text, 'build_persona_prompt', fake_build_prompt)
         monkeypatch.setattr(services, 'generate_content_with_fallback', fake_generate)
 
-        generation.generate_persona_report(['B1'], ['B2'], language='en')
+        report_text.generate_persona_report(['B1'], ['B2'], language='en')
         assert captured['language'] == 'en'
 
     def test_taste_facts_attached_and_grounded(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         rows = [
             _row('B1', style='brutalist'), _row('B2', style='brutalist'),
@@ -456,13 +454,13 @@ class TestGeneratePersonaReportGrounding:
             _row('B5', style='other'), _row('B6', style='other'),
         ]
         services = _mock_cursor(monkeypatch, rows)
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_REPORT),
         )
 
-        report = generation.generate_persona_report(
+        report = report_text.generate_persona_report(
             ['B1', 'B2', 'B3', 'B4'], ['B5', 'B6'], language='ko',
         )
 
@@ -490,20 +488,20 @@ class TestGeneratePersonaReportGrounding:
         facts (whose building_ids are liked ids, already exposed elsewhere)
         keep theirs.
         """
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         rows = [
             _row('B1', style='other'), _row('B2', style='other'), _row('B3', style='other'),
             _row('B4', style='brutalist'), _row('B5', style='brutalist'), _row('B6', style='brutalist'),
         ]
         services = _mock_cursor(monkeypatch, rows)
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_REPORT),
         )
 
-        report = generation.generate_persona_report(
+        report = report_text.generate_persona_report(
             ['B1', 'B2', 'B3'], ['B4', 'B5', 'B6'], language='ko',
         )
 
@@ -522,31 +520,31 @@ class TestGeneratePersonaReportGrounding:
 
     def test_pattern_paragraph_kept_in_interpretive_mode_when_no_facts(self, monkeypatch):
         # Product decision 2026-10-25: no forced blanking; digit-free LLM text is kept.
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1')])
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_REPORT),
         )
 
-        report = generation.generate_persona_report(['B1'])
+        report = report_text.generate_persona_report(['B1'])
         assert report['taste_facts']['facts'] == []
         assert report['pattern_paragraph'] == 'stub pattern text'
         assert report['pattern_source'] == 'interpretive'
 
     def test_backward_compatible_call_with_liked_ids_only(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_REPORT),
         )
 
-        report = generation.generate_persona_report(['B1'])
+        report = report_text.generate_persona_report(['B1'])
         assert report['persona_type'] == 'The Minimalist'
         assert 'taste_facts' in report
 
@@ -555,7 +553,7 @@ class TestGeneratePersonaReportBilingual:
     """FULL-REPORT-BILINGUAL: one Gemini call, ko+en stored under i18n."""
 
     def test_both_languages_stored_under_i18n_and_top_level_matches_requested_language(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         rows = [
             _row('B1', style='brutalist'), _row('B2', style='brutalist'),
@@ -563,13 +561,13 @@ class TestGeneratePersonaReportBilingual:
             _row('B5', style='other'), _row('B6', style='other'),
         ]
         services = _mock_cursor(monkeypatch, rows)
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_BILINGUAL_REPORT),
         )
 
-        report = generation.generate_persona_report(
+        report = report_text.generate_persona_report(
             ['B1', 'B2', 'B3', 'B4'], ['B5', 'B6'], language='en',
         )
 
@@ -579,31 +577,30 @@ class TestGeneratePersonaReportBilingual:
         assert report['i18n']['en']['pattern_paragraph'] == _STUB_BILINGUAL_REPORT['en']['pattern_paragraph']
         # Top-level (backward-compat) fields track the REQUESTED language ('en').
         assert report['persona_type'] == 'The Minimalist'
-        assert report['one_liner'] == _STUB_BILINGUAL_REPORT['en']['one_liner']
         # dominant_* stay single top-level English arrays, unaffected by i18n split.
         assert report['dominant_programs'] == ['Housing']
         assert report['dominant_styles'] == ['Modernist']
         assert report['dominant_materials'] == ['concrete']
 
     def test_top_level_defaults_to_korean_when_language_omitted(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_BILINGUAL_REPORT),
         )
 
-        report = generation.generate_persona_report(['B1'])  # language defaults to 'ko'
+        report = report_text.generate_persona_report(['B1'])  # language defaults to 'ko'
         assert report['persona_type'] == '미니멀리스트'
         assert report['i18n']['en']['persona_type'] == 'The Minimalist'
 
     def test_missing_language_block_filled_from_other_with_warning(self, monkeypatch, caplog):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         malformed_payload = {
             'en': _STUB_BILINGUAL_REPORT['en'],
             'dominant_programs': ['Housing'],
@@ -621,7 +618,7 @@ class TestGeneratePersonaReportBilingual:
         rec_logger = logging.getLogger('apps.recommendation')
         rec_logger.addHandler(caplog.handler)
         try:
-            report = generation.generate_persona_report(['B1'], language='en')
+            report = report_text.generate_persona_report(['B1'], language='en')
         finally:
             rec_logger.removeHandler(caplog.handler)
 
@@ -630,16 +627,16 @@ class TestGeneratePersonaReportBilingual:
         assert any('ko block missing' in record.message for record in caplog.records)
 
     def test_empty_facts_keeps_llm_pattern_paragraph_in_both_languages(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1')])
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_BILINGUAL_REPORT),
         )
 
-        report = generation.generate_persona_report(['B1'])
+        report = report_text.generate_persona_report(['B1'])
 
         assert report['taste_facts']['facts'] == []
         # _STUB_BILINGUAL_REPORT has no digits -> passes the interpretive guard.
@@ -649,16 +646,16 @@ class TestGeneratePersonaReportBilingual:
         assert report['i18n']['en']['description'] == _STUB_BILINGUAL_REPORT['en']['description']
 
     def test_old_flat_model_output_treated_as_requested_language_only(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
-        monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+        monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
         monkeypatch.setattr(
             services, 'generate_content_with_fallback',
             lambda *a, **kw: _fake_gemini_response(_STUB_REPORT),
         )
 
-        report = generation.generate_persona_report(['B1'], language='ko')
+        report = report_text.generate_persona_report(['B1'], language='ko')
 
         assert report['persona_type'] == 'The Minimalist'
         # Old flat output only ever named one language -- both i18n slots get
@@ -804,8 +801,8 @@ class TestPatternText:
         assert '1x' not in build_fact_paragraph([fact], 'en')
 
 
-def _stub_llm(monkeypatch, services, generation, ko_pattern, en_pattern):
-    monkeypatch.setattr(generation, 'build_persona_prompt', lambda language: 'SYS')
+def _stub_llm(monkeypatch, services, report_text, ko_pattern, en_pattern):
+    monkeypatch.setattr(report_text, 'build_persona_prompt', lambda language: 'SYS')
     payload = json.loads(json.dumps(_STUB_BILINGUAL_REPORT))
     payload['ko']['pattern_paragraph'] = ko_pattern
     payload['en']['pattern_paragraph'] = en_pattern
@@ -829,7 +826,7 @@ _COMP_ARGS = (['B1', 'B2', 'B3'], ['D1', 'D2', 'D3'])
 class TestGeneratePersonaReportTiers:
 
     def test_facts_path_pattern_source_and_mode(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         rows = [
             _row('B1', style='brutalist'), _row('B2', style='brutalist'),
@@ -837,33 +834,33 @@ class TestGeneratePersonaReportTiers:
             _row('B5', style='other'), _row('B6', style='other'),
         ]
         services = _mock_cursor(monkeypatch, rows)
-        captured = _stub_llm(monkeypatch, services, generation, 'KO text', 'EN text')
-        report = generation.generate_persona_report(['B1', 'B2', 'B3', 'B4'], ['B5', 'B6'])
+        captured = _stub_llm(monkeypatch, services, report_text, 'KO text', 'EN text')
+        report = report_text.generate_persona_report(['B1', 'B2', 'B3', 'B4'], ['B5', 'B6'])
         assert json.loads(captured['contents'])['pattern_mode'] == 'facts'
         assert report['pattern_source'] == 'facts'
         assert report['taste_facts']['tier'] == 'strict'
         assert report['i18n']['ko']['pattern_paragraph'] == 'KO text'
 
     def test_relaxed_path(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         rows = [_row('B1', style='x'), _row('B2', style='x'), _row('B3', style='y'), _row('B4', style='z')]
         services = _mock_cursor(monkeypatch, rows)
-        captured = _stub_llm(monkeypatch, services, generation, 'KO text', 'EN text')
-        report = generation.generate_persona_report(['B1', 'B2'], ['B3', 'B4'])
+        captured = _stub_llm(monkeypatch, services, report_text, 'KO text', 'EN text')
+        report = report_text.generate_persona_report(['B1', 'B2'], ['B3', 'B4'])
         assert json.loads(captured['contents'])['pattern_mode'] == 'facts'
         assert report['pattern_source'] == 'relaxed'
         assert report['taste_facts']['tier'] == 'relaxed'
 
     def test_composition_path_numbers_real(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, _COMPOSITION_ROWS)
         captured = _stub_llm(
-            monkeypatch, services, generation,
+            monkeypatch, services, report_text,
             '좋아요한 3곳 중 3곳이 x 스타일의 건물이었어요.', '3 of the 3 buildings you liked had a x style.',
         )
-        report = generation.generate_persona_report(*_COMP_ARGS)
+        report = report_text.generate_persona_report(*_COMP_ARGS)
         sent = json.loads(captured['contents'])
         assert sent['pattern_mode'] == 'composition'
         assert sent['facts'][0]['liked_with'] == 3 and sent['facts'][0]['liked_total'] == 3
@@ -872,24 +869,24 @@ class TestGeneratePersonaReportTiers:
         assert 'D1' not in json.dumps(report)
 
     def test_composition_llm_with_invented_number_replaced(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, _COMPOSITION_ROWS)
-        _stub_llm(monkeypatch, services, generation, '좋아요한 3곳 중 9곳이 x 건물이었어요.', 'ok no digits')
-        report = generation.generate_persona_report(*_COMP_ARGS)
+        _stub_llm(monkeypatch, services, report_text, '좋아요한 3곳 중 9곳이 x 건물이었어요.', 'ok no digits')
+        report = report_text.generate_persona_report(*_COMP_ARGS)
         assert report['i18n']['ko']['pattern_paragraph'] == '좋아요한 3곳 중 3곳이 x 스타일의 건물이었어요.'
         assert report['i18n']['en']['pattern_paragraph'] == 'ok no digits'
         assert report['pattern_source'] == 'fallback'
 
     def test_interpretive_path_prompt_mode_and_digit_guard(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
         captured = _stub_llm(
-            monkeypatch, services, generation,
+            monkeypatch, services, report_text,
             '고르신 건물들을 보면 3곳이 x예요.', 'Looking at the buildings you chose, you seem drawn to x.',
         )
-        report = generation.generate_persona_report(['B1'])
+        report = report_text.generate_persona_report(['B1'])
         assert json.loads(captured['contents'])['pattern_mode'] == 'interpretive'
         for key in ('ko', 'en'):
             assert not any(ch.isdigit() for ch in report['i18n'][key]['pattern_paragraph'])
@@ -898,23 +895,23 @@ class TestGeneratePersonaReportTiers:
         assert report['pattern_source'] == 'fallback'
 
     def test_interpretive_clean_llm_text_kept(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
-        _stub_llm(monkeypatch, services, generation, '고르신 건물들을 보면 x에 끌려요.', 'Looking at the buildings you chose, x.')
-        report = generation.generate_persona_report(['B1'])
+        _stub_llm(monkeypatch, services, report_text, '고르신 건물들을 보면 x에 끌려요.', 'Looking at the buildings you chose, x.')
+        report = report_text.generate_persona_report(['B1'])
         assert report['pattern_source'] == 'interpretive'
         assert report['pattern_paragraph'] == '고르신 건물들을 보면 x에 끌려요.'
 
     def test_blank_llm_fallback_both_languages_from_facts(self, monkeypatch, caplog):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, _COMPOSITION_ROWS)
-        _stub_llm(monkeypatch, services, generation, '', '   ')
+        _stub_llm(monkeypatch, services, report_text, '', '   ')
         rec_logger = logging.getLogger('apps.recommendation')
         rec_logger.addHandler(caplog.handler)
         try:
-            report = generation.generate_persona_report(*_COMP_ARGS)
+            report = report_text.generate_persona_report(*_COMP_ARGS)
         finally:
             rec_logger.removeHandler(caplog.handler)
         assert report['i18n']['ko']['pattern_paragraph'] == '좋아요한 3곳 중 3곳이 x 스타일의 건물이었어요.'
@@ -923,35 +920,35 @@ class TestGeneratePersonaReportTiers:
         assert any('deterministic fallback' in r.message for r in caplog.records)
 
     def test_blank_one_language_keeps_other_and_fills_blank(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
-        _stub_llm(monkeypatch, services, generation, '', 'Looking at the buildings you chose, you like x.')
-        report = generation.generate_persona_report(['B1'], language='en')
+        _stub_llm(monkeypatch, services, report_text, '', 'Looking at the buildings you chose, you like x.')
+        report = report_text.generate_persona_report(['B1'], language='en')
         assert report['i18n']['en']['pattern_paragraph'] == 'Looking at the buildings you chose, you like x.'
         assert report['i18n']['ko']['pattern_paragraph'] == '고르신 건물들을 보면 x 쪽에 끌리는 취향이 보여요.'
         assert report['pattern_paragraph'] == report['i18n']['en']['pattern_paragraph']
 
     def test_blank_llm_no_tags_uses_generic(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
         from apps.recommendation.services._pattern_text import GENERIC_EN, GENERIC_KO
 
         services = _mock_cursor(monkeypatch, [_row('B1')])
-        _stub_llm(monkeypatch, services, generation, '', '')
-        report = generation.generate_persona_report(['B1'])
+        _stub_llm(monkeypatch, services, report_text, '', '')
+        report = report_text.generate_persona_report(['B1'])
         assert report['i18n']['ko']['pattern_paragraph'] == GENERIC_KO
         assert report['i18n']['en']['pattern_paragraph'] == GENERIC_EN
 
     def test_blank_llm_with_dislike_fact_strips_ids(self, monkeypatch):
-        from apps.recommendation.services import generation
+        from apps.recommendation.services import report_text
 
         rows = [
             _row('B1', style='other'), _row('B2', style='other'), _row('B3', style='other'),
             _row('B4', style='brutalist'), _row('B5', style='brutalist'), _row('B6', style='brutalist'),
         ]
         services = _mock_cursor(monkeypatch, rows)
-        _stub_llm(monkeypatch, services, generation, '', '')
-        report = generation.generate_persona_report(['B1', 'B2', 'B3'], ['B4', 'B5', 'B6'])
+        _stub_llm(monkeypatch, services, report_text, '', '')
+        report = report_text.generate_persona_report(['B1', 'B2', 'B3'], ['B4', 'B5', 'B6'])
         blob = json.dumps(report)
         for disliked_id in ('B4', 'B5', 'B6'):
             assert disliked_id not in blob

@@ -1,28 +1,13 @@
 /**
  * AssessmentCard — one personality-assessment question rendered as a swipe-deck
- * card.
- *
- * Shares its entire surface with the shared card shell: it spreads
- * `cardShellStyle` / `questionCardBodyStyle` / `questionTitleStyle` /
- * `questionBadgeStyle` / `questionOptionStyle` from cardShell.js, which in
- * turn takes its footprint from useCardSize(). Nothing
- * here re-declares a radius, shadow, padding or font size of its own. (The
- * in-session QuestionCard these exports were originally extracted from was
- * removed — FULL-RECOMMEND-1 — but the exports themselves remain load-bearing
- * for this component.)
+ * card. Its footprint comes from useCardSize(), like SwipeDeck's ladder; looks
+ * live in the CSS module.
  *
  * Every interactive element carries the `pressable` class: the vendored
  * tinderCard fork calls preventDefault() on touchstart unless the event's
  * srcElement className includes it (lib/tinderCard.js), which would otherwise
  * swallow taps and the option-list scroll on touch devices.
  */
-import {
-  cardShellStyle,
-  questionCardBodyStyle,
-  questionTitleStyle,
-  questionBadgeStyle,
-  questionOptionStyle,
-} from './cardShell.ts'
 import { useCardSize } from '../hooks/useCardSize.ts'
 import { LIKERT_KEYS, LIKERT_VALUES } from '../constants/assessmentQuestions.ts'
 import styles from './AssessmentCard.module.css'
@@ -54,15 +39,15 @@ export default function AssessmentCard({ question, selected, disabled, onAnswer 
   const questionText = language === 'en' ? (question.text_en || question.text_ko) : question.text_ko
 
   return (
-    <div style={{ ...cardShellStyle, width, height, ...questionCardBodyStyle, justifyContent: 'center' }}>
+    <div className={styles.card} style={{ width, height }}>
 
       {/* Badge */}
-      <p style={{ ...questionBadgeStyle, textAlign: 'center' }}>
+      <p className={styles.badge}>
         {t('assessmentCard.chooseCloseness')}
       </p>
 
       {/* Question text */}
-      <p style={questionTitleStyle}>{questionText}</p>
+      <p className={styles.question}>{questionText}</p>
 
       {/* Likert options — unchanged 5-point scale, -2..+2 */}
       <div
@@ -82,7 +67,6 @@ export default function AssessmentCard({ question, selected, disabled, onAnswer 
               type="button"
               disabled={disabled}
               className={`${styles.option} ${isSelected ? styles.optionSelected : ''} pressable`}
-              style={questionOptionStyle}
               onClick={() => onAnswer(val)}
               aria-pressed={isSelected}
             >

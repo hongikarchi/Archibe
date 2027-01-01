@@ -1,0 +1,41 @@
+/* Fireworks on the "ten likes" card only (DESIGN.md §8.15). Decoration. */
+.burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: burst 2.6s linear infinite both;
+}
+
+.bright,
+.soft {
+  fill: var(--burst);
+  stroke: var(--burst);
+}
+.soft {
+  --burst: var(--stage-white);
+}
+.bright > path,
+.soft > path {
+  stroke-width: 0.29;
+  stroke-linecap: round;
+}
+.bright > circle,
+.soft > circle {
+  stroke: none;
+}
+
+@keyframes burst {
+  0% { transform: scale(0); opacity: 0; }
+  2% { transform: scale(0.12); opacity: 1; }
+  18% { transform: scale(0.95); opacity: 1; animation-timing-function: ease-out; }
+  30% { transform: scale(1.08); opacity: 1; }
+  48%, 100% { transform: scale(1.16); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fireworks {
+    visibility: hidden;
+  }
+  .burst {
+    animation: none;
+  }
+}

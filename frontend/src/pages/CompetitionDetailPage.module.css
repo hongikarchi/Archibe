@@ -32,9 +32,8 @@
   display: flex;
   gap: 12px;
   padding: 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  background: var(--accent-tint);
+  border-radius: var(--radius-md);
 }
 
 .posterCol {
@@ -50,16 +49,11 @@
   width: 112px;
   height: 158px;
   padding: 0;
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius-sm);
   background: var(--color-surface-2);
   overflow: hidden;
   cursor: zoom-in;
-  transition: border-color var(--motion-fast) var(--motion-ease);
-}
-
-.thumbBtn:hover {
-  border-color: var(--accent-1);
 }
 
 .thumbBtn:focus-visible {
@@ -78,7 +72,7 @@
   margin: 0;
   font-size: var(--fs-caption);
   line-height: 1.4;
-  color: var(--color-text-muted);
+  color: var(--accent-tint-text);
   overflow-wrap: anywhere;
 }
 
@@ -107,7 +101,7 @@
 .label {
   font-size: var(--fs-caption);
   font-weight: var(--fw-medium);
-  color: var(--color-text-muted);
+  color: var(--accent-tint-text);
 }
 
 .value {
@@ -132,7 +126,7 @@
   margin: 0;
   font-size: var(--fs-body);
   line-height: 1.5;
-  color: var(--color-text-muted);
+  color: var(--accent-tint-text);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -157,17 +151,16 @@
   align-items: flex-start;
   gap: 10px;
   padding: 16px;
-  background: color-mix(in srgb, var(--accent-1) 8%, var(--color-surface));
-  border: 1px solid color-mix(in srgb, var(--accent-1) 22%, var(--color-border));
-  border-radius: var(--radius-lg);
+  background: var(--accent-tint);
+  border-radius: var(--radius-md);
 }
 
 .chip {
   display: inline-block;
-  padding: 3px 10px;
+  padding: 4px 13px;
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-destructive) 12%, transparent);
-  color: var(--color-destructive);
+  background: var(--accent-1-fill);
+  color: #fff;
   font-size: var(--fs-caption);
   font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
@@ -186,7 +179,7 @@
   margin: 0;
   font-size: var(--fs-body);
   line-height: 1.5;
-  color: var(--color-text-muted);
+  color: var(--accent-tint-text);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -223,7 +216,7 @@
   min-height: 44px;
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
-  color: var(--accent-1);
+  color: var(--accent-1-text);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -235,34 +228,27 @@
 .sourceLink:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
 }
 
 /* ── Interest ───────────────────────────────────────────────────────────── */
 
 .interestBtn {
   width: 100%;
-  height: 56px;
-  border: 1.5px solid var(--accent-1);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--accent-1) 8%, var(--color-surface));
-  color: var(--accent-1);
+  min-height: 52px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--accent-1-fill);
+  color: #fff;
   font-family: inherit;
   font-size: var(--fs-emphasis);
   font-weight: var(--fw-bold);
   cursor: pointer;
-  transition:
-    transform var(--motion-normal) var(--motion-ease),
-    background var(--motion-fast) var(--motion-ease);
+  transition: background var(--motion-fast) var(--motion-ease);
 }
 
 .interestBtn:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-.interestBtn:active:not(:disabled) {
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-1) 28%, transparent);
-  transition: transform var(--motion-normal) var(--motion-ease), box-shadow 0s;
+  background: color-mix(in srgb, var(--accent-1-fill), #000 8%);
 }
 
 .interestBtn:focus-visible {
@@ -275,8 +261,10 @@
   cursor: default;
 }
 
-.interestBtnOn {
-  background: color-mix(in srgb, var(--accent-1) 16%, var(--color-surface));
+.interestBtnOn,
+.interestBtnOn:hover:not(:disabled) {
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
 }
 
 .interestCount {
@@ -285,6 +273,82 @@
   font-size: var(--fs-caption);
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* ── Interested people — row values follow the messaging inbox row ──────── */
+
+.people {
+  margin: 24px 0;
+}
+
+.peopleCaption {
+  margin: 4px 0 0;
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+.peopleList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.personRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+.personRow:hover {
+  background: var(--color-surface-2);
+}
+
+.personRow:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: -2px;
+}
+
+.personText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.personName,
+.personType {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personName {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+}
+
+.personType {
+  font-size: var(--fs-caption);
+  color: var(--color-text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .personRow {
+    transition: none;
+  }
 }
 
 /* ── Inline error (DESIGN.md §8.9 tier 2) ───────────────────────────────── */
@@ -303,19 +367,18 @@
 .retryBtn {
   min-height: 44px;
   padding: 0 20px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
   color: var(--color-text);
   font-family: inherit;
   font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   cursor: pointer;
-  transition: border-color var(--motion-fast) var(--motion-ease);
 }
 
 .retryBtn:hover {
-  border-color: var(--accent-1);
+  background: color-mix(in srgb, var(--color-surface-2), var(--color-text) 6%);
 }
 
 .retryBtn:focus-visible {
@@ -323,24 +386,7 @@
   outline-offset: 2px;
 }
 
-/* ── Toast — DESIGN.md §8.11, bottom-center glassmorphic.
-   z-index sits above the poster lightbox (1000) and its report modal (1100). */
+/* Shared toast look (DESIGN.md §8.11); its z-index 1200 clears the lightbox (1000) and report modal (1100) */
 .toast {
-  position: fixed;
-  bottom: var(--tabbar-clearance);
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: calc(100vw - 32px);
-  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  padding: 10px 16px;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-medium);
-  color: var(--color-text);
-  text-align: center;
-  z-index: 1200;
-  pointer-events: none;
+  composes: toast from '../components/Toast.module.css';
 }

@@ -13,16 +13,21 @@ class Project(models.Model):
     project_id      = models.UUIDField(primary_key=True, default=uuid.uuid4)
     user            = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='projects')
     name            = models.CharField(max_length=200)
-    liked_ids       = models.JSONField(default=list)   # list[{id: str, intensity: float}] — Like 1.0, Love 1.8 (Sprint 3 A-1)
+    liked_ids       = models.JSONField(default=list)   # list[{id, intensity}]; intensity written as 1.0, never read, key kept for shape (#360)
     disliked_ids    = models.JSONField(default=list)   # list[str] — building_ids only, no intensity
     saved_ids       = models.JSONField(default=list)   # DEPRECATED/UNUSED: bookmark feature removed; column kept until DB cleanup (issue #463)
     filters         = models.JSONField(default=dict)
-    raw_query       = models.TextField(null=True, blank=True)  # original user search text, shown on public Board
+    raw_query       = models.TextField(null=True, blank=True)  # original user search text, owner-only
     analysis_report = models.JSONField(null=True, blank=True)
     final_report    = models.JSONField(null=True, blank=True)
+    # report_image(_mime): no longer read/written, removal is a separate decision. Still read by
+    # the /people feed condition (apps/social/views_people.py) and seeded by seed_discovery.
     report_image      = models.TextField(null=True, blank=True)   # base64 image data
     report_image_mime = models.CharField(max_length=32, null=True, blank=True)
     axis_scores       = models.JSONField(null=True, blank=True)   # 4-axis taste-spectrum scores (FULL-PERSONA-SPECTRUM 2026-09-27; legacy rows may still hold the old flat 5-axis shape -- displayed as-is, only upgraded to the new shape on report generate/regenerate, 2026-09-28)
+    # Parts of the persona arch drawn with the report (services/persona_arch.py).
+    # NULL = not decided (no report, or deciding failed).
+    persona_arch    = models.JSONField(null=True, blank=True)
     created_at      = models.DateTimeField(auto_now_add=True)
     updated_at      = models.DateTimeField(auto_now=True)
 
@@ -101,8 +106,8 @@ class AnalysisSession(models.Model):
     # DEPRECATED/UNUSED: no longer written since the bookmark feature was removed; column kept until DB cleanup (issue #463).
     # Null when the flag for that channel was off, or for sessions before migration 0013.
     cosine_top10_ids  = models.JSONField(null=True, blank=True)  # first 10 cosine-ordered ids at result time
-    gemini_top10_ids  = models.JSONField(null=True, blank=True)  # first 10 Gemini-rerank ids (None when flag off)
-    dpp_top10_ids     = models.JSONField(null=True, blank=True)  # first 10 DPP-ordered ids (None when flag off)
+    gemini_top10_ids  = models.JSONField(null=True, blank=True)  # no longer written (rerank removed)
+    dpp_top10_ids     = models.JSONField(null=True, blank=True)  # no longer written (DPP removed)
     # unused since FULL-RECOMMEND-1 — pending BACK-RECOMMEND-6 decision (kept in DB;
     # all read/write code paths removed when the question-card feature was deleted).
     tag_axis_counts = models.JSONField(default=dict)   # {"style": {"minimal": 3}, ...}

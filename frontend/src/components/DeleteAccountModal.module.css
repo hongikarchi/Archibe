@@ -1,0 +1,30 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  word-break: keep-all;
+}
+
+.heading {
+  margin: 8px 0 0;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+}
+.heading ~ .heading { margin-top: 16px; }
+.text {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+ul.text { padding-left: 20px; }
+.warning {
+  margin: 16px 0 0;
+  color: var(--color-destructive);
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+}
+
+.field { display: block; }
+.field > span { margin-top: 16px; }
+
+.submit { margin-top: 16px; }

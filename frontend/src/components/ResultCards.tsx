@@ -1,38 +1,37 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import type { FinalReport, AxisScoresMap } from '../types/api.ts'
-import { useReportImageJob, reportImageJobs } from '../hooks/useReportImageJob.ts'
-import { useRegeneration } from '../hooks/useRegeneration.tsx'
 import { useReportRegenState } from '../hooks/useReportJobs.ts'
 import { useCardSize } from '../hooks/useCardSize.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
-import { safeImageMime } from '../utils/imageMime.ts'
 import TasteSpectrum from './TasteSpectrum.tsx'
-import EmptyState from './EmptyState.tsx'
 import PageLogoHeader from './PageLogoHeader.tsx'
 import PageTopControls from './PageTopControls.tsx'
 import PageBackButton from './PageBackButton.tsx'
 import type { SettlePhase } from '../utils/settleWait.ts'
-import { ImageSlot } from './PersonaReportPage.tsx'
+import ArchScene from './ArchScene.tsx'
+import { describePersonaArch, readPersonaArch, sceneOf } from '../utils/personaArch.ts'
+import { ArchNote, SkeletonLines } from './PersonaReportPage.tsx'
 import rp from './PersonaReportPage.module.css'
 import s from './ResultCards.module.css'
+import btn from './Button.module.css'
+import palette from './ArchScene.module.css'
+import AiLabel from './AiLabel.tsx'
 
 /**
  * ResultCards — the 3-card swipeable result view of /result/:sessionId
- * (FULL-REPORT-UI-1 WP3, #445). Look/copy/behaviour follow the approved mock
- * (archi-tinder-mock/persona-report-all.html: vCards / vPost); off-scale values
- * (DESIGN.md §11 E1/E5/E7/E8) live in ResultCards.module.css.
+ * (FULL-REPORT-UI-1 WP3, #445; look: DESIGN.md §8.16 "Result cards").
  *
  * Exports
- *   default  ResultCards      - the 3 cards (pattern + taste / persona / closing)
+ *   default  ResultCards      - the 3 cards (scene + taste / pattern / closing)
  *   named    ResultsStage     - page chrome (logo, top controls, centred card slot)
  *   named    ResultStateCard  - loading / failure / zero-likes card in the SAME box
  *
  * Card box = the Swipe card area: width/height from useCardSize() (the store
- * SwipeDeck/SwipePage use), centred, with a 16px side margin and an 8px peek of
- * the next card.
+ * SwipeDeck/SwipePage use). The carousel cards are 32px narrower so the next
+ * one peeks in; the state card takes the full width.
  */
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
@@ -40,37 +39,21 @@ const ACTIVE_THRESHOLD = 0.6      // card counts as "active" once 60 % visible
 const SIDE_PAD = 16               // carousel left padding (= scroll-padding-left in the CSS)
 const DRAG_START_PX = 6
 const CARD_COUNT = 3
-const TAG_STAGGER_S = 0.06        // E8
+const TAG_STAGGER_S = 0.06        // §3.5a
 const TAG_STAGGER_MAX_S = 0.66
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(REDUCED_MOTION_QUERY).matches
 }
 
-const ICON_PROPS = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-function IconRefresh() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-    </svg>
-  )
-}
-function IconSearch() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" />
-    </svg>
-  )
-}
-
 /* ── Page chrome ────────────────────────────────────────────────────────── */
-export function ResultsStage({ onLogout, onBack, children }: { onLogout?: () => void; onBack?: () => void; children?: ReactNode }) {
+export function ResultsStage({ onBack, children }: { onBack?: () => void; children?: ReactNode }) {
   const { width, height } = useCardSize()
   return (
     <div className={s.page}>
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={onBack} />} />
+      <PageTopControls onTint leading={<PageBackButton inline onClick={onBack} />} />
       <PageLogoHeader padding="0 0 6px" marginBottom={8} />
-      <div className={s.stage} style={{ '--cw': `${width}px`, '--ch': `${height}px` } as CSSProperties}>
+      <div className={s.stage} style={{ '--cw': `${width}px`, '--ch': `max(${height}px, min(612px, 100dvh - 232px))` } as CSSProperties}>
         {children}
       </div>
     </div>
@@ -78,18 +61,14 @@ export function ResultsStage({ onLogout, onBack, children }: { onLogout?: () => 
 }
 
 /* ── State card ─────────────────────────────────────────────────────────── */
-function Bar({ w, h, mb, className }: { w: string; h: number; mb?: number; className?: string }) {
-  return <div className={className ? `${rp.bar} ${className}` : rp.bar} style={{ width: w, height: h, marginBottom: mb }} />
-}
-
 /**
  * kind 'loading'  - "리포트를 만드는 중이에요" skeleton; `settlePhase` swaps the top
  *                   block while the last swipes are still saving
- *      'fail'     - report generation failed (title/body; the refresh icon retries)
+ *      'fail'     - no report (title/body + one button: retry or start exploring)
  *      'empty'    - zero likes (persona fallback + hint + start exploring)
  * Neutral tone, no red (DESIGN.md §8.9).
  */
-export function ResultStateCard({ kind, onAction, actionLabel, title, body, hint, settlePhase = 'idle', onKeepWaiting, onSaveNow, onRetry }: {
+export function ResultStateCard({ kind, onAction, actionLabel, title, body, hint, settlePhase = 'idle', onKeepWaiting, onSaveNow }: {
   kind: 'loading' | 'fail' | 'empty'
   onAction?: () => void
   actionLabel?: string
@@ -99,63 +78,42 @@ export function ResultStateCard({ kind, onAction, actionLabel, title, body, hint
   settlePhase?: SettlePhase
   onKeepWaiting?: () => void
   onSaveNow?: () => void
-  onRetry?: () => void
 }) {
   const { t } = useTranslation()
   if (kind === 'loading') {
     const done = settlePhase === 'done' || settlePhase === 'done_unsaved'
     const slow = settlePhase === 'slow' || settlePhase === 'choices'
+    const titleKey = done
+      ? (settlePhase === 'done_unsaved' ? 'results.settleDoneUnsaved' : 'results.settleDone')
+      : (settlePhase === 'idle' ? 'persona.loadingMake' : 'results.settleComputing')
     return (
-      <div className={`${s.stateBox} ${s.skel}${done ? ` ${s.skelDone}` : ''}`} role="status" aria-live="polite">
-        {done ? (
-          <p className={s.settleDone}>{t(settlePhase === 'done_unsaved' ? 'results.settleDoneUnsaved' : 'results.settleDone')}</p>
-        ) : (
-          <p className={rp.skelLabel} style={{ marginBottom: 22 }}>
-            {t(settlePhase === 'idle' ? 'persona.loadingMake' : 'results.settleComputing')}
-          </p>
-        )}
-        {slow && <p className={s.settleSlow}>{t('results.settleSlow')}</p>}
-        {settlePhase === 'choices' && (
-          <div className={s.choices}>
-            <p className={s.choiceNote}>{t('results.settleChoiceNote')}</p>
-            <div className={s.choiceActs}>
-              <button type="button" className={`${s.choiceBtn} ${s.choiceWait}`} onClick={onKeepWaiting}>{t('results.settleKeepWaiting')}</button>
-              <button type="button" className={`${s.choiceBtn} ${s.choiceSave}`} onClick={onSaveNow}>{t('results.settleSaveNow')}</button>
+      <div className={`${s.stateBox}${done ? ` ${s.done}` : ''}`} role="status" aria-live="polite">
+        <div className={s.stateInner}>
+          <ArchNote
+            title={t(titleKey)}
+            body={settlePhase === 'idle' ? t('persona.makingBody') : undefined}
+            hint={slow ? t('results.settleSlow') : undefined}
+          />
+          {settlePhase === 'choices' && (
+            <div className={s.choices}>
+              <p className={s.choiceNote}>{t('results.settleChoiceNote')}</p>
+              <div className={s.choiceActs}>
+                <button type="button" className={`${btn.secondary} ${s.choiceBtn}`} onClick={onKeepWaiting}>{t('results.settleKeepWaiting')}</button>
+                <button type="button" className={`${btn.strong} ${s.choiceBtn}`} onClick={onSaveNow}>{t('results.settleSaveNow')}</button>
+              </div>
             </div>
-          </div>
-        )}
-        <Bar w="34%" h={10} mb={16} /><Bar w="62%" h={26} mb={16} /><Bar w="96%" h={13} mb={8} />
-        <Bar w="90%" h={13} mb={8} /><Bar w="58%" h={13} mb={24} />
-        <div className={s.skelTags}><Bar w="64px" h={22} /><Bar w="64px" h={22} /><Bar w="64px" h={22} /></div>
-        <Bar w="100%" h={150} className={s.skelFill} />
+          )}
+          <SkeletonLines />
+        </div>
       </div>
     )
   }
   return (
     <div className={s.stateBox}>
-      <EmptyState
-        neutral
-        icon={kind === 'fail' ? <IconRefresh /> : <IconSearch />}
-        onIconAction={onRetry}
-        iconLabel={t('results.retry')}
-        title={title}
-        body={body}
-        hint={hint}
-        actionLabel={actionLabel}
-        onAction={onAction}
-      />
-    </div>
-  )
-}
-
-/* ── Small pieces ───────────────────────────────────────────────────────── */
-function Thumb({ imageData, imageMime, jobStatus, regenerating }: { imageData?: string | null; imageMime?: string | null; jobStatus?: string; regenerating?: boolean }) {
-  const src = imageData ? `data:${safeImageMime(imageMime)};base64,${imageData}` : null
-  const generating = !src && (jobStatus === 'generating' || regenerating)
-  return (
-    <div className={`${s.rv} ${s.thumb}`} style={{ '--d': '0s' } as CSSProperties} aria-hidden="true">
-      {src && <img className={s.thumbImg} src={src} alt="" />}
-      {generating && <div className={rp.skeletonPulse} />}
+      <div className={s.stateInner}>
+        <ArchNote mood={kind === 'fail' ? 'flat' : 'open'} title={title} body={body} hint={hint} />
+        <button type="button" className={`${btn.strong} ${rp.noteAction}`} onClick={onAction}>{actionLabel}</button>
+      </div>
     </div>
   )
 }
@@ -163,16 +121,15 @@ function Thumb({ imageData, imageMime, jobStatus, regenerating }: { imageData?: 
 /* ── Cards ──────────────────────────────────────────────────────────────── */
 /**
  * Props
- *   project   the project (finalReport, axisScores, reportImage, reportImageMime)
- *   backendId project UUID (image job + regeneration)
+ *   project   the project (finalReport, axisScores, personaArch)
+ *   backendId project UUID (report regeneration state)
  *   ctaLabel  closing-card CTA text
  *   onCta     () => void
  */
 export interface ResultCardsProject {
   finalReport?: FinalReport | null
   axisScores?: AxisScoresMap | null
-  reportImage?: string | null
-  reportImageMime?: string | null
+  personaArch?: unknown
   [k: string]: unknown
 }
 
@@ -194,20 +151,14 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
   const report = localizeReport(project?.finalReport || {}, language)
   const axisScores = project?.axisScores || null
   const legacy = isLegacyAxisScores(axisScores)
+  const personaArch = project?.personaArch
+  const archSentence = describePersonaArch(personaArch, language)
+  // The closing card's sky runs behind its text, above the scene itself.
+  const archParts = readPersonaArch(personaArch)
+  const sky = archParts && sceneOf(archParts).sky
 
-  // Image: same source + states as the shared report page. Image refresh is
-  // owner-only; a result screen is always the owner's.
-  const imageJob = useReportImageJob(backendId)
-  const imageData = imageJob.image || project?.reportImage || null
-  const imageMime = imageJob.image ? imageJob.mime : project?.reportImageMime
-  const regen = useRegeneration({ projectId: backendId, enabled: true, axisScores, withReport: false })
   // The new report failed and `project` still holds the older one.
   const reportRegen = useReportRegenState(backendId)
-
-  // Auto-start for legacy / previously failed boards (job must be idle; never after error/done).
-  useEffect(() => {
-    if (backendId && !imageData && imageJob.status === 'idle') reportImageJobs.start(backendId)
-  }, [backendId, imageData, imageJob.status])
 
   // Per-card reveal + dots: a card becomes "seen" the first time it is ≥60 % visible.
   useEffect(() => {
@@ -274,7 +225,7 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
   }
 
   const delay = (d: number) => ({ '--d': `${d}s` }) as CSSProperties
-  const cardCls = (i: number) => `${s.card} ${i === 2 ? s.cardEnd : ''} ${seen.has(i) ? s.seen : ''}`
+  const cardCls = (i: number, kind: string) => `${s.card} ${kind} ${seen.has(i) ? s.seen : ''}`
 
   const tags = [
     ...(report.dominant_programs || []),
@@ -298,62 +249,79 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
-          {/* 1 — pattern + taste analysis */}
-          <article className={cardCls(0)}>
-            <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')}</p>
-            <h1 className={`${s.rv} ${s.h2}`} style={delay(0.1)}>{t('persona.patternTitle')}</h1>
-            <p className={`${s.rv} ${s.pattern}`} style={delay(0.2)}>
-              {report.pattern_paragraph || t('persona.patternEmpty')}
-            </p>
-            <div className={s.tags}>
-              {tags.map((tag, i) => (
-                <span
-                  key={`${i}-${tag}`}
-                  className={`${s.rv} ${s.pop} ${rp.tag}`}
-                  style={delay(Math.min(0.25 + i * TAG_STAGGER_S, TAG_STAGGER_MAX_S))}
-                >
-                  {tag}
-                </span>
-              ))}
+          {/* 1 — scene, persona, taste */}
+          <article className={cardCls(0, s.cardFirst)}>
+            <div className={s.topScene}>
+              <ArchScene archShare={0.49} groundShare={0.23} arch={personaArch} />
             </div>
-            <h3 className={`${s.rv} ${s.h3}`} style={delay(0.3)}>{t('persona.tasteSection')}</h3>
-            {legacy && <p className={`${s.rv} ${s.legacy}`}>{t('persona.legacySpectrum')}</p>}
-            <div className={s.rv} style={delay(0.4)}>
-              <TasteSpectrum axisScores={axisScores || {}} rowHeight={48} animate={!reduced} play={seen.has(0)} />
+            <div className={s.firstBody}>
+              <div className={s.rv} style={delay(0.1)}>
+                <h1 className={s.name}>{report.persona_type}</h1> <AiLabel short />
+              </div>
+              {archSentence && <p className={`${s.rv} ${s.archLine}`} style={delay(0.2)}>{archSentence}</p>}
+              {legacy && <p className={`${s.rv} ${s.legacy}`}>{t('persona.legacySpectrum')}</p>}
+              <div className={s.rv} style={delay(0.3)}>
+                <TasteSpectrum axisScores={axisScores || {}} animate={!reduced} play={seen.has(0)} />
+              </div>
             </div>
           </article>
 
-          {/* 2 — persona */}
-          <article className={cardCls(1)}>
-            <p className={`${s.rv} ${s.eyebrow}`}>{t('detailB3.personaReportEyebrow')}</p>
-            <h2 className={`${s.rv} ${s.name}`} style={delay(0.1)}>{report.persona_type}</h2>
-            <p className={`${s.rv} ${s.oneLiner}`} style={delay(0.3)}>{report.one_liner}</p>
-            {report.description && (
-              <p className={`${s.rv} ${s.desc}`} style={delay(0.45)}>{report.description}</p>
-            )}
-            <div className={`${s.rv} ${s.mainSlot}`} style={delay(0.6)}>
-              <ImageSlot
-                fill
-                boardId={backendId}
-                personaName={report.persona_type}
-                imageData={imageData}
-                imageMime={imageMime}
-                jobStatus={imageJob.status}
-                {...regen.imageProps}
-                t={t}
+          {/* 2 — pattern */}
+          <article className={cardCls(1, s.cardAccent)}>
+            <div className={s.accentBody}>
+              <h2 className={`${s.rv} ${s.title}`}>{t('persona.patternTitle')}</h2>
+              <p className={s.rv} style={delay(0.05)}><AiLabel /></p>
+              <p className={`${s.rv} ${s.pattern}`} style={delay(0.1)}>
+                {report.pattern_paragraph || t('persona.patternEmpty')}
+              </p>
+              <div className={s.tags}>
+                {tags.map((tag, i) => (
+                  <span
+                    key={`${i}-${tag}`}
+                    className={`${s.rv} ${s.pop} ${rp.whiteChip}`}
+                    style={delay(Math.min(0.15 + i * TAG_STAGGER_S, TAG_STAGGER_MAX_S))}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+              {report.description && (
+                <p className={`${s.rv} ${s.desc}`} style={delay(0.45)}>{report.description}</p>
+              )}
+            </div>
+            <div className={s.accentGround}>
+              <ArchScene
+                archShare={0.4}
+                groundShare={0.33}
+                arch={personaArch}
+                style={{
+                  '--scene-sky': 'transparent',
+                  '--scene-ground': 'color-mix(in srgb, var(--accent-1-fill) 80%, #000)',
+                  '--scene-shadow': 'color-mix(in srgb, var(--accent-1-fill) 64%, #000)',
+                } as CSSProperties}
               />
             </div>
           </article>
 
           {/* 3 — closing */}
-          <article className={cardCls(2)}>
-            <Thumb imageData={imageData} imageMime={imageMime} jobStatus={imageJob.status} regenerating={regen.imageProps.imageRegenerating} />
-            <h2 className={`${s.rv} ${s.doneTitle}`} style={delay(0.1)}>{t('results.doneTitle')}</h2>
-            <p className={`${s.rv} ${s.doneName}`} style={delay(0.2)}>{report.persona_type}</p>
-            <p className={`${s.rv} ${s.doneBody}`} style={delay(0.3)}>{t('results.doneBody')}</p>
-            <button type="button" className={`${s.rv} ${s.cta}`} style={delay(0.4)} onClick={onCta}>
-              {ctaLabel}
-            </button>
+          <article
+            className={`${cardCls(2, s.cardEnd)} ${palette.palette}`}
+            style={sky ? { '--scene-sky': sky } as CSSProperties : undefined}
+          >
+            <div className={s.endText}>
+              <h2 className={`${s.rv} ${s.title}`}>{t('results.doneTitle')}</h2>
+              <p className={`${s.rv} ${s.doneName}`} style={delay(0.1)}>{report.persona_type} <AiLabel short /></p>
+              <p className={`${s.rv} ${s.doneBody}`} style={delay(0.2)}>{t('results.doneBody')}</p>
+            </div>
+            <div className={s.endScene}>
+              <ArchScene archShare={0.6} floorMin={96} arch={personaArch} mood="happy">
+                <div className={`${s.rv} ${s.endAction}`} style={delay(0.3)}>
+                  <button type="button" className={`${btn.strong} ${s.sceneBtn}`} onClick={onCta}>
+                    {ctaLabel}
+                  </button>
+                </div>
+              </ArchScene>
+            </div>
           </article>
         </div>
       </div>
@@ -370,7 +338,6 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           />
         ))}
       </div>
-      {regen.overlay}
     </>
   )
 }

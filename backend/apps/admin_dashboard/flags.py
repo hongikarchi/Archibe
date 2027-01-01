@@ -7,10 +7,6 @@ add an entry whose value could be a key/token/secret.
 from django.conf import settings
 
 
-def _rec(name):
-    return lambda: bool(settings.RECOMMENDATION.get(name, False))
-
-
 def _attr_bool(name):
     return lambda: bool(getattr(settings, name, False))
 
@@ -39,15 +35,6 @@ _REGISTRY = [
     ('LLM_PROVIDER', '텍스트 AI 제공자',
      '보드 이름·취향 리포트 생성에 쓰는 AI 회사입니다 (gemini 또는 openai).',
      _attr_str('LLM_PROVIDER')),
-    ('LLM_IMAGE_PROVIDER', '이미지 AI 제공자',
-     '취향 이미지 생성에 쓰는 AI 회사입니다 (gemini 또는 openai).',
-     _attr_str('LLM_IMAGE_PROVIDER')),
-    ('gemini_rerank_enabled', 'Gemini 재정렬',
-     '켜면 추천 결과를 마지막에 Gemini가 한 번 더 정렬합니다. 품질은 오르지만 응답이 느려질 수 있습니다.',
-     _rec('gemini_rerank_enabled')),
-    ('dpp_topk_enabled', '다양성 보정(DPP)',
-     '켜면 비슷한 건물만 몰리지 않도록 최종 추천 목록의 다양성을 수학적으로 맞춥니다.',
-     _rec('dpp_topk_enabled')),
 ]
 
 

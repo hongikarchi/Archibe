@@ -83,7 +83,6 @@ def create_session(request, profile, recent_cutoff):
     seed_ids = [s for s in raw_seeds if isinstance(s, str) and len(s) <= 20][:50]
 
     # raw_query: accept 'raw_query' (new FE key) with 'query' fallback for old clients.
-    # Separate from _raw_query_early below (which is coerced to None > 1000 chars for RRF).
     raw_query = (request.data.get('raw_query') or request.data.get('query') or '').strip()[:2000]
 
     # Fix 2: resolve project_id early so dedupe can skip when client targets a specific project.
@@ -173,10 +172,8 @@ def _create_session_from_filters(request, profile, recent_cutoff, project, force
                 initial_batch = list(existing_session.initial_batch or [])
                 first_card = engine.get_building_card(initial_batch[0]) if initial_batch else None
                 logger.info(
-                    'Session create dedupe hit: returning existing session %s for user %s '
-                    '(name=%r raw_query=%r)',
-                    existing_session.session_id, profile.id, project_name,
-                    raw_query[:40] if raw_query else '',
+                    'Session create dedupe hit: returning existing session %s for user %s',
+                    existing_session.session_id, profile.id,
                 )
                 evict_projects_list(profile.id)
                 evict_user_profile_detail(profile.user.id)
@@ -319,7 +316,8 @@ def _create_v2_core(profile, recent_cutoff, project, raw_name, is_placeholder_na
         existing = dedupe_qs.order_by('-created_at').first()
     if (existing is not None and session_pool.is_v2(existing)
             and (existing.project.filters or {}).get('taste_tags') == tag_dicts
-            and list(existing.initial_batch or []) == list(raw_start)):
+            and list(existing.initial_batch or []) == list(raw_start)
+            and not existing.swipes.exists()):  # a used session would start on a judged card
         with stage('dedupe_return_existing', session_id=str(existing.session_id)):
             ib = list(existing.initial_batch or [])
             first_card = engine.get_building_card(ib[0]) if ib else None
@@ -367,6 +365,8 @@ def _create_v2_core(profile, recent_cutoff, project, raw_name, is_placeholder_na
         session_pool.SELECTOR_KEY: session_pool.SELECTOR_V2,
         'taste_tags': tag_dicts,
     }
+    # Stored on the session only (pool refills read it); the start event goes without it.
+    stored_filters = {**original_filters, 'exclude_ids': list(raw_excl)} if raw_excl else original_filters
 
     with stage('session_insert'):
         with transaction.atomic():
@@ -398,7 +398,7 @@ def _create_v2_core(profile, recent_cutoff, project, raw_name, is_placeholder_na
                 like_vectors             = [],
                 convergence_history      = [],
                 previous_pref_vector     = [],
-                original_filters         = original_filters,
+                original_filters         = stored_filters,
                 original_filter_priority = [],
                 original_seed_ids        = list(seed_ids or []),
                 current_pool_tier        = 1,
@@ -529,11 +529,13 @@ def get_session_state(request, session):
                 and current_hint in set(exposed_ids)
                 and not session.swipes.filter(canonical_bld_id=current_hint).exists()):
             hint_card = engine.get_building_card(current_hint)  # None if not publishable
+        # `guide=1`: the action card is on the client's screen or still queued.
+        guide_ahead = session.action_card_shown and request.query_params.get('guide') == '1'
 
         residual = len([pid for pid in pool_ids if pid not in set(exposed_ids)]) if pool_ids else 0
         can_continue = (residual >= 1)
 
-        if residual == 0 and not hint_card:
+        if residual == 0 and not hint_card and not guide_ahead:
             # Truly exhausted — terminal state.
             return Response({
                 'session_id':      str(session.session_id),
@@ -555,7 +557,19 @@ def get_session_state(request, session):
         prefetch_card = None
         prefetch_card_2 = None
 
-        if hint_card:
+        if guide_ahead:
+            # Re-serve the guide card; nothing is exposed or saved.
+            if hint_card:
+                next_card, prefetch_card = hint_card, _build_action_card()
+            else:
+                next_card = _build_action_card()
+                # A card already served behind the guide card must still be seen.
+                swiped = set(session.swipes.values_list('canonical_bld_id', flat=True))
+                prefetch_card = next(
+                    (card for bid in reversed(exposed_ids)
+                     if bid not in swiped and (card := engine.get_building_card(bid))),
+                    None)
+        elif hint_card:
             next_card = hint_card
             prefetch_card, prefetch_card_2 = _v2_lookahead_cards(
                 session, like_vectors, pool_ids, exposed_ids, pool_embeddings,
@@ -701,11 +715,10 @@ def build_predicted_cards(session):
     """Compute the session's predicted (recommended) building cards.
 
     Factored out of get_session_result (FULL-REPORT-UI-1) so the board
-    recommendations endpoint reuses the exact MMR / rerank / DPP pipeline.
-    Pure read: no DB writes. Returns
-    (predicted_cards, cosine_top10, gemini_top10, dpp_top10).
+    recommendations endpoint reuses the exact MMR pipeline.
+    Pure read: no DB writes. Returns (predicted_cards, cosine_top10).
     """
-    # Hydrate like_vectors once; reused by all MMR / DPP calls below.
+    # Hydrate like_vectors once for the MMR call below.
     _hydrated_lv_result = hydrate_like_vectors(session) if session.like_vectors else []
 
     # Use MMR-diversified results when like_vectors available
@@ -724,104 +737,10 @@ def build_predicted_cards(session):
             k=RC['top_k_results'],
         )
 
-    # Topic 04(b) DPP: when flag ON, over-fetch candidates so DPP MAP can actually narrow.
-    # Without over-fetch, n == k and DPP's early-return branch fires (no-op).
-    # Cosine/Gemini top-10 provenance fields slice the first top_k_results entries
-    # of the over-fetched set so their semantics match pre-fix.
-    _overfetch_mult = RC.get('dpp_overfetch_multiplier', 3) if RC.get('dpp_topk_enabled', False) else 1
-    if _overfetch_mult > 1 and _hydrated_lv_result:
-        # Re-fetch with larger k via the MMR branch (already used when like_vectors exist)
-        predicted_cards = engine.get_top_k_mmr(
-            _hydrated_lv_result,
-            session.exposed_ids,
-            k=RC['top_k_results'] * _overfetch_mult,
-            round_num=session.current_round,
-            multimodal_floor=session.multimodal_floor,
-        )
+    # IMP-10 sub-task A / Spec v1.7 §11.1: top-10 set (returned, no longer persisted).
+    _cosine_top10 = [c['canonical_bld_id'] for c in predicted_cards][:10]
 
-    # Capture initial cosine order BEFORE any reorder (needed for RRF composition)
-    candidate_ids_cosine_order = [c['canonical_bld_id'] for c in predicted_cards]
-    rerank_rank_by_id = None  # populated only when Topic 02 ran with a real reorder
-
-    # IMP-10 sub-task A / Spec v1.7 §11.1: track top-10 sets (returned by build_predicted_cards; no longer persisted).
-    # cosine_top10 is always captured here (pre-rerank); other channels only when their flag ran.
-    # Sessions created before migration 0013 have None for all three fields (backward-compat).
-    # Note: SessionResultView is a GET but writes these fields once per result view.
-    # Writes are idempotent (same result on repeated calls) -- no semantic problem.
-    _cosine_top10 = candidate_ids_cosine_order[:10]
-    _gemini_top10 = None   # populated below only when rerank actually reordered
-    _dpp_top10 = None       # populated below only when DPP ran
-
-    # Topic 02: Gemini setwise rerank (session-end, off swipe hot path)
-    if RC.get('gemini_rerank_enabled', False) and len(predicted_cards) >= 2:
-        # Pass cards in the shape rerank_candidates expects: canonical_bld_id +
-        # name (top-level) and metadata.axis_* (as produced by engine._row_to_card).
-        candidate_metadata = [
-            {
-                'canonical_bld_id': c['canonical_bld_id'],
-                'name': c.get('name', ''),
-                'metadata': c.get('metadata') or {},
-            }
-            for c in predicted_cards
-        ]
-        liked_summary = services._liked_summary_for_rerank(session.project.liked_ids)
-        new_order = services.rerank_candidates(candidate_metadata, liked_summary)
-
-        # Capture both ranks for potential RRF fusion (Topic 02 ∩ 04 Option α).
-        # Sentinel: only set rerank_rank_by_id when rerank produced a real reorder.
-        # If rerank returned input order (failure / no-op), DPP falls back to cosine q.
-        # IMP-10 fix: _gemini_top10 reflects "Gemini ranked it" regardless of whether
-        # order changed -- provenance = "Gemini ran", not "Gemini moved it".
-        if new_order and set(new_order) == set(candidate_ids_cosine_order):
-            card_by_id = {c['canonical_bld_id']: c for c in predicted_cards}
-            _gemini_top10 = new_order[:10]  # IMP-10: store Gemini top-10 for provenance
-            if new_order != candidate_ids_cosine_order:
-                rerank_rank_by_id = {bid: i + 1 for i, bid in enumerate(new_order)}
-            predicted_cards = [card_by_id[bid] for bid in new_order if bid in card_by_id]
-
-    # Topic 04 (b): DPP greedy MAP at session-final top-K (with Option α composition)
-    if (RC.get('dpp_topk_enabled', False)
-            and len(predicted_cards) >= 2
-            and _hydrated_lv_result):
-        candidate_ids = [c['canonical_bld_id'] for c in predicted_cards]
-        k = min(RC.get('top_k_results', 20), len(candidate_ids))
-        card_by_id = {c['canonical_bld_id']: c for c in predicted_cards}
-
-        if rerank_rank_by_id is not None:
-            # Option α composition: q = min-max-rescaled RRF fusion
-            # (Investigation 07 + Investigation 14 §q derivation)
-            cosine_rank_by_id = {bid: i + 1 for i, bid in enumerate(candidate_ids_cosine_order)}
-            K_RRF = 60  # Investigation 07 standard k=60
-            fused = {
-                bid: (1.0 / (K_RRF + cosine_rank_by_id[bid])) + (1.0 / (K_RRF + rerank_rank_by_id[bid]))
-                for bid in candidate_ids
-                if bid in cosine_rank_by_id and bid in rerank_rank_by_id
-            }
-            if fused:
-                fmin = min(fused.values())
-                fmax = max(fused.values())
-                if fmax > fmin:
-                    q_values = {
-                        bid: 0.01 + 0.99 * (fused[bid] - fmin) / (fmax - fmin)
-                        for bid in fused
-                    }
-                else:
-                    q_values = {bid: 0.5 for bid in fused}  # all-equal edge case
-            else:
-                q_values = {}
-            dpp_order = engine.compute_dpp_topk(
-                predicted_cards, _hydrated_lv_result, k=k, q_override=q_values or None
-            )
-        else:
-            # Standalone Topic 04: q derived from max centroid cosine inside compute_dpp_topk
-            dpp_order = engine.compute_dpp_topk(predicted_cards, _hydrated_lv_result, k=k)
-
-        _dpp_top10 = dpp_order[:10]  # IMP-10: store DPP top-10 for provenance
-        predicted_cards = [card_by_id[bid] for bid in dpp_order if bid in card_by_id]
-
-    # Guard: ensure predicted_cards is exactly top_k_results items at response time.
-    # DPP path already narrows to k; non-DPP over-fetch=1 never grows.
-    # Defensive slice handles any edge case where over-fetch candidate leaks through.
+    # Guard: ensure predicted_cards is at most top_k_results items at response time.
     predicted_cards = predicted_cards[:RC.get('top_k_results', 20)]
 
-    return predicted_cards, _cosine_top10, _gemini_top10, _dpp_top10
+    return predicted_cards, _cosine_top10

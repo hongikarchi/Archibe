@@ -1,70 +1,97 @@
+import { useContext, useState } from 'react'
 import type { CSSProperties, ReactNode, SyntheticEvent } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useTheme } from '../hooks/useTheme.ts'
 import { useLanguage } from '../hooks/useLanguage.ts'
 import { useTranslation } from '../i18n/index.ts'
+import { useUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
 import { discoveryNavigationGuard } from '../utils/discoveryGuard.ts'
+import { PageRefreshContext } from '../context/_pageRefreshContext.ts'
+import ConfirmDialog from './ConfirmDialog.tsx'
 import FloatingIconButton from './FloatingIconButton.tsx'
+import RefreshIcon from './RefreshIcon.tsx'
 import SegmentedControl from './SegmentedControl.tsx'
 import styles from './PageTopControls.module.css'
 
 /**
- * PageTopControls — shared top controls on two fixed rails (decision
- * 2026-10-03): LEFT rail = [`leading` controls (back / exit), theme pill,
- * optional `trailing` control (own-profile settings button)]; RIGHT rail = [language pill, optional logout]. Both rails sit
- * at top 16, 8px gap, 28px circles vertically centered. Pages with a top-left
- * control pass it via `leading` (render PageBackButton with `inline`) so the
- * theme pill lands immediately to its right and nothing overlaps. Pages with
- * no leading control get the theme pill alone at top-left.
+ * PageTopControls — the fixed top bar (DESIGN.md §3.2, "Top bar exception").
+ * LEFT rail = [`leading` (back), refresh, `trailing` (own-profile settings)],
+ * the centre is left to PageLogoHeader's wordmark, RIGHT rail = [`beforeBell`
+ * (own-profile share), notification bell with unread badge (hidden on
+ * /notifications itself)].
  *
- * Design port (.claude/plans/archive/canvas-design-port.md): 42 boards render this
- * exact cluster (frontend/public/__mocks/discovery.html markup) — the user
- * confirmed language/theme switching belongs top-right on every page, not
- * only Settings → Appearance (which keeps working unchanged; this is an
- * additional shortcut).
+ * Refresh is a soft one (MainLayout remounts the current route, no reload) and
+ * passes the Discovery leave guard. `onRefresh` replaces both: the page
+ * reloads its own data in place (Discovery keeps its draft). `refresh={false}` where the page's own left
+ * button already uses that icon. `confirmRefresh`: ask first (unsaved input).
+ * `refreshDisabled`: do nothing (save / upload / generation in flight).
  *
- * Positioning is OWNED by this component (every caller wants the same spot).
- * The mock uses `position:absolute` inside its own 1440x900 canvas; the real
- * app has no positioned ancestor at that level, so `fixed` is the faithful
- * equivalent (LoginPage's prior `langToggleWrapStyle` made this exact call
- * first — this component generalizes it).
+ * `showPreferences` (login and onboarding only, where Settings is not reachable
+ * yet): theme pill left and language pill right, no bell. Theme pill is a
+ * 2-theme shortcut; "selected" shows only on an exact theme match.
  *
- * Theme pill — sun/moon only (mock parity), NOT a 4-way switcher and NOT a
- * light/dark toggle-pair:
- *   - sun  -> setTheme('github-light')  (exact target, mirrors the mock's
- *             onclick literally setting data-theme to 'github-light')
- *   - moon -> setTheme('github-dark')   (same, 'github-dark')
- *   - "selected" style applies only on an EXACT theme match. On ayu-light or
- *     synthwave-84, NEITHER button shows selected — this is intentional: the
- *     sun button must never falsely claim ayu-light as "light mode selected"
- *     (clicking it would silently switch the user off ayu-light to
- *     github-light). Settings -> Appearance keeps the full 4-theme swatch
- *     grid; this pill is a 2-theme shortcut, not a replacement.
- *
- * Logout — renders ONLY when `onLogout` is passed. Reuses MainLayout's exact
- * wiring (discoveryNavigationGuard.check gate) rather than reimplementing it.
- * LoginPage passes no `onLogout` (unauthenticated page) -> no logout button,
- * even though the mock's markup includes one (meaningless pre-login).
+ * Positioning is OWNED by this component. `band` adds a page-colored fade under
+ * the rails for pages whose content scrolls beneath them. `onTint`: card-colored
+ * circles, for the tinted page behind result cards and the report.
  */
 interface PageTopControlsProps {
-  onLogout?: () => void
   leading?: ReactNode
   trailing?: ReactNode
+  beforeBell?: ReactNode
+  refresh?: boolean
+  onRefresh?: () => void
+  confirmRefresh?: boolean
+  refreshDisabled?: boolean
+  showPreferences?: boolean
   band?: boolean
+  onTint?: boolean
 }
 
-export default function PageTopControls({ onLogout, leading = null, trailing = null, band = false }: PageTopControlsProps) {
+export default function PageTopControls({
+  leading = null, trailing = null, beforeBell = null, refresh = true, onRefresh, confirmRefresh = false, refreshDisabled = false,
+  showPreferences = false, band = false, onTint = false,
+}: PageTopControlsProps) {
+  const pageRefresh = useContext(PageRefreshContext)
   const { theme, setTheme } = useTheme()
   const { language, setLanguage } = useLanguage()
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  // Disabled for logged-out / onboarding users: no notification request.
+  const { count: unreadCount } = useUnreadNotifications(!showPreferences)
+  const unreadBadgeLabel = unreadCount > 9 ? '9+' : String(unreadCount)
+  const bellLabel = unreadCount > 0
+    ? `${t('profile.notifications')}, ${t('messaging.unreadCount', { n: unreadCount })}`
+    : t('profile.notifications')
+
+  const [askRefresh, setAskRefresh] = useState(false)
 
   const stop = (e: SyntheticEvent) => e.stopPropagation()
+  const railClass = onTint ? `${styles.controls} ${styles.onTint}` : styles.controls
 
-  function handleLogoutClick() {
+  function handleBellClick() {
+    // Same Discovery leave-warning gate as TabBar.
     if (discoveryNavigationGuard.check) {
-      discoveryNavigationGuard.check('logout', onLogout)
+      discoveryNavigationGuard.check('/notifications', () => navigate('/notifications'))
     } else {
-      onLogout()
+      navigate('/notifications')
+    }
+  }
+
+  function handleRefreshClick() {
+    if (onRefresh) {
+      onRefresh()
+      return
+    }
+    const proceed = () => {
+      if (confirmRefresh) setAskRefresh(true)
+      else pageRefresh?.()
+    }
+    if (discoveryNavigationGuard.check) {
+      discoveryNavigationGuard.check('refresh', proceed)
+    } else {
+      proceed()
     }
   }
 
@@ -78,90 +105,104 @@ export default function PageTopControls({ onLogout, leading = null, trailing = n
         onPointerDown={stop}
         onMouseDown={stop}
         onTouchStart={stop}
-        className={styles.controls}
-        style={leftRailStyle}
+        className={railClass}
+        style={showPreferences ? pillLeftRailStyle : leftRailStyle}
       >
         {leading}
-
-      {/* Theme pill — sun / moon, mock parity (see module docblock).
-          "selected" (and the sliding highlight) shows only on an EXACT theme
-          match — `value={theme}` naturally has no match on ayu-light /
-          synthwave-84, which SegmentedControl treats as "nothing selected"
-          rather than falling back to one of the two buttons. */}
-      <SegmentedControl
-        as="radio"
-        variant="pill"
-        size="sm"
-        pillHeight={22}
-        style={pillStyle}
-        options={[
-          { value: 'github-light', ariaLabel: 'Light theme', icon: (
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-            </svg>
-          ) },
-          { value: 'github-dark', ariaLabel: 'Dark theme', icon: (
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-            </svg>
-          ) },
-        ]}
-        value={theme}
-        onChange={setTheme}
-        optionClassName="pressable"
-        optionStyle={(opt, isActive) => tgIconStyle(isActive)}
-        highlightStyle={{ background: 'var(--color-bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.14)' }}
-        renderOption={(opt) => opt.icon}
-      />
+        {!showPreferences && refresh && (onRefresh || pageRefresh) && (
+          <FloatingIconButton
+            onClick={handleRefreshClick}
+            title={t('topbar.refresh')}
+            ariaLabel={t('topbar.refresh')}
+            disabled={refreshDisabled}
+          >
+            <RefreshIcon />
+          </FloatingIconButton>
+        )}
         {trailing}
+
+      {showPreferences && (
+        <SegmentedControl
+          as="radio"
+          variant="pill"
+          size="sm"
+          pillHeight={22}
+          style={pillStyle}
+          options={[
+            { value: 'github-light', ariaLabel: 'Light theme', icon: (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+              </svg>
+            ) },
+            { value: 'github-dark', ariaLabel: 'Dark theme', icon: (
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            ) },
+          ]}
+          value={theme}
+          onChange={setTheme}
+          optionClassName="pressable"
+          optionStyle={(opt, isActive) => tgIconStyle(isActive)}
+          highlightStyle={{ background: 'var(--color-bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.14)' }}
+          renderOption={(opt) => opt.icon}
+        />
+      )}
       </div>
       <div
         onPointerDown={stop}
         onMouseDown={stop}
         onTouchStart={stop}
-        className={styles.controls}
-        style={rightRailStyle}
+        className={railClass}
+        style={showPreferences ? pillRightRailStyle : rightRailStyle}
       >
-      {/* Language pill — variant="pill" size="sm": the shared sliding
-          highlight replaces the old per-button background swap (see
-          SegmentedControl docblock); `pillHeight=22` matches the buttons'
-          own height so the highlight fills them exactly (the outer 28px
-          pill height belongs to the track, not the highlight). */}
-      <SegmentedControl
-        as="radio"
-        variant="pill"
-        size="sm"
-        pillHeight={22}
-        style={pillStyle}
-        options={[
-          { value: 'ko', label: t('login.common.langKo') },
-          { value: 'en', label: t('login.common.langEn') },
-        ]}
-        value={language}
-        onChange={setLanguage}
-        optionClassName="pressable"
-        optionStyle={(opt, isActive) => tgStyle(isActive)}
-        highlightStyle={{ background: 'var(--color-bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.14)' }}
-        renderOption={(opt) => opt.label}
-      />
-
-      {/* Logout — only when a caller has one to wire up */}
-      {onLogout && (
+      {!showPreferences && beforeBell}
+      {showPreferences ? (
+        <SegmentedControl
+          as="radio"
+          variant="pill"
+          size="sm"
+          pillHeight={22}
+          style={pillStyle}
+          options={[
+            { value: 'ko', label: t('login.common.langKo') },
+            { value: 'en', label: t('login.common.langEn') },
+          ]}
+          value={language}
+          onChange={setLanguage}
+          optionClassName="pressable"
+          optionStyle={(opt, isActive) => tgStyle(isActive)}
+          highlightStyle={{ background: 'var(--color-bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.14)' }}
+          renderOption={(opt) => opt.label}
+        />
+      ) : pathname !== '/notifications' && (
         <FloatingIconButton
-          onClick={handleLogoutClick}
-          title={t('auth.logout')}
-          ariaLabel={t('auth.logout')}
-          className={styles.logoutBtn}
+          onClick={handleBellClick}
+          title={t('profile.notifications')}
+          ariaLabel={bellLabel}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-            <polyline points="16 17 21 12 16 7" />
-            <line x1="21" y1="12" x2="9" y2="12" />
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7 2.5 7h-17S6 15 6 9M10 20h4" />
           </svg>
+          {unreadCount > 0 && (
+            <span aria-hidden="true" style={badgeStyle}>
+              {unreadBadgeLabel}
+            </span>
+          )}
         </FloatingIconButton>
       )}
       </div>
+      {/* Outside the rails: they stop pointer events and sit on their own layer. */}
+      <ConfirmDialog
+        open={askRefresh}
+        title={t('topbar.refreshTitle')}
+        body={t('topbar.refreshBody')}
+        cancelLabel={t('modalB3.cancel')}
+        confirmLabel={t('topbar.refresh')}
+        onCancel={() => setAskRefresh(false)}
+        onConfirm={() => { setAskRefresh(false); pageRefresh?.() }}
+      />
     </>
   )
 }
@@ -173,13 +214,12 @@ export default function PageTopControls({ onLogout, leading = null, trailing = n
 
 const railBase: CSSProperties = {
   position: 'fixed',
-  top: 16,
   zIndex: 300,
   display: 'flex',
   gap: 8,
   alignItems: 'center',
 }
-// 16 (top) + 28 (circle) = 44 → opaque to ~52, fade out by 64.
+// 10 (top) + 44 (circle) = 54 → opaque to ~52, fade out by 64.
 const bandStyle: CSSProperties = {
   position: 'fixed',
   top: 0,
@@ -190,8 +230,19 @@ const bandStyle: CSSProperties = {
   pointerEvents: 'none',
   background: 'linear-gradient(to bottom, var(--color-bg) 0, var(--color-bg) 52px, transparent 100%)',
 }
-const leftRailStyle ={ ...railBase, left: 12 }
-const rightRailStyle = { ...railBase, right: 12 }
+// 44px circles: top 10 centres them on the wordmark (y = 20 inset + 24 line / 2).
+const leftRailStyle: CSSProperties = { ...railBase, top: 10, left: 16 }
+const rightRailStyle: CSSProperties = { ...railBase, top: 10, right: 16 }
+// 28px preference pills keep their own inset.
+const pillLeftRailStyle: CSSProperties = { ...railBase, top: 16, left: 12 }
+const pillRightRailStyle: CSSProperties = { ...railBase, top: 16, right: 12 }
+
+const badgeStyle: CSSProperties = {
+  position: 'absolute', top: -3, right: -3,
+  minWidth: 15, height: 15, padding: '0 4px',
+  borderRadius: 999, background: 'var(--accent-1-fill)', color: '#fff',
+  fontSize: 'var(--fs-caption)', fontWeight: 700, lineHeight: '15px', textAlign: 'center',
+}
 
 const pillStyle: CSSProperties = {
   display: 'flex',

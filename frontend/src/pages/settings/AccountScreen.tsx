@@ -10,12 +10,12 @@
  */
 import { useState, useEffect } from 'react'
 import type { CSSProperties, FormEvent, KeyboardEvent, ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { getMe, updateMyProfile, setPassword as apiSetPassword } from '../../api/client.ts'
 import { getMyPersonality, patchMyPersonality } from '../../api/personality.ts'
 import GoogleVerifyButton from '../../components/GoogleVerifyButton.tsx'
 import { hasGoogleLogin } from '../../utils/loginFlow.ts'
 import { useGoogleEmailVerify } from '../../hooks/useGoogleEmailVerify.ts'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import PageLogoHeader from '../../components/PageLogoHeader.tsx'
 import PageTopControls from '../../components/PageTopControls.tsx'
@@ -24,6 +24,7 @@ import PageShell from '../../components/PageShell.tsx'
 import PageTitle from '../../components/PageTitle.tsx'
 import PasswordInput from '../../components/PasswordInput.tsx'
 import Toggle from '../../components/Toggle.tsx'
+import DeleteAccountModal from '../../components/DeleteAccountModal.tsx'
 import btnStyles from '../../components/Button.module.css'
 import styles from './AccountScreen.module.css'
 
@@ -52,13 +53,9 @@ const READONLY_VALUE_STYLE = {
   padding: '10px 0',
 }
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function AccountScreen({ onLogout }: ScreenProps) {
-  const navigate = useNavigate()
+export default function AccountScreen({ onAccountDeleted }: { onAccountDeleted: () => void }) {
   const { t } = useTranslation()
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const [me, setMe] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -238,7 +235,10 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome navigate={navigate} onLogout={onLogout} />}
+      chrome={<ScreenChrome
+        confirmRefresh={isDirty || !!(currentPassword || newPassword || confirmPassword)}
+        refreshDisabled={saving || savingPassword || discoverySaving || verifyLoading}
+      />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('account.title')}</PageTitle>
@@ -267,7 +267,7 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
           <div style={{
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-lg)',
+            borderRadius: 'var(--radius-md)',
             overflow: 'hidden',
           }}>
             {/* Account status — tap target while unverified */}
@@ -275,7 +275,7 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
               <InfoRow
                 label={t('account.status')}
                 value={t('account.statusVerified')}
-                valueStyle={{ color: 'var(--accent-1)', fontWeight: 600 }}
+                valueStyle={{ color: 'var(--accent-1-text)', fontWeight: 600 }}
                 last={!me?.email}
               />
             ) : googleConfigured ? (
@@ -315,7 +315,7 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
               <InfoRow
                 label={t('account.email')}
                 value={t('account.emailVerified', { email: me.email })}
-                valueStyle={{ color: 'var(--accent-1)', fontWeight: 500 }}
+                valueStyle={{ color: 'var(--accent-1-text)', fontWeight: 500 }}
                 last
               />
             )}
@@ -389,7 +389,7 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
                 border: '1px solid var(--accent-1)',
                 borderRadius: 'var(--radius-sm)',
                 fontSize: 13,
-                color: 'var(--accent-1)',
+                color: 'var(--accent-1-text)',
                 fontWeight: 500,
               }}>
                 {t('account.idSaved')}
@@ -480,7 +480,7 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
                 border: '1px solid var(--accent-1)',
                 borderRadius: 'var(--radius-sm)',
                 fontSize: 13,
-                color: 'var(--accent-1)',
+                color: 'var(--accent-1-text)',
                 fontWeight: 500,
               }}>
                 {me?.has_password ? t('account.passwordChanged') : t('account.passwordSetSuccess')}
@@ -532,7 +532,7 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
               padding: '14px 16px',
               background: 'var(--color-surface)',
               border: '1px solid var(--color-border)',
-              borderRadius: 'var(--radius-lg)',
+              borderRadius: 'var(--radius-md)',
             }}>
               <div style={{ minWidth: 0 }}>
                 <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', display: 'block' }}>
@@ -552,8 +552,16 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
           </section>
         )}
 
+        {/* Account deletion — last on the page on purpose */}
+        <section style={{ marginBottom: 32, textAlign: 'center' }}>
+          <button type="button" className={styles.deleteBtn} onClick={() => setDeleteOpen(true)}>
+            {t('accountDelete.open')}
+          </button>
+        </section>
+
         </>
       )}
+      {deleteOpen && <DeleteAccountModal onClose={() => setDeleteOpen(false)} onDeleted={onAccountDeleted} />}
       <div style={{ height: 24 }} />
     </PageShell>
   )
@@ -561,11 +569,16 @@ export default function AccountScreen({ onLogout }: ScreenProps) {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome({ navigate, onLogout }: { navigate: (delta: number) => void; onLogout?: () => void }) {
+function ScreenChrome({ confirmRefresh, refreshDisabled }: { confirmRefresh: boolean; refreshDisabled: boolean }) {
+  const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} />}
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
+      />
     </>
   )
 }

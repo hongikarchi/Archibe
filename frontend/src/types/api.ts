@@ -6,12 +6,9 @@ export interface AdminMigrations { count: number; unapplied: string[] }
 export interface AdminFlagsResponse { flags: AdminFlag[] }
 export interface AdminServicesResponse { services: Record<string, unknown>[]; fetched_at: string }
 export interface PeopleDiscoveryResponse { results: Record<string, unknown>[]; has_more: boolean; next_cursor: string | null }
-export interface BoardReportImage { image_data: string; mime_type: string }
-export interface BoardReportImageThrottled { throttled: true; retryAfter?: number }
-export interface UnreadCountResponse { unread_count?: number; count?: number }
 
 // ---- L3 group 4: components/messaging + components/profile ------------------
-export interface MessagingUser { user_id?: number | string; avatar_url?: string | null; display_name?: string; handle?: string; [k: string]: unknown }
+export interface MessagingUser { deleted?: boolean; user_id?: number | string; avatar_url?: string | null; display_name?: string; handle?: string; [k: string]: unknown }
 export interface ChatMessage {
   id: number
   kind?: 'user' | 'system' | string
@@ -29,6 +26,8 @@ export interface FollowStatus {
   blocked_by_me: boolean
   /** An open (unclosed) conversation exists between me and the target. */
   has_conversation: boolean
+  /** My open conversation with the target; absent from an older server. */
+  conversation_id?: number | null
   reason?: 'verify_required'
 }
 /** POST conversations/ {peer_user_id} (201 created / 200 existing). */
@@ -48,7 +47,7 @@ export interface ProfileBoard {
   name?: string
   visibility?: string
   building_count?: number
-  has_report_image?: boolean
+  persona_arch?: unknown // read with utils/personaArch.ts
   cover_image_url?: string | null
   [k: string]: unknown
 }
@@ -130,7 +129,6 @@ export interface ReportArchitect {
   [k: string]: unknown
 }
 export interface ReportMeta {
-  visibility?: string
   buildingCount?: number
   reactionCount?: number
   ownerLabel?: string
@@ -138,7 +136,6 @@ export interface ReportMeta {
 }
 export interface FinalReport {
   persona_type?: string
-  one_liner?: string
   description?: string
   pattern_paragraph?: string
   dominant_programs?: string[]
@@ -151,7 +148,7 @@ export type AxisScoresMap = Record<string, unknown>
 // ---- L4 group 2: pages/admin + pages/dbCheck ---------------------------------
 export interface AdminCiRun { conclusion?: string | null; status?: string; html_url?: string }
 export interface AdminVersionResponse {
-  backend?: { sha?: string | null; environment?: string }
+  backend?: { sha?: string | null }
   github?: {
     main_sha?: string | null
     develop_sha?: string | null
@@ -168,6 +165,13 @@ export interface AdminAuditRow {
   action: string
   target_type?: string
   target_id?: number | string
+}
+export interface ContestInterestedPerson {
+  user_id: number
+  display_name: string
+  avatar_url: string | null
+  type_code: string
+  vector: number[]
 }
 export interface AdminContest {
   id: number
@@ -192,7 +196,8 @@ export interface AdminContest {
   interest_count?: number
   [k: string]: unknown
 }
-export interface AdminServiceUsageItem { label: string; value?: unknown; unit?: string }
+/** `label` instead of `key`: an answer of a server from before #370. */
+export interface AdminServiceUsageItem { key?: string; bucket?: string; label?: string; value?: unknown; unit?: string }
 export interface AdminService {
   slug: string
   dashboard_url?: string
@@ -246,4 +251,25 @@ export interface NotificationItem {
   // TODO(ts): per-type payload bag
   payload?: Record<string, any> | null
   [k: string]: unknown
+}
+
+// ---- GET /projects/<id>/reactors/ (#429) ----
+export interface BoardLiker {
+  user_id: number
+  display_name: string
+  handle: string
+  avatar_url: string | null
+  is_me: boolean
+  is_following: boolean
+  is_followed_by: boolean
+  can_follow: boolean
+}
+export interface BoardLikersResponse {
+  results: BoardLiker[]
+  page: number
+  page_size: number
+  has_more: boolean
+  /** People blocked either way are left out, so this can be below reaction_count. */
+  total: number
+  reason?: 'verify_required'
 }

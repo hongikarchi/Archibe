@@ -497,8 +497,7 @@ export default function SwipeCard({ card, onGalleryClose }: SwipeCardProps) {
         <div style={{
           position: 'absolute', inset: 0,
           backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
-          borderRadius: 20, overflow: 'hidden',
-          boxShadow: '0 25px 50px rgba(0,0,0,0.6)',
+          borderRadius: 'var(--radius-md)', overflow: 'hidden',
         }}>
           {/* Photo / Skeleton / Fallback */}
           {imgFailed ? (
@@ -645,7 +644,7 @@ export default function SwipeCard({ card, onGalleryClose }: SwipeCardProps) {
                 onPointerUp={e => e.stopPropagation()}
                 onClick={e => { e.stopPropagation(); openGallery() }}
                 style={{
-                  marginTop: 12, width: '100%', padding: '10px 14px', borderRadius: 10,
+                  marginTop: 12, width: '100%', padding: '10px 16px', borderRadius: 'var(--radius-pill)',
                   background: 'rgba(255,255,255,0.09)', border: '1px solid rgba(255,255,255,0.18)',
                   color: '#fff', fontSize: 12, fontWeight: 600,
                   cursor: 'pointer', fontFamily: 'inherit',
@@ -669,8 +668,7 @@ export default function SwipeCard({ card, onGalleryClose }: SwipeCardProps) {
           position: 'absolute', inset: 0,
           backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden',
           transform: 'rotateY(180deg)',
-          borderRadius: 20, overflow: 'hidden',
-          boxShadow: '0 25px 50px rgba(0,0,0,0.6)',
+          borderRadius: 'var(--radius-md)', overflow: 'hidden',
           background: '#000',
         }}>
           {/* Vertical scroll of full-width images */}

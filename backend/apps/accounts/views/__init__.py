@@ -48,6 +48,9 @@ from .auth import (  # noqa: F401
     CheckHandleView,
 )
 
+# -- account sub-module names ----------------------------------------------
+from .account import AccountDeleteView, ConsentView  # noqa: F401
+
 # -- profile sub-module names ----------------------------------------------
 from .profile import (  # noqa: F401
     # module-level helpers / constants

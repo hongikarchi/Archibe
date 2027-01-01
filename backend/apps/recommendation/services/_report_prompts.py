@@ -1,7 +1,7 @@
 """
 _report_prompts.py -- BACK-LLM-5: sole home of persona-report WORDING rules.
 
-Edit HERE (not generation.py) when the report's tone, sentence structure,
+Edit HERE (not report_text.py) when the report's tone, sentence structure,
 examples, or forbidden phrases need to change. Numeric thresholds that decide
 WHICH facts even reach the model live in settings.RECOMMENDATION
 (report_fact_* / report_dislike_* -- see taste_facts.py); this file only
@@ -15,14 +15,14 @@ must convey the SAME persona / facts / interpretation -- en is a faithful
 translation-equivalent of ko, never an independently-generated analysis.
 
 build_persona_prompt() returns the Gemini `system_instruction` string
-consumed by generation.generate_persona_report(). The caller supplies
+consumed by report_text.generate_persona_report(). The caller supplies
 taste_facts.compute_taste_facts() output as user content (JSON) -- the model
 INTERPRETS and PHRASES those facts, it does not invent them. `language` is
 accepted (and ignored) for backward compatibility with existing call sites /
 tests that still pass one -- the prompt always requests both languages now.
 """
 
-# Kept verbatim from the pre-BACK-LLM-5 _PERSONA_PROMPT (generation.py) -- the
+# Kept verbatim from the pre-BACK-LLM-5 _PERSONA_PROMPT -- the
 # enum vocabulary dominant_programs must be drawn from.
 PROGRAM_ENUM = (
     'Housing, Office, Museum, Education, Religion, Sports, Transport, '
@@ -69,13 +69,11 @@ shape:
 {{
   "ko": {{
     "persona_type": "1-2 word CONCRETE architectural-tendency name, in Korean",
-    "one_liner": "one concrete sentence naming real tags, in Korean",
     "pattern_paragraph": "see rules below -- NEVER empty, in Korean",
     "description": "see rules below -- interpretive, in Korean"
   }},
   "en": {{
     "persona_type": "the SAME persona as ko.persona_type, in English",
-    "one_liner": "the SAME sentence as ko.one_liner, in English",
     "pattern_paragraph": "the SAME facts as ko.pattern_paragraph, in English",
     "description": "the SAME interpretation as ko.description, in English"
   }},
@@ -97,12 +95,6 @@ worded in a different language.
 poetic phrase ("빛의 시인" style names are forbidden) -- it must name an actual
 tendency a reader would recognise. Applies to both `ko.persona_type` and
 `en.persona_type` -- the same tendency, named in each language.
-
-## one_liner
-Exactly one sentence that names REAL tags (a material and/or a style) drawn
-from the input data -- not a vague mood sentence. Example shape: "노출
-콘크리트와 목재를 절제되게 쓴 건물을 고르는 미니멀리스트." Applies to both
-`ko.one_liner` and `en.one_liner` -- the same tags, named in each language.
 
 ## pattern_paragraph  (ALWAYS present -- never an empty string)
 The input has a `pattern_mode` field: "facts", "composition" or "interpretive".
@@ -209,22 +201,22 @@ interpretation.
   apologise for a small sample.
 
 ## Terminology (per language)
-### Korean (`ko.persona_type`, `ko.one_liner`, `ko.pattern_paragraph`, `ko.description`)
+### Korean (`ko.persona_type`, `ko.pattern_paragraph`, `ko.description`)
 Write in 해요체 (polite conversational -- "~해요", "~한 편이에요"), never
 반말 or formal 문어체. Architecture jargon uses Hangul phonetic
 transliteration (e.g. 캔틸레버, 브루탈리즘, 파사드), country names in Korean
 (e.g. 일본, 스위스), but architect names stay in their ORIGINAL Latin/English
 spelling (e.g. "Tadao Ando", never transliterated to 안도 타다오).
 
-### English (`en.persona_type`, `en.one_liner`, `en.pattern_paragraph`, `en.description`)
+### English (`en.persona_type`, `en.pattern_paragraph`, `en.description`)
 Write in a warm conversational tone (equivalent register to Korean 해요체 --
 polite, not clinical, not poetic). Standard English architecture vocabulary;
 architect names in their original spelling.
 
 ## dominant_programs / dominant_styles / dominant_materials
 Single top-level arrays (NOT per-language, NOT nested under ko/en) -- always
-English regardless of report language, since they feed image generation, not
-the reader. dominant_programs values MUST come from this exact 14-value enum:
+English regardless of report language, since they are data
+fields, not reader text. dominant_programs values MUST come from this exact 14-value enum:
 {program_enum}
 
 {example}

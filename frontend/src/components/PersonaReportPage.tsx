@@ -1,25 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import type { ReportArchitect, ReportBuildingCard, ReportMeta, FinalReport, AxisScoresMap } from '../types/api.ts'
-import { useReportImageJob, reportImageJobs } from '../hooks/useReportImageJob.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
-import { safeImageMime, imageExtension } from '../utils/imageMime.ts'
 import TasteSpectrum from './TasteSpectrum.tsx'
-import EmptyState from './EmptyState.tsx'
+import Arch from './Arch.tsx'
+import Toast from './Toast.tsx'
 import PageLogoHeader from './PageLogoHeader.tsx'
 import PageTopControls from './PageTopControls.tsx'
 import PageBackButton from './PageBackButton.tsx'
 import s from './PersonaReportPage.module.css'
+import btn from './Button.module.css'
+import palette from './ArchScene.module.css'
+import AiLabel from './AiLabel.tsx'
+import ArchScene from './ArchScene.tsx'
+import { describePersonaArch } from '../utils/personaArch.ts'
+import { saveArchImage } from '../utils/saveArchImage.ts'
 
 /**
  * PersonaReportPage — the ONE shared persona report page (FULL-REPORT-UI-1, #445).
  *
  * Used by /board/:boardId (BoardReportPage, owner + read-only viewer), which is also
  * the post-save landing. Look, copy and behaviour follow the approved mock
- * (archi-tinder-mock/persona-report-all.html); off-scale values are DESIGN.md
- * §11 E1-E10 and live in PersonaReportPage.module.css.
+ * (DESIGN.md §8.16, approved arch mockups).
  *
  * Exports
  *   default  PersonaReportPage  — page shell (logo header, top controls, scroll
@@ -31,14 +35,13 @@ import s from './PersonaReportPage.module.css'
 /* ── Constants ──────────────────────────────────────────────────────────── */
 const REVEAL_THRESHOLD = 0.15          // DESIGN.md §3.5a rule 1
 const TAG_STAGGER_S = 0.06             // E8
+const TOAST_MS = 2000
 const TAG_STAGGER_MAX_S = 0.66         // §3.5a rule 3: total stagger ≤ 700 ms
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(REDUCED_MOTION_QUERY).matches
 }
-
-type TFn = (key: string, params?: Record<string, unknown>) => string
 
 function cardId(card?: ReportBuildingCard | null) {
   return card?.image_id || card?.canonical_bld_id || card?.building_id || ''
@@ -91,159 +94,98 @@ function useReveal(containerRef: RefObject<HTMLElement | null>, onReveal?: (node
 }
 
 /* ── Small pieces ───────────────────────────────────────────────────────── */
-const ICON_PROPS = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
-
-function IconRefresh({ size = 14 }: { size?: number }) {
+/** "건물 17개, 좋아요 0개" with an optional control on the right. A like count
+ *  above 0 is left out: the BoardLikers row under the buttons says it. */
+export function MetaLine({ buildingCount, reactionCount, lead, children }: { buildingCount: number; reactionCount?: number; lead?: string; children?: ReactNode }) {
+  const { t } = useTranslation()
+  const parts = lead ? [lead] : []
+  parts.push(t(buildingCount === 1 ? 'board.buildingCountOne' : 'board.buildingCountMany', { n: buildingCount }))
+  if (reactionCount === 0) parts.push(t('board.likeCountMany', { n: 0 }))
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-    </svg>
-  )
-}
-function IconDoc() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" />
-    </svg>
-  )
-}
-function IconLock() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" {...ICON_PROPS} aria-hidden="true">
-      <rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  )
-}
-function IconDownload() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" {...ICON_PROPS} strokeWidth="2.5" aria-hidden="true">
-      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
-    </svg>
-  )
-}
-
-function MetaRow({ meta, t }: { meta?: ReportMeta | null; t: TFn }) {
-  const count = meta?.buildingCount ?? 0
-  const parts = []
-  if (meta?.visibility) parts.push(meta.visibility === 'public' ? t('board.public') : t('board.private'))
-  parts.push(t(count === 1 ? 'board.buildingCountOne' : 'board.buildingCountMany', { n: count }))
-  if (typeof meta?.reactionCount === 'number') parts.push(`♥ ${meta.reactionCount}`)
-  return (
-    <p className={s.meta}>
-      <span>{parts.join(' · ')}</span>
-      {meta?.ownerLabel && meta?.onOwner && (
-        <button type="button" className={s.ownerLink} onClick={meta.onOwner}>{meta.ownerLabel} ›</button>
-      )}
-    </p>
-  )
-}
-
-function RefreshButton({ busy, failed, onClick, t }: { busy?: boolean; failed?: boolean; onClick?: () => void; t: TFn }) {
-  return (
-    <div className={s.refreshWrap}>
-      {failed && <span className={s.refreshFail} role="status">{t('persona.regenFail')}</span>}
-      <button
-        type="button"
-        className={`${s.refreshBtn} ${busy ? s.refreshBtnBusy : ''}`}
-        aria-label={t('persona.imgRefreshAria')}
-        onClick={onClick}
-      >
-        <IconRefresh />
-      </button>
+    <div className={s.meta}>
+      <p className={s.metaText}>{parts.join(', ')}</p>
+      {children}
     </div>
   )
 }
 
-/** Image slot: generating / failed / none / loaded (DESIGN.md §8.8 skeleton, no shimmer). */
-interface ImageSlotProps {
-  boardId?: string | null
-  personaName?: string
-  imageData?: string | null
-  imageMime?: string | null
-  jobStatus?: string
-  onRegenerateImage?: () => void
-  imageRegenerating?: boolean
-  imageRegenFailed?: boolean
-  fill?: boolean
-  t: TFn
-}
-export function ImageSlot({ boardId, personaName, imageData, imageMime, jobStatus, onRegenerateImage, imageRegenerating, imageRegenFailed, fill = false, t }: ImageSlotProps) {
-  const box = fill ? `${s.imgBox} ${s.imgBoxFill}` : s.imgBox   // fill: flex-grow slot inside a result card
-  const showRefresh = !!onRegenerateImage
-  const mime = safeImageMime(imageMime)
-  const src = imageData ? `data:${mime};base64,${imageData}` : null
-
-  if (src && !imageRegenerating) {
-    return (
-      <div className={box}>
-        <img className={s.img} src={src} alt={t('persona.imageSection')} />
-        {showRefresh && <RefreshButton busy={imageRegenerating} failed={imageRegenFailed} onClick={onRegenerateImage} t={t} />}
-        <a className={s.imgSave} href={src} download={`persona-${boardId || 'report'}.${imageExtension(mime)}`}>
-          <IconDownload />
-          {t('persona.imageSave')}
-        </a>
-      </div>
-    )
-  }
-  if (jobStatus === 'generating' || imageRegenerating) {
-    return (
-      <div className={box}>
-        <div className={s.imgState} role="status" aria-live="polite">
-          <div className={s.skeletonPulse} aria-hidden="true" />
-          <span className={s.imgStateLabel}>{t('persona.imgGenerating')}</span>
-        </div>
-        {showRefresh && <RefreshButton busy failed={imageRegenFailed} onClick={onRegenerateImage} t={t} />}
-      </div>
-    )
-  }
-  if (jobStatus === 'error') {
-    return (
-      <div className={box}>
-        <div className={`${s.imgState} ${s.imgFail}`} role="alert">
-          <span className={s.imgFailText}>{t('persona.imgError')}</span>
-          {boardId && (
-            <button type="button" className={s.imgRetry} onClick={() => reportImageJobs.start(boardId)}>
-              {t('persona.imgRetry')}
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
+/** "@handle ›" pill in the meta line. */
+export function OwnerPill({ label, onClick }: { label: string; onClick?: () => void }) {
   return (
-    <div className={box}>
-      <div className={`${s.imgState} ${s.imgNone}`}>
-        <span className={s.imgNoneName}>{personaName}</span>
-        <span className={s.imgNoneCap}>{t('persona.imgNone')}</span>
-      </div>
+    <button type="button" className={s.metaPill} onClick={onClick}>
+      {label} <span aria-hidden="true">›</span>
+    </button>
+  )
+}
+
+function MetaRow({ meta }: { meta?: ReportMeta | null }) {
+  return (
+    <MetaLine buildingCount={meta?.buildingCount ?? 0} reactionCount={meta?.reactionCount}>
+      {meta?.ownerLabel && meta?.onOwner && <OwnerPill label={meta.ownerLabel} onClick={meta.onOwner} />}
+    </MetaLine>
+  )
+}
+
+/** The scene at the top of the report. `canSave` adds the button that saves it as an
+ *  image (the viewer's own report only). */
+function ReportScene({ personaArch, fileName, canSave }: { personaArch: unknown; fileName?: string; canSave: boolean }) {
+  const { t } = useTranslation()
+  const boxRef = useRef<HTMLDivElement>(null)
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(timerRef.current), [])
+
+  async function save() {
+    const svg = boxRef.current?.querySelector('svg')
+    if (!svg) return
+    setSaving(true)
+    setFailed(false)
+    try {
+      await saveArchImage(svg, personaArch, fileName)
+    } catch (err) {
+      console.error('[reportPath:PersonaReportPage.saveImage]', err)
+      setFailed(true)
+      clearTimeout(timerRef.current)
+      timerRef.current = setTimeout(() => setFailed(false), TOAST_MS)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div ref={boxRef} className={`${palette.palette} ${s.scene}`}>
+      <ArchScene arch={personaArch} archShare={0.44} groundShare={0.21} />
+      {canSave && <button type="button" className={s.saveImage} onClick={save} disabled={saving}>{t('persona.saveImage')}</button>}
+      <Toast message={failed ? t('persona.saveImageFailed') : null} />
     </div>
   )
 }
 
 function BuildingCard({ card, rank, onOpen }: { card: ReportBuildingCard; rank?: number; onOpen?: (card: ReportBuildingCard, rank?: number) => void }) {
+  const { t } = useTranslation()
   const title = card.image_title || card.name_en || ''
-  const rec = typeof rank === 'number'
   const open = () => onOpen?.(card, rank)
   return (
     <article
-      className={s.card}
+      className={s.tile}
       role="button"
       tabIndex={0}
       onClick={open}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } }}
     >
-      {card.image_url && <img className={s.cardImg} src={card.image_url} alt={title} loading="lazy" />}
-      <div className={s.cardScrim} />
-      {rec && <span className={s.pill}>#{rank}</span>}
-      <div className={s.cardCap}>
-        <h3 className={s.cardTitle}>{title}</h3>
+      <div className={s.photo}>
+        {card.image_url && <img className={s.cardImg} src={card.image_url} alt="" loading="lazy" />}
+        {typeof rank === 'number' && <span className={s.rank}>{t('results.rank', { n: rank })}</span>}
       </div>
+      <h3 className={s.tileName}>{title}</h3>
     </article>
   )
 }
 
-/** Recommended-architect row: photo tile · name + first work · "프로필 ›". */
-function ArchitectRow({ architect, onOpen, style, t }: { architect?: ReportArchitect; onOpen?: (architectId?: number | string) => void; style?: CSSProperties; t: TFn }) {
+/** Recommended-architect row: photo circle · name + first work · chevron. */
+function ArchitectRow({ architect, onOpen, style }: { architect?: ReportArchitect; onOpen?: (architectId?: number | string) => void; style?: CSSProperties }) {
+  const { t } = useTranslation()
   const first = architect?.buildings?.[0]
   const img = first?.image_url
   const work = first ? (first.name_en || first.name || '') : ''
@@ -258,13 +200,13 @@ function ArchitectRow({ architect, onOpen, style, t }: { architect?: ReportArchi
       aria-label={`${name} ${t('board.profile')}`}
     >
       <span className={s.archAvatar} aria-hidden="true">
-        {img && <img className={s.archAvatarImg} src={img} alt="" loading="lazy" />}
+        {img && <img className={s.cardImg} src={img} alt="" loading="lazy" />}
       </span>
       <span className={s.archText}>
         <span className={s.archName}>{name}</span>
         {work && <span className={s.archSub}>{work}</span>}
       </span>
-      <span className={s.archGo} aria-hidden="true">{t('board.profile')} ›</span>
+      <span className={s.archGo} aria-hidden="true">›</span>
     </button>
   )
 }
@@ -353,7 +295,6 @@ export function ArchitectsSection({ architects = [], onOpenArchitect }: { archit
             architect={architect}
             onOpen={onOpenArchitect}
             style={delayStyle(Math.min(0.1 + i * 0.1, 0.5))}
-            t={t}
           />
         ))}
       </div>
@@ -364,33 +305,30 @@ export function ArchitectsSection({ architects = [], onOpenArchitect }: { archit
 /* ── Body ───────────────────────────────────────────────────────────────── */
 /**
  * Props:
- *   boardId           string|null  - project UUID (image job + download name)
- *   finalReport       object       - { persona_type, one_liner, description, pattern_paragraph, dominant_* }
+ *   canSaveImage      boolean      - the report is the viewer's own: show the save-picture button
+ *   finalReport       object       - { persona_type, description, pattern_paragraph, dominant_* }
  *   axisScores        object|null  - see TasteSpectrum
- *   reportImage / reportImageMime  - stored base64 image (or null)
- *   meta              { visibility, buildingCount, reactionCount, ownerLabel?, onOwner? }
- *                       (ownerLabel + onOwner render an "@handle ›" link in the meta row)
+ *   personaArch       unknown      - raw persona_arch: the scene's arch and the line under the name
+ *   meta              { buildingCount, reactionCount, ownerLabel?, onOwner? }
+ *                       (ownerLabel + onOwner render an "@handle ›" pill in the meta row)
  *   likedBuildings    ImageCard[]  - liked-buildings row (hidden when empty)
  *   recommendations   ImageCard[]  - recommendation rows (hidden when empty)
  *   onOpenBuilding    (card, rank?) => void
  *   architects        object[]     - recommended architects (useBoard.recommendedArchitects shape:
  *                       { architect_id, name, buildings[] }); section hidden when empty
  *   onOpenArchitect   (architectId) => void   - tap on an architect row
- *   topNotice         ReactNode    - rendered at the very top, above the hero
- *   actionsSlot       ReactNode    - rendered right after the hero description
+ *   topNotice         ReactNode    - rendered at the very top, above the scene
+ *   actionsSlot       ReactNode    - rendered under the taste spectrum
  *   metaSlot          ReactNode    - replaces the default meta row (merged board page: owner link / visibility toggle)
  *   titleSlot         ReactNode    - replaces the persona-name <h1> (owner rename input in edit mode)
  *   likedSlot         ReactNode    - replaces the liked-buildings row (owner edit grid)
  *   footerSlot        ReactNode    - rendered after the last section (owner: delete board)
- *   onRegenerateImage () => void   - owner image refresh button (WP2); hidden when absent
- *   imageRegenerating / imageRegenFailed  bool
  */
 export interface PersonaReportBodyProps {
-  boardId?: string | null
+  canSaveImage?: boolean
   finalReport?: FinalReport | null
   axisScores?: AxisScoresMap | null
-  reportImage?: string | null
-  reportImageMime?: string | null
+  personaArch?: unknown
   meta?: ReportMeta | null
   likedBuildings?: ReportBuildingCard[]
   recommendations?: ReportBuildingCard[]
@@ -403,37 +341,18 @@ export interface PersonaReportBodyProps {
   titleSlot?: ReactNode
   likedSlot?: ReactNode
   footerSlot?: ReactNode
-  onRegenerateImage?: () => void
-  imageRegenerating?: boolean
-  imageRegenFailed?: boolean
 }
 
 export function PersonaReportBody({
-  boardId = null, finalReport, axisScores, reportImage, reportImageMime,
+  canSaveImage = false, finalReport, axisScores, personaArch,
   meta, likedBuildings = [], recommendations = [], onOpenBuilding,
   architects = [], onOpenArchitect, topNotice = null, actionsSlot = null,
   metaSlot = null, titleSlot = null, likedSlot = null, footerSlot = null,
-  onRegenerateImage, imageRegenerating = false, imageRegenFailed = false,
 }: PersonaReportBodyProps) {
   const { t, language } = useTranslation()
   const rootRef = useRef<HTMLDivElement>(null)
   const [specPlay, setSpecPlay] = useState(false)
   const [reduced] = useState(prefersReducedMotion)
-
-  const imageJob = useReportImageJob(boardId)
-  const imageData = imageJob.image || reportImage || null
-  const imageMime = imageJob.image ? imageJob.mime : reportImageMime
-
-  // Owner-only first-generation for legacy boards with NO image anywhere (store
-  // or board payload). Fires only while the job is 'idle' (never after
-  // 'error'/'done'); viewers (no onRegenerateImage) never write. An existing image
-  // is never regenerated here — only the refresh button does that.
-  const isOwnerView = !!onRegenerateImage
-  useEffect(() => {
-    if (isOwnerView && boardId && !imageData && imageJob.status === 'idle') {
-      reportImageJobs.start(boardId)
-    }
-  }, [isOwnerView, boardId, imageData, imageJob.status])
 
   const onReveal = useCallback((node: Element) => {
     if ((node as HTMLElement).dataset.spec) setSpecPlay(true)
@@ -443,6 +362,7 @@ export function PersonaReportBody({
   const report = localizeReport(finalReport || {}, language)
   const scores = axisScores || {}
   const legacy = isLegacyAxisScores(axisScores)
+  const archSentence = describePersonaArch(personaArch, language)
 
   const tags = [
     ...(report.dominant_programs || []),
@@ -453,36 +373,31 @@ export function PersonaReportBody({
   const delay = (d: number) => ({ '--d': `${d}s` }) as CSSProperties
 
   return (
-    <div ref={rootRef} className={s.body}>
+    <div ref={rootRef} className={`${s.body} ${s.report}`}>
       {topNotice && <div className={s.topNotice}>{topNotice}</div>}
 
-      {/* Persona */}
+      <ReportScene personaArch={personaArch} fileName={report.persona_type} canSave={canSaveImage} />
+
+      {/* Persona + taste */}
       <section className={s.hero}>
-        {metaSlot || <MetaRow meta={meta} t={t} />}
-        <p data-rv className={`${s.rv} ${s.eyebrow} ${s.eyebrowLead}`}>{t('detailB3.personaReportEyebrow')}</p>
-        {titleSlot || <h1 data-rv className={`${s.rv} ${s.name} ${s.personaName}`} style={delay(0.1)}>{report.persona_type}</h1>}
-        <p data-rv className={`${s.rv} ${s.oneLiner}`} style={delay(0.3)}>{report.one_liner}</p>
-        <div data-rv className={s.rv} style={delay(0.5)}>
-          <ImageSlot
-            boardId={boardId}
-            personaName={report.persona_type}
-            imageData={imageData}
-            imageMime={imageMime}
-            jobStatus={imageJob.status}
-            onRegenerateImage={onRegenerateImage}
-            imageRegenerating={imageRegenerating}
-            imageRegenFailed={imageRegenFailed}
-            t={t}
-          />
-        </div>
-        {report.description && (
-          <p data-rv className={`${s.rv} ${s.description}`} style={delay(0.65)}>{report.description}</p>
+        {metaSlot || <MetaRow meta={meta} />}
+        {titleSlot || (
+          <div data-rv className={`${s.rv} ${s.nameRow}`} style={delay(0.1)}>
+            <h1 className={s.personaName}>{report.persona_type}</h1> <AiLabel short />
+          </div>
         )}
-        {actionsSlot && <div data-rv className={`${s.rv} ${s.actions}`} style={delay(0.75)}>{actionsSlot}</div>}
+        {archSentence && <p data-rv className={`${s.rv} ${s.archLine}`} style={delay(0.2)}>{archSentence}</p>}
+        {legacy && (
+          <p data-rv className={`${s.rv} ${s.legacy}`}>{t('persona.legacySpectrum')}</p>
+        )}
+        <div data-rv data-spec="1" className={s.rv} style={delay(0.3)}>
+          <TasteSpectrum axisScores={scores} animate={!reduced} play={specPlay} />
+        </div>
+        {actionsSlot && <div data-rv className={`${s.rv} ${s.actions}`} style={delay(0.4)}>{actionsSlot}</div>}
       </section>
 
       {/* Pattern analysis */}
-      <section className={s.section}>
+      <section className={`${s.section} ${s.accent}`}>
         <h2 data-rv className={`${s.rv} ${s.h2}`}>{t('persona.patternTitle')}</h2>
         <p data-rv className={`${s.rv} ${s.pattern}`} style={delay(0.1)}>
           {report.pattern_paragraph || t('persona.patternEmpty')}
@@ -492,24 +407,16 @@ export function PersonaReportBody({
             <span
               key={`${i}-${tag}`}
               data-rv
-              className={`${s.rv} ${s.pop} ${s.tag}`}
+              className={`${s.rv} ${s.pop} ${s.whiteChip}`}
               style={delay(Math.min(i * TAG_STAGGER_S, TAG_STAGGER_MAX_S))}
             >
               {tag}
             </span>
           ))}
         </div>
-      </section>
-
-      {/* Taste analysis */}
-      <section className={s.section}>
-        <h2 data-rv className={`${s.rv} ${s.h2}`}>{t('persona.tasteSection')}</h2>
-        {legacy && (
-          <p data-rv className={`${s.rv} ${s.legacy}`}>{t('persona.legacySpectrum')}</p>
+        {report.description && (
+          <p data-rv className={`${s.rv} ${s.description}`} style={delay(0.2)}>{report.description}</p>
         )}
-        <div data-rv data-spec="1" className={s.rv} style={delay(0.1)}>
-          <TasteSpectrum axisScores={scores} animate={!reduced} play={specPlay} />
-        </div>
       </section>
 
       {/* Liked buildings */}
@@ -530,24 +437,44 @@ export function PersonaReportBody({
       {/* Recommended architects */}
       <ArchitectsSection architects={architects} onOpenArchitect={onOpenArchitect} />
 
-      {footerSlot}
+      {footerSlot && <div className={s.cardBlock}>{footerSlot}</div>}
     </div>
   )
 }
 
-/* ── Loading skeleton ───────────────────────────────────────────────────── */
-function Bar({ w, h, mb }: { w: string; h: number; mb: number }) {
-  return <div className={s.bar} style={{ width: w, height: h, marginBottom: mb }} />
+/* ── State cards ────────────────────────────────────────────────────────── */
+/** The basic arch with a title and lines under it (report and result states).
+ *  The host sizes the arch with --note-arch. */
+export function ArchNote({ mood = 'open', title, body, hint }: { mood?: 'open' | 'flat'; title?: ReactNode; body?: ReactNode; hint?: ReactNode }) {
+  return (
+    <>
+      <div className={s.noteStand}>
+        <span className={s.noteShadow} />
+        <Arch size="var(--note-arch, 180px)" mood={mood} className={s.noteArch} />
+      </div>
+      {title && <h2 className={s.noteTitle}>{title}</h2>}
+      {body && <p className={s.noteBody}>{body}</p>}
+      {hint && <p className={s.noteHint}>{hint}</p>}
+    </>
+  )
 }
 
-export function ReportSkeleton({ label }: { label?: string }) {
+export function SkeletonLines() {
   return (
-    <div className={s.skel} role="status" aria-live="polite">
-      <p className={s.skelLabel}>{label}</p>
-      <Bar w="30%" h={10} mb={14} /><Bar w="58%" h={28} mb={14} /><Bar w="92%" h={14} mb={8} /><Bar w="70%" h={14} mb={22} />
-      <div className={s.skelImg} />
-      <Bar w="100%" h={12} mb={8} /><Bar w="96%" h={12} mb={8} /><Bar w="64%" h={12} mb={32} />
-      <Bar w="40%" h={16} mb={16} /><Bar w="100%" h={12} mb={8} /><Bar w="88%" h={12} mb={0} />
+    <div className={s.lines} aria-hidden="true">
+      <span className={s.bar} style={{ width: '46%', height: 24 }} />
+      <span className={s.bar} style={{ width: '84%' }} />
+      <span className={s.bar} style={{ width: '76%' }} />
+      <span className={s.bar} style={{ width: '58%' }} />
+    </div>
+  )
+}
+
+export function ReportSkeleton({ label, body }: { label?: string; body?: string }) {
+  return (
+    <div className={s.stateCard} role="status" aria-live="polite">
+      <ArchNote title={label} body={body} />
+      <SkeletonLines />
     </div>
   )
 }
@@ -557,7 +484,7 @@ export function ReportSkeleton({ label }: { label?: string }) {
  * Props (plus every PersonaReportBody prop, used when state === 'ready'):
  *   state     'fetching' | 'making' | 'genFail' | 'loadFail' | 'noReport' | 'unavailable' | 'ready'
  *             (loadFail = board fetch failed for a non-403/404 reason; onRetry re-fetches)
- *   onLogout  () => void
+ *   confirmRefresh / refreshDisabled - passed to the top bar's refresh button
  *   onBack    () => void   - top-left back button + "뒤로가기" in the state screens
  *   backLabel string|undefined - label for the back button on the ready page
  *   onRetry   () => void   - retry button on the generation-failure / load-failure cards
@@ -568,7 +495,8 @@ export type PersonaReportState = 'fetching' | 'making' | 'genFail' | 'loadFail' 
 
 export interface PersonaReportPageProps extends PersonaReportBodyProps {
   state?: PersonaReportState
-  onLogout?: () => void
+  confirmRefresh?: boolean
+  refreshDisabled?: boolean
   onBack?: () => void
   backLabel?: string
   onRetry?: () => void
@@ -576,52 +504,38 @@ export interface PersonaReportPageProps extends PersonaReportBodyProps {
   makingLabelKey?: string
 }
 
-export default function PersonaReportPage({ state = 'ready', onLogout, onBack, backLabel, onRetry, onProfile, makingLabelKey, ...bodyProps }: PersonaReportPageProps) {
+export default function PersonaReportPage({ state = 'ready', confirmRefresh, refreshDisabled, onBack, backLabel, onRetry, onProfile, makingLabelKey, ...bodyProps }: PersonaReportPageProps) {
   const { t } = useTranslation()
 
   let content: ReactNode
   if (state === 'fetching' || state === 'making') {
-    content = <ReportSkeleton label={t(state === 'making' ? (makingLabelKey || 'persona.loadingMake') : 'persona.loadingFetch')} />
+    content = (
+      <ReportSkeleton
+        label={t(state === 'making' ? (makingLabelKey || 'persona.loadingMake') : 'persona.loadingFetch')}
+        body={state === 'making' ? t('persona.makingBody') : undefined}
+      />
+    )
   } else if (state === 'genFail' || state === 'loadFail') {
     content = (
-      <div className={s.stateSlot}>
-        <EmptyState
-          neutral
-          icon={<IconRefresh size={22} />}
-          title={t(state === 'loadFail' ? 'persona.loadFailTitle' : 'persona.genFailTitle')}
-          actionLabel={t('results.retry')}
-          onAction={onRetry}
-          secondaryLabel={t('board.back')}
-          onSecondary={onBack}
-        />
+      <div className={s.stateCard}>
+        <ArchNote mood="flat" title={t(state === 'loadFail' ? 'persona.loadFailTitle' : 'persona.genFailTitle')} />
+        <button type="button" className={`${btn.strong} ${s.noteAction}`} onClick={onRetry}>{t('results.retry')}</button>
+        <button type="button" className={`${btn.secondary} ${s.noteAction}`} onClick={onBack}>{t('board.back')}</button>
       </div>
     )
   } else if (state === 'noReport') {
     content = (
-      <div className={s.stateSlot}>
-        <EmptyState
-          neutral
-          icon={<IconDoc />}
-          title={t('persona.noReportTitle')}
-          body={t('persona.noReportOwner')}
-          actionLabel={t('board.back')}
-          onAction={onBack}
-        />
+      <div className={s.stateCard}>
+        <ArchNote title={t('persona.noReportTitle')} body={t('persona.noReportOwner')} />
+        <button type="button" className={`${btn.strong} ${s.noteAction}`} onClick={onBack}>{t('board.back')}</button>
       </div>
     )
   } else if (state === 'unavailable') {
     content = (
-      <div className={s.stateSlot}>
-        <EmptyState
-          neutral
-          icon={<IconLock />}
-          title={t('persona.unavailableTitle')}
-          body={t('persona.unavailableBody')}
-          actionLabel={t('persona.toProfile')}
-          onAction={onProfile}
-          secondaryLabel={t('board.back')}
-          onSecondary={onBack}
-        />
+      <div className={s.stateCard}>
+        <ArchNote mood="flat" title={t('persona.unavailableTitle')} body={t('persona.unavailableBody')} />
+        <button type="button" className={`${btn.strong} ${s.noteAction}`} onClick={onProfile}>{t('persona.toProfile')}</button>
+        <button type="button" className={`${btn.secondary} ${s.noteAction}`} onClick={onBack}>{t('board.back')}</button>
       </div>
     )
   } else {
@@ -630,12 +544,15 @@ export default function PersonaReportPage({ state = 'ready', onLogout, onBack, b
 
   return (
     <div className={s.page}>
-      <PageLogoHeader />
+      {/* Stays on top, so report text never runs under the round buttons. */}
+      <PageLogoHeader padding="20px 16px 32px" style={{ position: 'sticky', top: 0, zIndex: 5, background: 'var(--color-tint-page)' }} />
       <PageTopControls
-        onLogout={onLogout}
+        onTint
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
         leading={<PageBackButton inline onClick={onBack} label={state === 'ready' ? backLabel : undefined} />}
       />
-      <div className={s.column}>{content}</div>
+      <div className={state === 'ready' ? s.column : `${s.column} ${s.stateColumn}`}>{content}</div>
     </div>
   )
 }

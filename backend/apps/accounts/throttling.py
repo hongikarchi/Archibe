@@ -100,3 +100,55 @@ class CheckHandleThrottle(AnonRateThrottle):
     """
     scope = 'check_handle'
     rate = '20/min'
+
+
+class GoogleLoginThrottle(AnonRateThrottle):
+    """30 Google sign-ins per minute per IP.
+
+    Many people can share one address (an office, a phone network), so the social
+    sign-ins are looser than PasswordLoginThrottle. One scope per provider.
+    """
+    scope = 'google_login'
+    rate = '30/min'
+
+
+class KakaoLoginThrottle(AnonRateThrottle):
+    """30 Kakao sign-ins per minute per IP (see GoogleLoginThrottle)."""
+    scope = 'kakao_login'
+    rate = '30/min'
+
+
+class NaverLoginThrottle(AnonRateThrottle):
+    """30 Naver sign-ins per minute per IP (see GoogleLoginThrottle)."""
+    scope = 'naver_login'
+    rate = '30/min'
+
+
+class TokenRefreshThrottle(AnonRateThrottle):
+    """120 token refreshes per minute per IP.
+
+    An open app refreshes about once an hour (access token lifetime). The
+    frontend keeps the person signed in on a 429 (api/core.ts).
+    """
+    scope = 'token_refresh'
+    rate = '120/min'
+
+
+class ProfileViewThrottle(AnonRateThrottle):
+    """60 profile reads per minute per IP for callers without an account.
+
+    GET /users/<id>/ is AllowAny (business-card QR page); this bounds walking the
+    ids. Signed-in callers are not counted (AnonRateThrottle skips them).
+    """
+    scope = 'profile_view'
+    rate = '60/min'
+
+
+class AccountDeleteThrottle(UserRateThrottle):
+    """5 account-deletion requests per hour per user.
+
+    Each call may check the current password, so this also bounds guessing it with
+    a stolen access token.
+    """
+    scope = 'account_delete'
+    rate = '5/hour'

@@ -9,9 +9,11 @@ import pytest
 from unittest.mock import patch
 
 from django.core.cache import cache
+from django.db import DatabaseError
 
 from apps.recommendation.models import Project
 from apps.recommendation.report_signature import is_report_stale, liked_count, liked_signature
+from apps.recommendation.views import reports as reports_view
 
 
 @pytest.fixture(autouse=True)
@@ -96,6 +98,23 @@ class TestReportStale:
         assert 'generation start' in text
         assert 'liked_used=2 liked_now=2' in text
         assert not [r for r in caplog.records if r.levelname == 'WARNING' and 'likes but board' in r.getMessage()]
+
+    def test_failed_diagnostic_reread_still_returns_the_saved_report(self, auth_client, user_profile, monkeypatch):
+        project = _make_project(user_profile)
+
+        def _fail(*_args):
+            raise DatabaseError('connection lost')
+
+        # The last eviction runs right before the re-read: break the re-read only.
+        monkeypatch.setattr(
+            reports_view, 'evict_user_profile_detail',
+            lambda *_a: monkeypatch.setattr(reports_view, 'liked_count', _fail),
+        )
+        resp = _generate(auth_client, project)
+        assert reports_view.liked_count is _fail
+        assert resp.status_code == 200
+        project.refresh_from_db()
+        assert resp.json()['final_report'] == project.final_report
 
     def test_like_during_generation_logs_warning(self, auth_client, user_profile, caplog):
         project = _make_project(user_profile)
@@ -214,18 +233,18 @@ class TestReportStale:
         empty_plain = _make_project(user_profile, name='Empty2', liked_ids=[])
         assert _detail(auth_client, empty_plain)['report_stale'] is False
 
-    def test_non_owner_never_sees_stale_flag(self, auth_client, api_client, user_profile):
+    def test_non_owner_never_sees_stale_flag(self, auth_client, other_auth_client, user_profile):
         # Report content is owner-only: non-owners always get report_stale False
         # (the flag would otherwise reveal that a report exists / changed).
         project = _make_project(user_profile)
         _generate(auth_client, project)
-        assert _detail(api_client, project)['report_stale'] is False
+        assert _detail(other_auth_client, project)['report_stale'] is False
         auth_client.patch(
             f'/api/v1/projects/{project.project_id}/',
             {'remove_building_ids': ['B002']}, format='json',
         )
         assert _detail(auth_client, project)['report_stale'] is True
-        assert _detail(api_client, project)['report_stale'] is False
+        assert _detail(other_auth_client, project)['report_stale'] is False
 
 
 @pytest.mark.django_db

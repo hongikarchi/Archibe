@@ -3,7 +3,9 @@ import Modal from '../Modal.tsx'
 import { useTranslation } from '../../i18n/index.ts'
 import { reportTarget } from '../../api/messaging.ts'
 import { VerifyRequiredError } from '../../api/projects.ts'
-import styles from './Messaging.module.css'
+import ConfirmDialog from '../ConfirmDialog.tsx'
+import btn from '../Button.module.css'
+import w from '../Window.module.css'
 
 const REASON_MAX = 500
 
@@ -12,7 +14,8 @@ const REASON_MAX = 500
  * `targetType`: 'user' | 'profile' | 'message'. System messages must never be
  * passed here (the backend rejects kind=system) — callers only offer the
  * report affordance on kind=user messages.
- * Always a centered modal above the messages page (zIndex 320 > 300).
+ * The form is a sheet, the "received" result a dialog; both above the messages
+ * page (zIndex 320 > 300).
  */
 interface ReportDialogProps {
   targetType: 'user' | 'profile' | 'message'
@@ -45,55 +48,50 @@ export default function ReportDialog({ targetType, targetId, onClose }: ReportDi
     }
   }
 
+  if (done) {
+    return (
+      <ConfirmDialog
+        open
+        zIndex={320}
+        title={t('messaging.reportDoneTitle')}
+        body={t('messaging.reportDone')}
+        confirmLabel={t('messaging.close')}
+        onConfirm={onClose}
+        onCancel={onClose}
+      />
+    )
+  }
+
   return (
     <Modal
       open
-      centered
       onClose={onClose}
       zIndex={320}
       portal
       title={t('messaging.reportTitle')}
       closeLabel={t('messaging.close')}
     >
-      {done ? (
-        <>
-          <p className={styles.dialogText}>{t('messaging.reportDone')}</p>
-          <div className={styles.dialogActions}>
-            <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={onClose}>
-              {t('messaging.close')}
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <label className={styles.dialogLabel} htmlFor="messaging-report-reason">
-            {t('messaging.reportReasonLabel')}
-          </label>
-          <textarea
-            id="messaging-report-reason"
-            className={`${styles.textarea} ${styles.textareaTall}`}
-            value={reason}
-            maxLength={REASON_MAX}
-            placeholder={t('messaging.reportReasonPlaceholder')}
-            onChange={e => setReason(e.target.value)}
-            readOnly={submitting}
-          />
-          {error && <p className={styles.composeError} role="alert" style={{ marginTop: 8 }}>{t(error)}</p>}
-          <div className={styles.dialogActions}>
-            <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={onClose}>
-              {t('messaging.cancel')}
-            </button>
-            <button
-              type="button"
-              className={`${styles.btn} ${styles.btnPrimary}`}
-              onClick={handleSubmit}
-              disabled={submitting}
-            >
-              {submitting ? t('messaging.sending') : t('messaging.reportSubmit')}
-            </button>
-          </div>
-        </>
-      )}
+      <label className={w.label} htmlFor="messaging-report-reason">
+        {t('messaging.reportReasonLabel')}
+      </label>
+      <textarea
+        id="messaging-report-reason"
+        className={w.textarea}
+        value={reason}
+        maxLength={REASON_MAX}
+        placeholder={t('messaging.reportReasonPlaceholder')}
+        onChange={e => setReason(e.target.value)}
+        readOnly={submitting}
+      />
+      {error && <p className={w.error} role="alert">{t(error)}</p>}
+      <div className={w.actions}>
+        <button type="button" className={btn.secondary} onClick={onClose}>
+          {t('messaging.cancel')}
+        </button>
+        <button type="button" className={btn.cta} onClick={handleSubmit} disabled={submitting}>
+          {submitting ? t('messaging.sending') : t('messaging.reportSubmit')}
+        </button>
+      </div>
     </Modal>
   )
 }

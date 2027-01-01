@@ -10,11 +10,14 @@
 > updates are not applicable here. Other agents (`front-maker`, `code-review`,
 > `app-test` (Claude) / `browser-verify` (Codex)) read but never write.
 >
-> **Adopted 2026-05-21 — full redesign.** Light-mode default, 4 user-selectable
-> themes + theme switcher, font switcher, CSS-variable design tokens
-> (`frontend/src/tokens.css`), CSS Modules + CSS `:hover` for interactive
-> components. Rolled out across a multi-PR initiative — early PRs introduce the
-> token/theme system; component visuals migrate per-PR afterward.
+> **Arch redesign, decided 2026-12-31.** This file describes the new design and replaces
+> the earlier rules (2026-05-21 and later). The shared parts (colors, fonts, corners,
+> buttons, tab bar, progress bar, arch) are in the code. Screens move one step at a
+> time, so a screen that has not moved yet keeps its old layout with the new parts. Do
+> not redesign an unmoved screen on its own.
+> What changed, why, and what to watch out for: `docs/decisions/2026-12-31-arch-redesign.md`.
+> Where a mockup and this file differ by a few pixels, this file wins.
+> Remove the two sentences about unmoved screens when the last step ships.
 
 ---
 
@@ -26,7 +29,7 @@ ambiguous or you do not know what to search for in code.
 
 | User term (UI label) | Design-system term (code/docs) | Defined in |
 |---|---|---|
-| **Board** | Folder Card | §8.7 |
+| **Board** | Board Card (arch card) | §8.7 |
 | **Project** | Project Card | §8.6 |
 
 > When a new term mapping appears, add a row here. The spec itself is managed in
@@ -40,25 +43,52 @@ ambiguous or you do not know what to search for in code.
 theme switcher (see §5).
 
 ### 1.1 Surface & Text
+GitHub Light values. The other three themes keep their own backgrounds and text
+colors; only GitHub Dark also changes (below).
 ```yaml
 bg:         "#FFFFFF"
-surface:    "#F6F8FA"
-surface-2:  "#EFF2F5"
-surface-3:  "#E1E4E8"
-text:       "#1F2328"
-text-2:     "#24292F"
-text-muted: "#656D76"
-text-dim:   "#8C959F"
-border:     "rgba(0,0,0,0.08)"
-border-soft: "rgba(0,0,0,0.12)"
+surface-2:  "#EDF1F6"   # quiet fill: secondary button, input, round top-bar button
+text:       "#0B0C0E"   # "ink": text and the strong black button
+text-muted: "#535A64"
 ```
+GitHub Dark:
+```yaml
+bg:         "#0B0C0E"
+surface:    "#1C1F24"
+surface-2:  "#25282D"
+text:       "#F2F4F7"
+text-muted: "#B4BCC7"
+```
+Tokens not listed keep their current value.
 
 ### 1.2 Accent (themed)
-```yaml
-accent-1:   "#0969DA"
-accent-2:   "#8250DF"
-accent-3:   "#953800"
-```
+All four themes stay (user decision 2026-12-31). The mockups are drawn in blue;
+**buttons, selected states, the progress bar and the tab bar's active pill use the
+theme's own accent**, so they are orange in Ayu Light and pink in SynthWave '84.
+
+| Role | Token | GitHub Light | GitHub Dark | Ayu Light | SynthWave '84 |
+|---|---|---|---|---|---|
+| Fill under white text | `--accent-1-fill` | `#1B6FE8` | `#1B6FE8` | `#C05405` | `#DC009F` |
+| Focus ring, icons, titles from 24px | `--accent-1` | `#1B6FE8` | `#5C9DFF` | `#FA8D3E` | `#FF7EDB` |
+| Small accent text (links, values) | `--accent-1-text` | `#1459BD` | `#5C9DFF` | `#A84904` | `#FF7EDB` |
+| Tint: chip, progress track | `--accent-tint` | `#D5E6FF` | `#17335C` | `#FFE3CC` | `#552C5C` |
+| Text on the tint | `--accent-tint-text` | `#0C3F8C` | `#CFE2FF` | `#8A3B03` | `#FFD0F1` |
+
+White on a fill and text on a tint must reach 4.5:1 in every theme.
+
+A darker shade of the accent (the ground on an accent card, the pentagon) is mixed from
+the fill, so it follows the theme: `color-mix(in srgb, var(--accent-1-fill) 80%, #000)`,
+and 64% for the shadow under the arch.
+
+### 1.2a Fixed-role colors
+| Token | Light themes | Dark themes | Use |
+|---|---|---|---|
+| `--color-strong-fill` / `--color-strong-text` | `#0B0C0E` / `#FFFFFF` | `#FFFFFF` / `#0B0C0E` | strong button (§8.2) |
+| `--tabbar-bg` | `#0B0C0E` | `--color-surface` (SynthWave: `--color-surface-2`) | tab bar (§3.3) |
+| `--color-toast-bg` | `#0B0C0E` | `--color-surface-2` | toast (§8.11) |
+| `--color-progress-track` | `--accent-tint` | `--accent-tint` | progress bar (§8.13) |
+| `--color-tint-page` | `--accent-tint` | 40% `--accent-tint` on `--color-bg` | page behind result cards and report |
+| `--color-card` | `--color-bg` | `--color-surface` | card on that page |
 
 ### 1.3 Destructive / Skip (themed)
 **Each theme defines a red tone that fits its light/dark character.**
@@ -71,6 +101,13 @@ Other themes (the theme switcher changes this in lockstep):
 - GitHub Dark → `#F85149`
 - SynthWave '84 → `#FF6188`
 
+The filled red button (§8.4) has its own pair, so its label keeps a contrast of 4.5:1:
+
+| | GitHub Light | GitHub Dark | Ayu Light | SynthWave '84 |
+|---|---|---|---|---|
+| `--color-destructive-fill` | `#D73A49` | `#F85149` | `#C93A33` | `#FF6188` |
+| `--color-destructive-fill-text` | `#FFFFFF` | `#0B0C0E` | `#FFFFFF` | `#0B0C0E` |
+
 ### 1.4 Scrim (themed)
 Black-alpha overlay family for **content-over-content separation** — modal /
 dialog backdrops and the opaque end of photo-caption gradients. Not for
@@ -82,7 +119,6 @@ shadows (see §8.6 `card-shadow`, which stays a literal box-shadow).
 | `--color-scrim-strong` | heaviest overlay — opaque end of a photo-caption gradient |
 | `--color-scrim` | photo overlay behind white text (hero / caption gradients) |
 | `--color-scrim-soft` | lighter photo veil / hover veil |
-| `--color-scrim-faint` | barely-there wash — near-transparent end of a gradient |
 
 **Decision 2026-09-26:** modal backdrops use `--color-scrim-modal` (0.4) —
 the page behind stays readable, so a dialog feels like a step within the flow,
@@ -96,7 +132,6 @@ scrim-modal:  "rgba(0,0,0,0.4)"      # SynthWave '84: rgba(26,22,37,0.40)
 scrim-strong: "rgba(0,0,0,0.93)"
 scrim:        "rgba(0,0,0,0.65)"
 scrim-soft:   "rgba(0,0,0,0.55)"
-scrim-faint:  "rgba(0,0,0,0.12)"
 ```
 Other themes (the theme switcher changes this in lockstep):
 - Ayu Light → same as GitHub Light (light ground, black-alpha reads correctly as-is)
@@ -107,52 +142,74 @@ Other themes (the theme switcher changes this in lockstep):
   purple-navy ground (`rgba(26,22,37,…)` instead of neutral black) — a neutral
   black scrim over this hue reads as muddy grey rather than a deepening
 
+### 1.5 Arch and scene colors (not themed)
+The arch and the scene behind it look the same in all four themes, because the arch
+is the product's character (user decision 2026-12-31). These are the only colors
+that do not change with the theme; keep them in one place, with the arch component.
+One exception: the four circle colors behind an initial in the message list (§8.16).
+
+```yaml
+arch-body:    "#0B0C0E"
+arch-window:  "#2F80F5"
+arch-eyes:    "#FFFFFF"
+arch-body-on-dark: "#D9DDE3"   # ONLY the search first screen and the chat result, dark themes
+arch-body-white:   "#FFFFFF"   # ONLY on an accent stage card (§8.15) and peeking over a report sheet
+scene-sky:    "#9CC6FF"
+scene-ground: "#6FB583"
+scene-shadow: "#4C9464"   # flat ellipse under the arch
+```
+A stage card keeps the ink (`#0B0C0E`) and white of its two buttons in every theme, since
+the card itself is always the accent (`StageCard.module.css`).
+
+The grey body exists because white glares on the dark background. Every other arch
+keeps its colors in dark themes.
+
+These are the colors of the **basic arch** and its scene. A **persona arch** (§8.12) has
+its own body, window and scene colors, matched to its body. They are fixed drawing data,
+the same in all four themes, and live only in `frontend/src/components/archColors.ts` and
+`archParts.tsx`.
+
 ---
 
 ## 2. Typography
 
-**Default body font: IBM Plex Sans KR.** Users can switch to Noto Serif KR with
-the Font toggle (see §6).
+**Titles: Jua. Everything else: IBM Plex Sans KR.** Both are fixed; there is no font
+choice in the app (user decision 2026-12-31, §6).
 
 ### 2.1 Font Family
 ```yaml
+font-family-title:  '"Jua", "IBM Plex Sans KR", sans-serif'
 font-family:        "IBM Plex Sans KR"
 font-stack:         '"IBM Plex Sans KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
-font-stack-serif:   '"Noto Serif KR", "본명조", "Nanum Myeongjo", "나눔명조", "AppleMyungjo", "Batang", "바탕", Georgia, serif'
 ```
 
 **Fallback policy** — guarantees Korean glyph availability per environment:
 1. **Primary**: web font (loaded from Google Fonts)
-2. **Web fallback**: Noto Sans KR (Sans) / Nanum Myeongjo (Serif) — more likely
-   to be cached already
-3. **macOS / iOS**: Apple SD Gothic Neo (Sans) / AppleMyungjo (Serif)
-4. **Windows**: Malgun Gothic (Sans) / Batang (Serif)
-5. **Last resort**: `system-ui` / `Georgia` / `sans-serif` / `serif`
+2. **Web fallback**: Noto Sans KR — more likely to be cached already
+3. **macOS / iOS**: Apple SD Gothic Neo
+4. **Windows**: Malgun Gothic
+5. **Last resort**: `system-ui` / `sans-serif`
 
-Korean names (`맑은 고딕`, `본명조`, etc.) are listed alongside the English
+Korean names (`맑은 고딕`, etc.) are listed alongside the English
 names in case the OS locale fails to match the English name.
 
-### 2.2 Type Scale — 5 steps, one scale for every viewport
-Decided 2026-09-26 (UI-CONSISTENCY-B). The earlier 48/30/18/14 desktop +
-32/24/16/13 mobile scale matched nothing the app renders and was unused; it is
-replaced by the sizes the app actually lives on, cut to five steps.
+### 2.2 Type Scale — 7 steps, one scale for every viewport
+Decided 2026-12-31. The five steps of 2026-09-26 stay; the redesign adds two large ones for Jua titles.
 
-| Token | Size | Role |
-|---|---|---|
-| `--fs-title` | 24 | page title (h1) |
-| `--fs-heading` | 20 | section title, modal title (h2/h3) |
-| `--fs-emphasis` | 16 | card title, emphasized line, empty-state title |
-| `--fs-body` | 14 | body text, buttons, inputs |
-| `--fs-caption` | 12 | caption, meta, label, tab / chip label, badge |
+| Token | Size | Font | Role |
+|---|---|---|---|
+| `--fs-hero` | 44 | Jua | search first screen title only |
+| `--fs-display` | 30 | Jua | page title, report name, sheet title, title on an arch card |
+| `--fs-title` | 24 | Jua | smaller title |
+| `--fs-heading` | 20 | body | section title, stat number |
+| `--fs-emphasis` | 16 | body | card title, button, input |
+| `--fs-body` | 14 | body | body text, chip, small button |
+| `--fs-caption` | 12 | body | caption, meta, tab bar label, badge |
 
-- No other font sizes. Retired values fold by role: 9/10/11/13 → 12 or 14,
-  15 → 14 or 16, 17/18 → 16 or 20, 22 → 20 or 24.
-- No mobile override — the same size reads correctly on both; density comes
-  from spacing, not from shrinking text.
-- Display exceptions (a hero `clamp()` on BuildingDetail / PersonaReport) need
-  an explicit decision before they are kept.
-
-### 2.3 (merged into 2.2)
+- No other font sizes. Folding the mockup's values: 11 → 12, 13 → 14, 15 / 17 → 16,
+  18 → 20, 26 / 27 / 28 / 32 → 30.
+- One exception: the Archibe wordmark in the top bar is 18.
+- No mobile override: the same size is used on every viewport.
 
 ### 2.4 Weights
 | Token | Weight | Use |
@@ -166,36 +223,31 @@ replaced by the sizes the app actually lives on, cut to five steps.
 **Maximum 700. 800/900 forbidden.** The "premium, sleek, confident" tone is
 expressed through letter-spacing, whitespace, and palette — not weight.
 
-### 2.5a Single-font policy
-- **Headings, body, and captions all use the same font family** (no dual-font
-  operation).
-- Hierarchy is expressed only via size + weight + letter-spacing + whitespace.
-- The Font toggle (§6) switches the whole system at once — no partial switching.
-- Pairings like editorial serif headings + sans body are deliberately excluded
-  → simpler mental model, consistent user toggle behavior.
-
-### 2.6 Legacy aliases
-Removed 2026-09-26 (`--fs-h1/h2`, `--fw-h1/h2/body/caption` had no consumers).
+### 2.5a Two fonts, one job each
+- Jua is for titles at 24 and above. It has one weight (400): never set it bold.
+- Everything below 24, and all running text, is IBM Plex Sans KR.
+- No third font.
 
 ---
 
 ## 3. Layout & Shape
 
 ### 3.1 Border Radius Scale (tokenized)
-Roles decided 2026-09-26 (UI-CONSISTENCY-B): big photos round, small UI tighter.
+Roles and values decided 2026-12-31.
 
 | Token | Value | Role |
 |---|---|---|
-| `--radius-lg` | 20px | **photo cards, swipe cards, tiles** (anything that is mostly a photo) |
-| `--radius-md` | 12px | panels, surface cards, **all buttons incl. primary CTA**, inputs, modals |
-| `--radius-sm` | 8px | small inner elements — badges, skeleton lines, thumbnails inside a row |
-| `--radius-xl` | 24px | bottom-sheet top corners only |
-| `--radius-pill` | 999px | chips, tags, segmented controls — never a primary CTA |
+| `--radius-lg` | 36px | large cards (arch card, report card) and bottom-sheet top corners |
+| `--radius-md` | 24px | photo cards, tiles, the white label plate on a card, panels |
+| `--radius-sm` | 16px | text areas, chat bubbles, small thumbnails |
+| `--radius-xs` | 8px | skeleton lines and other small inner elements |
+| `--radius-pill` | 999px | **every button incl. primary CTA**, one-line inputs, chips, tags, segmented controls, tab bar |
 
 - **Use the token directly: `border-radius: var(--radius-md)`.** The tokens
   already carry `px`. `calc(var(--radius-md) * 1px)` is invalid CSS
   (`px × px`) and silently renders square corners — never use it.
-- Off-scale values are retired: 10 / 14 → `md`, 16 → `lg`, 4 / 6 → `sm`.
+- Pick the token by role, not by size. A low element (under about 56px) never takes 24 or 36.
+- A skeleton uses the corner of the card it stands in for.
 - `50%` stays for circles (avatars, circular icon buttons).
 
 ### 3.2 Touch Target
@@ -210,31 +262,27 @@ arrows, modal close, photo-hero buttons) — decided 2026-09-26:
 - Hit area `--icon-btn-hit` 44px — an invisible expanded target around the
   28px circle, so the small visual still meets the 44px mobile target.
 - One shared component renders all of them; no page builds its own circle.
+- **Top bar exception (2026-12-30, user decision):** circles in the fixed top bar
+  (`PageTopControls`) are 44px visual, icon 20px, stroke 1.8, no border,
+  `--color-surface-2` background. Left: back (detail pages), refresh (every page),
+  settings (own profile), in that order; search and swipe keep one button there
+  (new conversation / exit). Archibe wordmark centre, bell right; on the own profile a
+  share button stands left of the bell and opens the business card (§8.17). Theme and language are
+  changed in Settings > Appearance and logout is in Settings; only login and
+  onboarding, where Settings is not reachable, keep the theme and language pills.
 
 ### 3.3 TabBar Height (conditional)
 ```yaml
-tabbar-height:            64    # floating glass capsule, icon + label (2026-10-06)
+tabbar-height: 64    # solid capsule, icon + label
 ```
-> 2026-09-26: Instagram-iOS style **floating glass capsule** — 취향 =
-> magnifying glass, active = rounded pill highlight (`--tabbar-active-bg`) +
-> filled icon. Capsule floats 16px from the sides (max-width 420 on desktop),
-> safe-area + 10px from the bottom, `blur(16px) saturate(180%)` over a clearly
-> translucent `--tabbar-glass-bg` (light themes 0.35, dark 0.38) with a hairline
-> border + inset top highlight. Content scrolls **behind** it — no reserved band.
-> 2026-10-06 (rev 2): capsule is **dark glass in every theme** — `--tabbar-glass-bg`
-> translucent black rgba(0,0,0,0.35) over a darkened backdrop (Instagram-iOS style, `blur(12px) saturate(160%) brightness(0.55)`, hairline rgba(255,255,255,0.08)), white icons/labels (`--tabbar-fg`, inactive
-> `--tabbar-fg-inactive` 0.85), active pill rgba(255,255,255,0.14) + filled icon +
-> semibold label. Labels 탐색 / 검색 / 소셜 / 프로필. **Two states**: expanded
-> (icon + label, 64px) after a tab tap / on load; **compact** (icon-only,
-> `--tabbar-height-compact` 48px, max-width 280) once the user scrolls >8px or
-> touches outside the bar (250ms grace after expand); tapping the compact bar
-> expands it. Transition = `--motion-slow`, interaction motion (ignores
-> reduced-motion). `--tabbar-clearance` stays based on the expanded height.
-> 2026-10-06: a small text label (`tabbar.*` i18n, ~11px) sits under each icon;
-> the sliding pill wraps icon + label. Glass made more see-through (was 0.55 /
-> 0.50, blur 24px) so content behind reads faintly.
+Solid black capsule (`--tabbar-bg`, §1.2a), 16px from the sides.
+No glass, blur or transparency. Five tabs: 검색 / 탐색 / 소셜 / 메시지 / 프로필, icon
+with a 12px label. The active tab is an `--accent-1-fill` pill with white icon and
+bold label, and the pill slides (§3.3a). Content scrolls behind the capsule.
+While the user scrolls or touches the page the capsule shrinks to icons only
+(`--tabbar-height-compact`, 48px); tapping it brings the labels back.
 
-Tokens: `--tabbar-height` (64px), `--page-height` (full viewport, `100dvh` with
+Tokens: `--tabbar-height`, `--page-height` (full viewport, `100dvh` with
 `100vh` fallback) and `--tabbar-clearance` (capsule + gap + safe-area + 12px).
 Every page shell is `height: var(--page-height)`; every scroll container ends
 with `padding-bottom: var(--tabbar-clearance)` so the last content scrolls
@@ -245,19 +293,13 @@ hand-written `calc(100vh - 64px)`.
 
 ### 3.3a Selection controls — one sliding component
 Decided 2026-09-27: every "pick one of N" control is `SegmentedControl`
-(`components/SegmentedControl.jsx`) — the TabBar, the 한/EN and light/dark pills,
+(`components/SegmentedControl.tsx`) — the TabBar, the 한/EN and light/dark pills,
 the people/competition toggle, and the underline `Tabs`. A single highlight
 (pill or 2px underline) **slides** to the selected option
 (`transform` + `width`, `var(--motion-normal) var(--motion-ease)`); no
 per-option on/off backgrounds. This is interaction motion — it does not honor
 `prefers-reduced-motion`. No animation on first mount. New selectors must use
 this component, never a hand-rolled active background.
-
-### 3.4 Legacy aliases (gradual migration)
-```yaml
-radius-card:    20   # → radius-lg
-radius-button:  12   # → radius-md
-```
 
 ### 3.5 Motion Tokens
 All transitions use only the tokens below. Inline ms / cubic-bezier hardcoding
@@ -267,26 +309,21 @@ is forbidden.
 ```yaml
 motion-fast:    180ms   # micro: hover, focus border, chip toggle, filter
 motion-normal:  220ms   # standard: transforms, lifts (most frequently used)
-motion-slow:    400ms   # fade-outs: glow dispersion, color shift
+motion-slow:    400ms   # fade-outs, color shift
 motion-flip:    500ms   # heavy: Discovery card 3D rotateY flip
 ```
 
 **Easing (2)**
 ```yaml
 motion-ease:     cubic-bezier(0.4, 0, 0.2, 1)   # most transforms/lifts (Material standard)
-motion-ease-out: cubic-bezier(0, 0, 0.2, 1)     # decelerate fade (glow disappearing, etc.)
+motion-ease-out: cubic-bezier(0, 0, 0.2, 1)     # decelerate fade
 ```
-
-**Click-moment exception**
-Instant display at the click moment (0s) — e.g. glow — keeps a literal `0s`
-without a token. "Instant" is an intent, not a timing.
 
 **Usage example**
 ```css
 .button       { transition: transform var(--motion-normal) var(--motion-ease); }
 .input        { transition: border-color var(--motion-fast),
                             box-shadow   var(--motion-slow) var(--motion-ease-out); }
-.input:active { transition: box-shadow 0s; }   /* click moment — instant */
 .card-flip    { transition: transform var(--motion-flip) var(--motion-ease); }
 ```
 
@@ -311,9 +348,9 @@ Content "appears as you scroll" instead of paging; the reveal is decoration, nev
 
 **Durations**
 ```yaml
-reveal (opacity/transform):  700ms  # PENDING APPROVAL — not one of the 4 tiers (see §11)
-name letter-spacing settle:  900ms  # PENDING APPROVAL
-spectrum dot travel:         900ms  # PENDING APPROVAL, cubic ease-out
+reveal (opacity/transform):  700ms  # not one of the 4 tiers; looked at in the report step (§11)
+name letter-spacing settle:  900ms  # looked at in the report step (§11)
+spectrum dot travel:         900ms  # cubic ease-out; looked at in the report step (§11)
 card/dots indicator:         motion-normal / motion-ease
 ```
 
@@ -321,29 +358,21 @@ card/dots indicator:         motion-normal / motion-ease
 
 ## 4. Design Philosophy
 
-- **Aesthetics — tone split by mode**
-  - **Light themes** (GitHub Light · Ayu Light): **Clear · Editorial ·
-    Content-first.** Restrained backgrounds that do not obscure architecture
-    imagery, clear text hierarchy, sharp typography. Restrained shadows +
-    consistent surfaces = the tone of a magazine / archive.
-  - **Dark themes** (GitHub Dark · SynthWave '84): **Cinematic · Atmospheric ·
-    Dramatic.** Deep backgrounds that make imagery glow, rich contrast,
-    glow/neon accents. Deeper shadows + atmospheric gradients = the tone of a
-    film / a gallery at night.
-  - Both tones keep the common denominator "premium, refined, confident." The
-    mode difference is expressed in contrast and atmosphere.
-- **Vibe**: `glassmorphic` · `fluid` · `gesture-friendly (swipe hint only)` —
-  all adopted.
-  - Glassmorphic: `backdrop-filter: blur(12px)` on headers, input bars, gallery
-    hints, etc.
-  - Fluid: `translateY(-3px)` + 0.22s transition on card/button hover.
-  - Gesture-friendly: a "← swipe ✕ · swipe ♥ →" hint at the top of Discovery
-    cards (the action buttons themselves are not emphasized).
+- **Aesthetics: flat, bold, friendly.** Large areas of one color, round shapes, big
+  Jua titles, and one character: the arch. Building photos stay the most detailed
+  thing on the screen; everything around them is plain.
+- **No decoration by effect**: no gradients, glass, blur, glow or shadows as
+  ornament. Two exceptions carry meaning: the dark fade that keeps white text
+  readable on a photo (§8.6), and the shadow under the draggable swipe card.
+- **One strong thing per screen**: either the arch, a photo or a title is large,
+  not all three.
+- **Gesture-friendly**: cards are swiped; buttons that do the same thing stay
+  visible.
 - **Implementation — CSS variables + Inline hybrid**
   - **CSS variables own**: themeable values — color, font, spacing tokens,
     motion tokens, radius, etc. (see §3.5 motion, §1 color).
   - **Inline styles own**: fixed / one-dimensional values — one-off layout,
-    dynamically computed values, emphasis gradients.
+    dynamically computed values.
   - **Forbidden**: Tailwind, Bootstrap, MUI, Chakra, styled-components, emotion,
     and other external UI / CSS-in-JS libraries.
   - **Allowed**: plain CSS files (`tokens.css`, see §10.2), CSS Modules.
@@ -400,36 +429,13 @@ chip-radius:              999
 
 ### 5.6 Labels / Copy
 - Section title: **"Appearance"**
-- Sub-items: **"Theme"** (theme chip list), **"Font"** (same location as the §6
-  font toggle).
+- Sub-item: **"Theme"** (theme chip list).
 
 ---
 
-## 6. Font Switcher (end-user facing)
-
-ArchiTinder also lets the user switch the body font.
-
-### 6.1 Toggle Button — "the button label is itself a preview of the font it will switch to"
-- Button label: always the single word **`Font`**.
-- The label's **font-family is rendered in the font *other* than the current
-  one** → clicking shows directly which font it will switch to.
-- Clicking toggles between the two fonts.
-
-### 6.2 State Machine
-
-| Current body font | Button label | Button label's font-family |
-|---|---|---|
-| IBM Plex Sans KR (default) | `Font` | Noto Serif KR (the font it switches to) |
-| Noto Serif KR | `Font` | IBM Plex Sans KR (the font it switches to) |
-
-### 6.3 Candidate Fonts
-- **IBM Plex Sans KR** ← default (geometric sans-serif, technical)
-- Noto Serif KR (classic serif, editorial)
-
-### 6.4 Exposure Location
-**Same as §5.4** — inside Profile → Settings → Appearance, in the same place as
-the Theme chips. Per the §5.6 label definitions, placed as the "Font" item
-directly below Theme.
+## 6. Font Switcher — removed
+Removed by user decision 2026-12-31: titles are Jua and body text is IBM Plex Sans KR
+for everyone (§2). Accounts that had chosen Noto Serif KR get the fixed fonts.
 
 ---
 
@@ -438,7 +444,7 @@ directly below Theme.
 ArchiTinder is mobile-first but must also behave naturally on desktop.
 
 ### 7.1 Mobile (≤ 768px)
-- Bottom-fixed nav bar, icon-only (디스커버리 · 취향(돋보기) · 소셜 · 프로필, 4-column grid; labels as aria-label).
+- Bottom tab bar, five tabs with labels (§3.3).
 - Page left/right padding 16px.
 - Card grid: 2 columns.
 - iOS Safe Area support (`padding-bottom: env(safe-area-inset-bottom)`).
@@ -459,122 +465,60 @@ breakpoint-desktop-min: 769   # ≥ 769px → desktop layout
 
 ## 8. Components
 
-### 8.1 Primary CTA Button
-Main action buttons (core CTAs like sign-up / share / purchase).
-
+### 8.1 Primary Button
 ```css
-background: var(--accent-1);
+background: var(--accent-1-fill);
 color: #fff;
 border: 0;
-border-radius: var(--radius-md);
-padding: 14-16px;
-font-weight: 600;
-min-height: 44px;
-transition: transform 0.22s, background-color 0.22s, box-shadow 0.4s ease-out;
+border-radius: var(--radius-pill);
+min-height: 50px;
+padding: 0 20px;
+font-size: var(--fs-emphasis);
+font-weight: 700;
 ```
+On an accent-colored card or sheet the primary button is white with ink text.
+Flat: no gradient, border, shadow or glow. Same states for every button in §8.1 to §8.4:
+- hover: the fill darkens by 8%; nothing lifts.
+- pressed: `transform: scale(0.97)`, `--motion-fast`. With reduced motion only the color changes.
+- focus: 2px `--accent-1` ring, 3px away from the button.
+- disabled: opacity 0.5.
 
-> **Changed 2026-08-29 — flat, was `linear-gradient(135deg, var(--accent-1), var(--accent-2))`.**
-> User decision during the canvas design port: of the 37 Claude Design boards,
-> **34 draw the primary CTA as flat `var(--accent-1)` and none use the
-> gradient** (the other 3 — `discovery`, `overlay-card-skeleton`,
-> `overlay-swipecard-expanded` — contain no CTA button at all). The gradient is
-> retired as the CTA background. Existing gradient
-> call sites (31 occurrences across 22 files as of this date) migrate to flat
-> **inside their own host-page PR**, so each change is seen before it ships —
-> not in one sweep. Interaction spec below (`:active` glow, transitions) is
-> unchanged. The gradient itself remains valid elsewhere (e.g. decorative
-> surfaces); this rule governs the CTA background only.
+Use the classes in `components/Button.module.css` (`.cta`, `.strong`, `.secondary`,
+`.chip`); do not restyle a button in a page.
 
-**Click moment (`:active`) — glow shadow**
-Like the input focus pattern (§8.5), the glow appears instantly on click and
-fades out over 0.4s.
+### 8.2 Strong and Secondary Buttons
+- **Strong**: `--color-strong-fill`, `--color-strong-text`. For the one action that moves the
+  main flow on, such as "이 세 장으로 스와이프 시작". Dark themes: white fill, ink text.
+- **Secondary**: `--color-surface-2` fill, `--color-text` text, no border.
 
-```css
-.primary-cta:active {
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-1) 28%, transparent);
-  transition: transform 0.22s, box-shadow 0s;  /* glow appears instantly */
-}
-```
+Same shape and size as §8.1. A row holds at most one primary or strong button.
 
-- When the theme changes, the accent color changes with it.
-- Applied to: Persona "View persona report", Discovery ♥ (Save), AI Search chat
-  send ↑.
-- Buttons that already have a depth shadow (e.g. Discovery ♥) stack both
-  shadows (`0 6px 16px rgba(0,0,0,0.25), 0 0 0 6px ...`).
-
-### 8.2 Secondary Button
-Secondary actions (close an option that doesn't resonate, Skip, etc.).
-
-```css
-background: var(--surface);
-color: var(--text);
-border: 1px solid var(--border);
-border-radius: var(--radius-md);
-padding: 14px 16px;
-font-weight: 500-600;
-min-height: 44px;
-```
-
-### 8.3 Ghost Button
-Weakest emphasis (Share, View more, etc.).
-
-```css
-background: transparent;
-color: var(--text);
-border: 1px solid var(--border);
-border-radius: var(--radius-md);
-padding: 14px 16px;
-font-weight: 500;
-min-height: 44px;
-```
+### 8.3 Chips
+`--accent-tint` fill, `--accent-tint-text` text, pill, 14px. Selected: `--accent-1-fill`
+with white text. Replaces the ghost button.
 
 ### 8.4 Destructive Button
-Dangerous actions — delete / block / cancel.
+For an action that cannot be undone or that cuts a person off: delete, block, unfollow, close the
+account. Filled, same shape, size and states as §8.1 (2027-01-01; before, a red outline).
 
 ```css
-background: transparent;
-color: var(--destructive);
-border: 1px solid var(--destructive);
-border-radius: var(--radius-md);
-padding: 14px 16px;
-font-weight: 600;
-min-height: 44px;
+background: var(--color-destructive-fill);
+color: var(--color-destructive-fill-text);
 ```
 
-> Whether hover switches to a filled style (`bg: var(--destructive); color:
-> #fff`) is decided at the interaction-design stage.
+Class `.destructive` in `components/Button.module.css`. `--color-destructive` stays the color of
+red text and error marks; the fill is its own token so the label always has a contrast of 4.5:1.
 
-### 8.5 Input (Glassmorphic, 3-state focus)
-
-```css
-.input {
-  background: color-mix(in srgb, var(--surface) 72%, transparent);
-  border: 1px solid var(--border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-radius: var(--radius-md);
-  padding: 12px 18px;
-  color: var(--text);
-  transition: border-color 0.18s, box-shadow 0.4s ease-out;
-}
-
-.input:focus-within {
-  border-color: var(--accent-1);
-}
-
-.input:has(input:active) {  /* the brief click moment */
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-1) 28%, transparent);
-  transition: border-color 0.18s, box-shadow 0s;  /* glow appears instantly */
-}
-```
-
-**3-tier focus states:**
-- Default: gray border
-- Focused (focus held): accent-1 border (no glow, restrained)
-- Click moment (mouse just pressed): accent-1 border + glow shadow → fades out
-  smoothly over 0.4s
+### 8.5 Input
+`--color-surface-2` fill, no border, no blur. One line: `--radius-pill`, 52px high.
+Several lines: `--radius-sm`. Focus: 2px `--accent-1` ring. The search input on the
+first screen is the exception: `--accent-1-fill` with white text.
 
 ### 8.6 Project Card (Discovery canonical)
+The swipe card keeps its layout, flip and photo fade. The three cards in a chat result
+are different: a photo card (`--radius-md`) with a white label plate holding name and
+place, no text on the photo.
+
 ArchiTinder's core card — combines the image-overlay card, the 3D flip, and the
 back-face gallery.
 
@@ -586,8 +530,8 @@ back-face gallery.
 |                               |
 |         (gradient fade)       |
 |                               |
-| Title (h2, 22px, 700)         |
-| Architects (13px italic, 60%) |
+| Title (h2, 20px, 700)         |
+| Architects (14px, 60%)        |
 | ─────── divider ───────       |
 | YEAR  | LOCATION | PROGRAM    |  ← 3-col info grid
 | 2004  | Kanazawa | Museum     |
@@ -595,15 +539,15 @@ back-face gallery.
 ```
 
 ```yaml
-card-radius: 20         # var(--radius-lg)
+card-radius: "var(--radius-md)"
 card-shadow: "0 12px 32px rgba(0,0,0,0.3)"
 card-bottom-gradient: "linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.82))"
 card-text-color: "#fff"
-card-title: 22px / 700 / line-clamp 2
-card-architects: 13px / regular / rgba(255,255,255,0.6)
+card-title: 20px / 700 / line-clamp 2
+card-architects: 14px / regular / rgba(255,255,255,0.6)
 card-divider: "1px rgba(255,255,255,0.15)"
-card-info-label: 10px / 600 / uppercase 0.06em / rgba(255,255,255,0.5)
-card-info-value: 13px / 600 / #fff / single-line ellipsis
+card-info-label: 12px / 600 / rgba(255,255,255,0.5)
+card-info-value: 14px / 600 / #fff / single-line ellipsis
 card-info-columns: 3  # YEAR + LOCATION + PROGRAM
 card-info-layout: "flex / justify-content: space-between"
 ```
@@ -630,7 +574,7 @@ card-aspect-ratio: "4 / 5"   # portrait, Tinder-like ratio
 ```
 
 **Border / Hover policy**
-- **No border** — the card edge is expressed only with `radius-lg` +
+- **No border** — the card edge is expressed only with `radius-md` +
   `box-shadow: 0 12px 32px rgba(0,0,0,0.3)` (avoids conflict with the
   background image / gradient).
 - **No hover effect** — Discovery is a swipe-centric UX; hover is not a natural
@@ -695,72 +639,22 @@ Core principles:
 - Even a button, if it is text, is placed directly on the gradient with no pill
   bg.
 
-### 8.7 Folder Card (Boards canonical)
-A "folder" metaphor card. The top tab (label) narrows diagonally toward the
-right.
-
-**Structure / content order**
-```
-+----------------+
-| Tab title (⋯)   \              ← 1. folder title (inside the tab, ⋯ if long)
-+------------------+----+
-|                       |
-|  Overview (long desc) |        ← 2. overview
-|  Summary (one line)   |        ← 3. summary
-|  ─── divider ───      |        ← 4. divider (1px solid --border)
-|  [img] [img] [img]    |        ← 5. 3 project main images
-|                       |
-|  N projects   2026.x  |        ← 6. project count + creation date (justified)
-+-----------------------+
-```
+### 8.7 Board Card (Boards canonical)
+A board on the profile, and a person's board in the social list, is an **arch card**.
 
 ```yaml
-folder-tab-color:        "var(--accent-1)"
-folder-tab-text-color:   "#fff"
-folder-tab-height-visible: 32      # visible height (total 48 — 16px covered by the body corner)
-folder-tab-offset-x:     4         # starts 4px inside the body's left edge
-folder-tab-radius-tl:    10        # body radius / 1.6
-folder-tab-radius-tr:    7         # roundness of the slant start point
-folder-tab-min-width:    "calc((50% - 4px) / 0.7)"   # slant start point aligns to body center
-folder-tab-max-width:    "calc(100% - 20px)"
-folder-tab-label-padding: "0 28% 0 18px"             # right 28% is the slant-avoidance area
-
-folder-body-bg:          "var(--surface-2)"
-folder-body-radius:      16
-folder-body-padding:     18
-
-folder-title-font-size:    13
-folder-title-font-weight:  600
-folder-title-ellipsis:     "⋯"     # U+22EF midline (NOT … U+2026, NOT ...)
+aspect:        "2 / 3"          # two columns, 14px gap
+radius:        "var(--radius-md)"
+background:    "scene sky, ground 104px or more, so the arch stands above the plate"   # §1.5, matched to the persona arch
+arch:          "60% of the card width, standing on the ground"
+label-plate:   "white, 8px inside the card edges, radius var(--radius-sm), padding 9px 12px"
+label-title:   "--fs-body / 700, two lines at most"
+label-meta:    "--fs-caption, muted: 공개, 건물 10개"
 ```
-
-**Title truncation**
-- Short title: shown in full (no truncation).
-- Long title: a JS binary search finds the longest prefix that fits the tab's
-  inner width, rendered as `prefix + ⋯`.
-- Use `text-overflow: clip` (blocks the browser default `…`).
-
-**Hover** — **lift + 1px accent outline, no shadow/glow**
-```css
-.folder-card {
-  transition: transform 0.2s ease, filter 0.18s;
-  /* base: no filter — flat, no drop-shadow */
-}
-.folder-card:hover {
-  transform: translateY(-3px);
-  filter:
-    drop-shadow( 1px  0   0 var(--accent-1))
-    drop-shadow(-1px  0   0 var(--accent-1))
-    drop-shadow( 0    1px 0 var(--accent-1))
-    drop-shadow( 0   -1px 0 var(--accent-1));
-}
-```
-
-- 4-directional stacked `drop-shadow` traces an outline that follows the tab's
-  slanted corners (CSS `outline` is rectangular and cannot follow the slant
-  curve).
-- No underneath drop-shadow in either default or hover state (flat design).
-- `box-shadow` not used.
+- The plate is white in every theme, with ink text, because the scene is not themed.
+- The card is flat: no border, shadow or lift.
+- Every board gets one. With a report it is the persona arch, without one the basic arch
+  (§8.12). A building photo is not a fallback.
 
 ### 8.8 Loading State (Skeleton + Spinner combination)
 - **Card / list skeletons** → **Skeleton** (mimics the real layout with radius +
@@ -770,8 +664,8 @@ folder-title-ellipsis:     "⋯"     # U+22EF midline (NOT … U+2026, NOT ...)
 - No shimmer animation (performance cost + unrelated to the Vibe keywords).
 
 ```yaml
-skeleton-bg:           "var(--surface-2)"
-skeleton-radius:       "var(--radius-sm)"   # 8px
+skeleton-bg:           "var(--accent-tint)"
+skeleton-radius:       "var(--radius-xs)"   # 8px
 skeleton-block-height: 16                   # one text line; cards use aspect-ratio
 spinner-size:          20
 spinner-stroke-width:  2
@@ -781,49 +675,54 @@ spinner-duration:      "1.2s"   # one rotation
 ### 8.9 Error / Empty State (3-tier)
 | Scenario | Pattern | Location |
 |---|---|---|
-| No data at all (e.g. first board, end of recommendations) | **Empty component** — friendly illustration + one-line description + Primary CTA | page / list area |
+| No data at all (e.g. first board, end of recommendations) | **Empty component** — the arch (§8.12) + title + one-line description + one button | page / list area |
 | Component load failure (network/server) | **Inline Error** — specific message + "Try again" button | the component's own slot |
 | Action failure (save/send, transient) | **Toast** (§8.11) | bottom-center |
 
 Principle: **never build a catastrophic full-screen error** — always isolate at
 the component level so the user can keep using the rest.
 
-### 8.10 Modal / Bottom Sheet
-**Auto-selected per environment**
-- Mobile (≤768px): **Bottom Sheet** — swipe-up from the bottom. Matches the
-  gesture-friendly Vibe.
-- Desktop (≥769px): **Centered Modal** — center-aligned, dimmed backdrop.
+### 8.10 Sheet and Dialog
+Two kinds of window (decided 2027-01-01). **One question answered with a button is a dialog;
+everything else is a sheet.** `window.confirm` and `window.alert` are not used.
 
-```yaml
-sheet-radius-top:    "var(--radius-xl)"   # 24px, top corners only
-sheet-handle:        "4px × 36px"                    # top swipe handle bar
-sheet-max-height:    "85vh"                          # up to 85% of the screen
-sheet-backdrop:      "var(--color-scrim-modal)"   # 0.4, §1.4
-modal-max-width:     "480px"
-modal-radius:        "var(--radius-md)"   # 12px (§3.1 roles)
-modal-padding:       "24px"
-sheet-anim-duration: "var(--motion-flip)"            # 500ms slide-up
-sheet-anim-easing:   "var(--motion-ease)"
-```
+| | **Sheet** (`Modal`) | **Dialog** (`ConfirmDialog`) |
+|---|---|---|
+| For | choosing, typing, looking at something | one question, or one short result |
+| Phone (≤768px) | rises from the bottom, full width | in the middle, 24px from each side |
+| Desktop (≥769px) | in the middle, max 480px | in the middle, max 360px |
+| Title | Jua `--fs-display` 30px, left | Jua `--fs-title` 24px, left |
+| Text | 16px `--color-text-muted`, left | the same |
+| Close | 44px round button on `--color-surface-2`, tap outside, ESC | no ✕ and no handle: the buttons answer it; tap outside and ESC mean "cancel" |
+| Corners | `--radius-lg`, on a phone only the top ones | `--radius-lg`, all four |
 
-Closing: mobile = swipe-down + backdrop tap; desktop = ESC + backdrop click +
-top-right ✕ button.
+- Ground `--color-card`, padding 24px, backdrop `--color-scrim-modal` (0.4, §1.4).
+- Buttons are the shared classes (§8.1, §8.2, §8.4). Two stand side by side, the quiet one left;
+  three stand one above the other, the main one on top. One button takes the full width.
+- When the action itself is called "취소" (unfollow: "팔로우 취소"), the quiet button says "닫기".
+- Copy: the title is the question or the result, one or two short sentences below it, 해요 tone.
+- A sheet is at most 85vh high, has a 36×4px handle on a phone and slides up in `--motion-flip`
+  with `--motion-ease`. A window that holds unsaved work (photo crop) ignores a tap outside.
+- Exceptions: the business card (§8.17) keeps a 24px title so the card fits; the pentagon (§8.14)
+  keeps its own ground.
+
+Sheets today: save board, e-mail check, close account, photo edit, work, report a person, both
+report sheets, pentagon, business card. Dialogs: regenerate report, delete board, leave discovery,
+stop swiping, first skip, new conversation, refresh with unsaved input, unfollow, block, report
+received, work uploaded.
 
 ### 8.11 Toast
 - **Position**: **bottom-center** (does not cover the mobile nav bar, natural on
   desktop too).
 - **Duration**: **3s** default (the longer-toast option is 5s).
-- **Style**: **Glassmorphic** (matches the Vibe) — the same frosted-glass
-  pattern as headers/input bars.
+- **Style**: ink pill with white bold text, no border or blur.
 
 ```yaml
 toast-position:       "bottom-center"
 toast-bottom-offset:  "var(--tabbar-clearance)"  # above the floating capsule
 toast-duration:       3000   # ms
 toast-duration-long:  5000   # ms (long / important messages)
-toast-bg:             "color-mix(in srgb, var(--surface) 72%, transparent)"
-toast-backdrop:       "blur(12px)"
-toast-border:         "1px solid var(--border)"
+toast-bg:             "#0B0C0E"   # dark themes: --color-surface-2
 toast-radius:         "var(--radius-pill)"
 toast-padding:        "10px 16px"
 toast-enter:          "var(--motion-normal) var(--motion-ease)"    # slide-up + fade-in
@@ -836,6 +735,104 @@ Type color tints:
 - warning: `border-color: var(--accent-3)`
 - error: `border-color: var(--destructive)`
 
+### 8.12 The Arch
+A small arch-shaped robot: two legs, a window for a face, two eyes. It is the app
+icon turned into a character, and it replaces the AI-made building picture on result
+cards, saved reports, social cards and profile boards.
+
+- **Two kinds, one component.** The **persona arch** (페르소나 아치) belongs to one report:
+  body, something on its head and an object beside it, put together from pre-drawn parts by
+  rule, never by an image AI. The **basic arch** (기본 아치) is the black one. Do not call
+  either of them "내 아치".
+- Persona arch: report, result cards, board cards in the social list and on the profile,
+  board cover. Basic arch: search, chat result, loading, taste found, empty messages, and
+  boards without a report.
+- Which parts a report gets is decided on the server and stored with the report. The rules:
+  `docs/decisions/2026-12-31-persona-arch-rules.md`. No value or an unknown body draws the
+  basic arch; an unknown thing on the head or beside it is left out.
+- A new part needs a drawing, a rule, a sentence in Korean and English, and the user's OK.
+- The object beside the arch stands still while the arch walks; arch and shadow then
+  move left by 8% of the scene width so the object fits.
+- A tall thing on the head never touches the top of the scene: the arch gets a little
+  smaller instead.
+- Colors: §1.5. The happy face (curved eyes) is only for good news about taste: taste
+  found, ten likes, limit reached. The sad face slumps and is only for "analysis failed".
+- One arch per view, except lists where each card has its own.
+- It moves slowly and in small steps (sway, peek, walk). With
+  `prefers-reduced-motion: reduce` it stands still.
+- It is decoration for screen readers (`aria-hidden`), unless it is the only content.
+- A prepared text (no AI) that says why the arch looks as it does stands under the report name and in the share
+  text. It is made from the same parts, so it always matches the picture and carries no AI
+  label. Without a stored arch the place stays empty.
+
+### 8.13 Progress Bar
+10px high, pill, `--accent-tint` track, `--accent-1-fill` bar. Label left and percent
+right above it, both 14px.
+
+### 8.14 Personality Pentagon
+Lives inside the profile photo circle: swiping the photo sideways flips it to the
+pentagon, without labels. Tapping the pentagon opens a bottom sheet with the type name
+in words, the labelled pentagon and "다시 진단하기". Flat: `--accent-1-fill` sheet, a
+darker shade of it (§1.2) for the pentagon, white for the person's shape. Tapping the photo
+side still changes the photo.
+
+- **Not assessed yet**: an empty pentagon with a grey dashed outline, nothing inside.
+  Provisional (2026-12-31): a special arch per personality type is planned.
+- **Another person**: their shape is white, the viewer's own shape is a dashed outline over
+  it in the sheet. Without a visible result there is only the photo: no dots, no hint, and
+  the page does not say why.
+
+### 8.15 Arch Scene and Stage Cards
+**Scene** — a flat drawing in three layers: sky, a ground strip at the bottom (20 to 35%
+of the height), and the arch standing on the ground with a flat ellipse shadow under it.
+Colors: §1.5. Used on reports, result cards, board cards and the empty messages page.
+
+**Stage card** — the message card that takes the place of a photo card in a deck (taste
+found, ten likes collected, limit reached, analysing, failed):
+- `--accent-1-fill` card, `--radius-lg`, same size as the photo card; a strip of the
+  darker shade as ground; the arch on it.
+- Centered Jua title (`--fs-display`) and one 16px line, both white.
+- Buttons at the bottom, 14px from the sides: white primary, plus one quieter button.
+- Two plain cards peek out below it, lighter shades of the same accent.
+- Eyes: happy for "taste found", "ten likes" and "limit reached", sad for "failed", open for
+  "analysing".
+- Above the arch: fireworks on "ten likes collected" only ("limit reached" has none,
+  2026-12-31), three pulsing dots while analysing, four falling lines when it failed. They
+  are part of the drawing: fixed colors, no motion with `prefers-reduced-motion: reduce`.
+- A button does exactly what swiping the card to its side does.
+
+### 8.16 Screens
+What is specific to a screen. Everything else follows the parts above. Page side padding
+is 16px; titles and running text sit 22px from the edge.
+
+| Screen | Layout |
+|---|---|
+| **Search, first screen** | Left-aligned title (`--fs-hero`), one 16px muted line, the arch walking along the top of the input. Input: accent pill at the bottom, white text, black round send button |
+| **Chat result** | User bubble in the accent, right. Recognised words as chips, then an underlined "word is wrong" link. The arch leans in with a short speech bubble (`--color-surface-2`). Three photo cards, then the strong button |
+| **Swipe** | Progress bar under the top bar, photo card deck (§8.6) |
+| **Taste found** | Stage card with the full progress bar above it |
+| **Result cards** | Page background `--color-tint-page`. Three cards side by side, 10px apart, the next one peeking in: scene + name + description + spectrum; accent card with the pattern text; closing scene card with the save button |
+| **Report** | One scroll on `--color-tint-page`, the top bar stays in place: scene with a button that saves the picture (own report only), then white and accent sections. Name (`--fs-display`), persona arch sentence (§8.12), spectrum, pattern, buildings |
+| **Report sheets** | Wrong word and wrong card open the same kind of bottom sheet; the user picks what is wrong and sends it. On a wrong card the tags stand in two labelled rows, "이 건물에 있다고 나온 태그" and "없다고 나온 태그", without ✓ or ✕ (2026-12-31); an empty row is hidden |
+| **Discovery** | Photo card deck; stage cards for ten likes, limit, analysing, failed |
+| **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list. Competitions: accent-tint cards with a status pill and a large Jua "D-11"; closed ones on surface-2 |
+| **Messages, empty** | Scene in a `--radius-lg` card: a small arch carries a notebook and wanders slowly (15s loop). Title, one line, button "소셜에서 사람 찾기" to `/people` |
+| **Messages** | One rounded card per conversation: unread on `--accent-tint` with a count, read on a quiet surface. Without a photo the circle shows a white initial on one of four fixed colors |
+| **Profile** | Photo circle 148px that flips to the pentagon (§8.14), name, counts, then board cards in two columns |
+| **Assessment** | Progress bar (§8.13) under the top bar, question card with five pill answers; result as an accent card like the pentagon sheet |
+| **Profile, logged out** | What the QR code opens: logo, "로그인" at the right, photo, name, role and affiliation, type name, public boards in two columns, and a fixed accent panel with one button, "내 취향 찾기". No tab bar, no counts, no links |
+
+### 8.17 Business Card
+Decided 2026-12-31. A sheet (§8.10) with one portrait card (306x500) that flips on tap,
+then "링크 복사" and "공유하기". On a small screen the sheet may use the full height
+(an exception to §8.10) and the card shrinks; the QR code never goes below 150px.
+
+- **Front**: scene (§8.15) with the **basic arch**, never the persona arch of a board. A special
+  arch per person will take its place (planned, not designed yet); white plate with name, role and affiliation, type name in words. Empty
+  lines are left out. Email, Instagram and website are not on the card.
+- **Back**: `--accent-1-fill`, one Jua sentence, the QR code on a white panel with the
+  basic arch standing on it. The code is dark on white in every theme so cameras can read it.
+
 ---
 
 ## 9. Decisions
@@ -843,25 +840,24 @@ Type color tints:
 | Item | Decision | Note |
 |---|---|---|
 | Default Theme | **GitHub Light** | §1.1 ✅ |
-| Theme Switching | exposed to end users (background + accent chips) | §5 ✅ |
-| Body Font | **IBM Plex Sans KR** | §2.1 ✅ |
-| Font Switching | exposed to end users (Font label rendered in the font it switches to) | §6 ✅ |
+| Theme Switching | all 4 themes stay, exposed to end users; the arch and its scene are not themed (2026-12-31) | §5, §1.5 ✅ |
+| Fonts | **titles Jua, body IBM Plex Sans KR, fixed** (2026-12-31) | §2 ✅ |
+| Font Switching | **removed** (2026-12-31) | §6 ✅ |
 | Font-weight cap | **700** (800/900 forbidden) | §2.5 ✅ |
-| Type Scale | **one 5-step scale 12/14/16/20/24, no mobile override** (2026-09-26) | §2.2 ✅ |
+| Type Scale | **one 7-step scale 12/14/16/20/24/30/44, no mobile override** (2026-12-31) | §2.2 ✅ |
 | Destructive color | **themed** (an appropriate red per theme) | §1.3 ✅ |
 | Text hierarchy | **4 tiers retained** | §1.1 ✅ |
 | iOS Safe Area | **bottom TabBar / CTA only** | §7.1 ✅ |
 | Implementation | hybrid (inline + CSS variables) | §4 ✅ |
 | Accent policy | **themed (CSS variables)** | §1.2 ✅ |
 | Responsive | **mobile-first + desktop left-sidebar re-layout** | §7 ✅ |
-| TabBar | **floating glass capsule (Instagram iOS), icon + small label, active = pill + filled icon** (2026-09-26, labels 2026-10-06) | §3.3 ✅ |
+| TabBar | **solid black capsule, 5 tabs with icon + label, active = accent pill** (2026-12-31) | §3.3 ✅ |
 | Persona report UI | **result cards (3) → report page (single shared component), reveal motion, neutral empty/failure states** (2026-10-22) | §3.5a, `docs/decisions/2026-10-22-persona-report-redesign.md` ✅ |
-| Border Radius | **tokenized by role: photos lg 20 · UI md 12 · inner sm 8 · sheet xl 24 · chips pill** (2026-09-26) | §3.1 ✅ |
-| Floating circle button | **28px visual / 44px hit area / 16px icon stroke 2, one shared component** (2026-09-26) | §3.2 ✅ |
+| Border Radius | **by role: large card and sheet 36, photo card 24, small 16, inner 8, buttons and chips pill** (2026-12-31) | §3.1 ✅ |
+| Floating circle button | **28px visual / 44px hit area / 16px icon stroke 2, one shared component** (2026-09-26); top bar 44px / 20px icon (2026-12-30) | §3.2 ✅ |
 | Modal backdrop | **`--color-scrim-modal` 0.4; 0.65 family = photo overlay only** (2026-09-26) | §1.4 ✅ |
 | Touch Target | **mobile 44px / desktop 32px+** | §3.2 ✅ |
-| Vibe Keywords | **Glassmorphic · Fluid · Gesture-friendly (hint only)** | §4 ✅ |
-| Folder Card Hover | **lift + 1px accent outline, no shadow/glow** | §8.7 ✅ |
+| Vibe Keywords | **flat, bold, friendly, gesture-friendly; no glass, gradient or glow** (2026-12-31) | §4 ✅ |
 | Theme Switcher location | **Profile → Settings → Appearance** | §5.4 ✅ |
 | Theme persistence | **user account (cross-device), guests session-only** | §5.5 ✅ |
 | Project Card Aspect | **4 / 5 portrait** | §8.6 ✅ |
@@ -869,19 +865,20 @@ Type color tints:
 | Project Card Hover | **no effect (swipe UX)** | §8.6 ✅ |
 | Project Card Text legibility | **bottom black gradient fade (front/back identical)** | §8.6 ✅ |
 | Motion Tokens | **Duration 4 tiers (fast/normal/slow/flip) + Easing 2 (standard/ease-out)** | §3.5 ✅ |
-| Dual-font operation | **single font only — headings/body same family, toggle = full switch** | §2.5a ✅ |
+| Character | **the arch replaces AI building pictures; one persona arch per report, by rule** (2026-12-31) | §8.12 ✅ |
 | Loading State | **Skeleton + Spinner combination (no shimmer)** | §8.8 ✅ |
 | Error / Empty | **3-tier: Empty component / Inline Error / Toast** | §8.9 ✅ |
-| Modal / Sheet | **auto per environment: mobile Bottom Sheet, desktop Centered Modal** | §8.10 ✅ |
-| Toast | **bottom-center · 3s · glassmorphic** | §8.11 ✅ |
+| Sheet and dialog | **by purpose: choose, type or look = sheet from the bottom; one question = dialog in the middle** (2027-01-01) | §8.10 ✅ |
+| Destructive button | **filled red, own fill token per theme** (2027-01-01) | §8.4 ✅ |
+| Toast | **bottom-center · 3s · ink pill** | §8.11 ✅ |
 | Discovery Interaction | **keyboard ←/→ + drag → swipe, Enter + photo click → flip** | §8.6 ✅ |
 | Hover implementation | **CSS `:hover` pseudo-class only (inline JS forbidden)** | §4 ✅ |
-| Korean font fallback | **Web → OS Korean → system-ui (Sans/Serif each)** | §2.1 ✅ |
+| Korean font fallback | **Web → OS Korean → system-ui** | §2.1 ✅ |
 | Design doc structure | **`DESIGN.md` is the single source of truth** | §10.1 ✅ |
 | Design token location | **dedicated `tokens.css` file** | §10.2 ✅ |
 | Theme/font addition process | **`tokens.css` + switcher edit + DESIGN.md update + PR design review** | §10.3 ✅ |
 | Component isolation policy | **extract when used on 2+ pages (design-system granularity always)** | §10.4 ✅ |
-| Aesthetics tone | **tone split by mode: Light=clear/editorial, Dark=cinematic/atmospheric** | §4 ✅ |
+| Aesthetics tone | **flat and bold in every theme** (2026-12-31; the light/dark tone split is gone) | §4 ✅ |
 | Implementation rule | **CSS variables + Inline hybrid (external UI / CSS-in-JS libraries forbidden)** | §4 ✅ |
 
 ---
@@ -892,26 +889,24 @@ Type color tints:
 - **`DESIGN.md` is the single source of truth.** All tokens / decisions / specs
   are recorded here.
 - New decisions and changes are added only to `DESIGN.md`, via PR.
-- There is no separate `design.md` or `DECISIONS.md` in the repo — this file is
-  canonical. (The redesign was originally drafted in an external `design.md`;
-  its content was absorbed here on adoption, 2026-05-21.)
+- `docs/decisions/` explains why something was decided. If it disagrees with this file,
+  this file is right.
 
 ### 10.2 Design Token Location
 - **A dedicated `tokens.css` file** — `frontend/src/tokens.css` holds
   `:root { --bg, --accent-*, --motion-*, ... }` plus the per-theme
-  `[data-theme="..."]` override blocks and the `[data-font="..."]` font block.
+  `[data-theme="..."]` override blocks.
 - Separated from component styles so it owns only the token concern.
-- Imported in `frontend/src/main.jsx` before `index.css`.
+- Imported in `frontend/src/main.tsx` before `index.css`.
 - A single file so cache invalidation works cleanly on change.
 
-### 10.3 Theme / Font Addition Process
-New themes / fonts are added or removed **only via PR**. Steps:
-1. **Edit `tokens.css`**: add a new `[data-theme="..."]` block (theme) or extend
-   the `[data-font="..."]` block (font).
+### 10.3 Theme Addition Process
+New themes are added or removed **only via PR**. Steps:
+1. **Edit `tokens.css`**: add a new `[data-theme="..."]` block (theme).
 2. **Wire the switcher**: add the new option to `ThemeContext` + the Appearance
    switcher component.
-3. **Update `DESIGN.md`**: sync the §1.2 (theme) or §2 (font) tables, yaml
-   blocks, and descriptions.
+3. **Update `DESIGN.md`**: sync the §1.2 table, yaml blocks, and
+   descriptions.
 4. **Submit a PR**: include a preview screenshot of the new option + the
    rationale.
 5. **Design review**: merge only after approval from at least one design
@@ -943,29 +938,10 @@ pure layout/positioning and runtime-dynamic values.
 
 ## 11. In Progress / Undecided
 
-- [ ] **Persona screen components** (Profile Action Row + Stats Row)
-  - Proceed when persona-screen design work begins.
-- All other categories are resolved in the §9 decision table.
-
-### Pending exceptions — persona report redesign (2026-10-22)
-
-The persona report mock (`archi-tinder-mock/persona-report-all.html`) was approved with the values
-below, which fall **outside** the current tokens / scale. They are kept as-is for now and
-**need explicit approval** (promote to tokens, or fold into the existing scale) in a later PR.
-
-| # | Value | Where | Rule it deviates from |
-|---|---|---|---|
-| E1 | Body text **13 px** | pattern paragraph, persona description | §2.2 scale is 12 / 14 / 16 / 20 / 24 |
-| E2 | Tag text **11 px**, padding `2px 8px`, line-height 18 px | persona / pattern tags | §2.2 (caption = 12) |
-| E3 | Page gutter **28 px** (cards use 20 px + 24 px inner) | report page sections | no gutter token; current pages use 12 / 18 / 20 |
-| E4 | Spectrum text 11 px (pole labels) / 12 px (axis names), row height 48–64 px | `TasteSpectrum` | §2.2 |
-| E5 | Card shadow `0 8px 24px rgba(0,0,0,.12)` | result cards, board cover card, 1st recommendation | §8 card shadows use heavier values |
-| E6 | Rank pill height 16–18 px, bookmark button 26 / 30 px, building-card width 118 px | recommendation / liked rows | §3.2 icon button = 28 visual / 44 hit |
-| E7 | Letter-spacing `-.02em` (name), `.14em` (eyebrow) | persona name / label | no letter-spacing rule |
-| E8 | Reveal 700 ms, name settle 900 ms, spectrum travel 900 ms, stagger 60 ms | §3.5a | §3.5 allows only 180 / 220 / 400 / 500 ms |
-| E9 | Bottom CTA width = TabBar width (mock assumed 200 px) | Finish / Save CTA | must be derived from the real `TabBar`, not hard-coded |
-| E10 | Spectrum dots: accent fill, small dots at 40 % opacity; track `--color-border` 4 px | `TasteSpectrum` | new look, replaces the blob/curve |
-
+- [ ] Ayu Light and SynthWave '84: a look at every screen as it moves, since the mockups
+      show only the light and dark GitHub themes.
+- [ ] Desktop layout (§7.2): the mockups are mobile only.
+- [ ] Pentagon for a person who has not taken the assessment.
 
 ---
 

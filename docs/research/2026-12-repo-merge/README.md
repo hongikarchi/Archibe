@@ -1,5 +1,7 @@
 # Rehearsal: merging Make DB into archi-tinder
 
+> `pipeline/` in these pages is called `building-data/` since 2026-12-28.
+
 **Date** 2026-12-24 · **Branch** `feature/claude-merge-make-db` (local only, off `origin/develop` 8b30112)
 **Imported** `reference-crawling` `main` @ 8fd0f51 (292 commits, 781 files, 5 MB packed)
 
@@ -237,6 +239,10 @@ the files were not listed line by line.
 | The pipeline's git-aware tools read the whole repo (`build_dashboard.py`, `build_vnext_workspace_freeze.py`, `validate_vnext_workspace_freeze.py`, `manual_review_workflow.py`, `build_current_image_handoff_manifest.py`) | branch, commit and status then describe archi-tinder, and stored freeze records no longer match |
 
 ### Raw data stays outside the checkout
+
+> **Superseded on 2026-12-29:** the raw data now lies inside the office PC's checkout, in `building-data/data/`, after a second copy went to S3
+> and with the user's approval. Its place: [DATA_LAYOUT.md](../../../building-data/docs/DATA_LAYOUT.md) §0. The danger shown below is
+> still real, so the rule against `git clean` is in [building-data/AGENTS.md](../../../building-data/AGENTS.md). The rest of this section is the advice of 2026-12-25.
 
 Make DB's raw data is the git-ignored folder `data/` in the office PC's `reference-crawling` folder. Part of it cannot be crawled
 again. An earlier version of this plan moved it into `pipeline/data/`. That is unsafe: only `pipeline/.gitignore` hides it there, and

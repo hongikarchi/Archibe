@@ -25,7 +25,7 @@ import logging
 
 from django.db import connections
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -43,6 +43,7 @@ def _extract_ids_from_project(project):
     """Return a flat list of unique canonical_bld_id strings from liked_ids.
 
     liked_ids shape: list[{id: str, intensity: float}] or legacy list[str]
+    (intensity is written as 1.0 and never read).
     """
     liked = _liked_id_only(project.liked_ids)
     seen = set()
@@ -65,21 +66,21 @@ def _serialize_building_card(row, include_extra=False):
     """
     if include_extra:
         (
-            canonical_bld_id, name, cover_image_url_default,
+            canonical_bld_id, name, cover_url,
             architect_names, architect_canonical_ids,
             location_country, location_city, project_year, program,
             year_kind,
         ) = row
     else:
         (
-            canonical_bld_id, name, cover_image_url_default,
+            canonical_bld_id, name, cover_url,
             architect_names, architect_canonical_ids,
             location_country, project_year,
         ) = row
 
     card = {
         'canonical_bld_id': canonical_bld_id,
-        'image_url': cover_image_url_default or '',
+        'image_url': cover_url or '',
         'name_en': name or '',
         'location_country': location_country or '',
         'project_year': project_year,
@@ -114,11 +115,11 @@ class RecommendedArchitectsView(APIView):
     annotated with up to 5 of their other publishable works not already on
     the board.
 
-    Access: the owner, or anyone (incl. anonymous) when the board is public and
-    not temp. Otherwise 404 (hides existence); anonymous callers get the same
-    404 for private, temp and unknown ids (no existence oracle).
+    Access: login required; the owner, or anyone signed in when the board is
+    public and not temp. Otherwise 404 (hides existence): private, temp and
+    unknown ids look the same.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     throttle_classes = [ArchitectRecommendationsThrottle]
 
     def get(self, request, pk):
@@ -162,7 +163,8 @@ class RecommendedArchitectsView(APIView):
                 # Step 2: fetch up to 5 OTHER buildings by this architect.
                 cur.execute(
                     """
-                    SELECT canonical_bld_id, name, cover_image_url_default,
+                    SELECT canonical_bld_id, name,
+                           COALESCE(NULLIF(display_cover_url, ''), cover_image_url_default),
                            architect_names, architect_canonical_ids,
                            location_country, project_year
                     FROM canonical_v2_buildings
@@ -236,7 +238,8 @@ class ArchitectDetailView(APIView):
         with connections['buildings'].cursor() as cur:
             cur.execute(
                 """
-                SELECT canonical_bld_id, name, cover_image_url_default,
+                SELECT canonical_bld_id, name,
+                       COALESCE(NULLIF(display_cover_url, ''), cover_image_url_default),
                        architect_names, architect_canonical_ids,
                        location_country, location_city, project_year, program,
                        year_kind

@@ -5,7 +5,8 @@ import styles from './SaveBoardModal.module.css'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import Modal from './Modal.tsx'
-import { MONO, INK, LS_CAPS, LS_TIGHT } from './cardLanguage.ts'
+import btn from './Button.module.css'
+import w from './Window.module.css'
 import { describeSaveError } from '../utils/apiError.ts'
 
 /**
@@ -29,17 +30,15 @@ interface SaveBoardModalProps {
 
 export default function SaveBoardModal({ projectId, finalReport, onSaved, onClose }: SaveBoardModalProps) {
   const { t, language } = useTranslation()
-  const defaultName = localizeReport(finalReport, language)?.persona_type || t('board.defaultName')
+  const suggestedName = localizeReport(finalReport, language)?.persona_type
+  const defaultName = suggestedName || t('board.defaultName')
 
   const [name, setName] = useState(defaultName)
   // FRONT-PEOPLE-FEED-1 (2026-09-03): defaults to public.
   //
   // The /people discovery feed only surfaces a user whose taste report lives on
-  // a PUBLIC project (report_image sits on Project, next to private reports, so
-  // the feed cannot serve private ones without leaking them). With the old
-  // 'private' default, generating a persona image did nothing visible — the
-  // board saved as private and the card never appeared, which is exactly the
-  // "이미지를 만들었는데 발견 탭에 안 뜬다" report this changes.
+  // a PUBLIC project. With the old 'private' default the board was saved as
+  // private and its card never appeared, which looked like a bug.
   //
   // The toggle is unchanged and right here in the same dialog, so this only
   // moves which option is pre-selected — it never publishes silently.
@@ -82,116 +81,66 @@ export default function SaveBoardModal({ projectId, finalReport, onSaved, onClos
   return (
     <Modal
       open
+      portal
       onClose={onClose}
-      ariaLabel={t('board.saveTitle')}
+      title={t('board.saveTitle')}
       closeLabel={t('modalB3.close')}
       zIndex={1000}
       closeOnEscape={false}
     >
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 18 }}>
-        <span style={{
-          fontFamily: MONO,
-          fontSize: 'var(--fs-caption)',
-          fontWeight: 600,
-          letterSpacing: LS_CAPS,
-          color: INK.mid,
-        }}>
-          {t('board.saveStamp')}
-        </span>
+      <p className={w.text}>{t('board.saveSubtitle')}</p>
+
+      <label className={w.label} htmlFor="save-board-name">{t('board.nameLabel')}</label>
+      <input
+        id="save-board-name"
+        ref={nameInputRef}
+        className={w.input}
+        type="text"
+        value={name}
+        onChange={e => setName(e.target.value)}
+        maxLength={200}
+        placeholder={t('board.namePlaceholder')}
+      />
+      {!!suggestedName && name === suggestedName && <p className={w.hint}>{t('ai.suggestedName')}</p>}
+
+      <p id="save-board-visibility" className={w.label}>{t('board.visibilityLabel')}</p>
+      <div className={styles.chips} role="group" aria-labelledby="save-board-visibility">
+        {([
+          { value: 'private', labelKey: 'board.private' },
+          { value: 'public',  labelKey: 'board.public' },
+        ] as const).map(opt => (
+          <button
+            key={opt.value}
+            type="button"
+            className={btn.chip}
+            aria-pressed={visibility === opt.value}
+            onClick={() => setVisibility(opt.value)}
+          >
+            {t(opt.labelKey)}
+          </button>
+        ))}
       </div>
-
-      <h2 style={{
-        margin: '0 0 10px',
-        textAlign: 'center',
-        fontSize: 18,
-        fontWeight: 700,
-        letterSpacing: LS_TIGHT,
-        lineHeight: 1.35,
-        color: 'var(--color-text)',
-      }}>
-        {t('board.saveTitle')}
-      </h2>
-
-      <p style={{
-        margin: 0,
-        textAlign: 'center',
-        fontSize: 13,
-        lineHeight: 1.55,
-        color: 'var(--color-text-muted)',
-        wordBreak: 'keep-all',
-        textWrap: 'balance',
-      }}>
-        {t('board.saveSubtitle')}
-      </p>
-
-      <div style={{ marginTop: 22 }}>
-        {/* Board name input */}
-        <label className={styles.label} htmlFor="save-board-name">
-          {t('board.nameLabel')}
-        </label>
-        <input
-          id="save-board-name"
-          ref={nameInputRef}
-          className={styles.input}
-          type="text"
-          value={name}
-          onChange={e => setName(e.target.value)}
-          maxLength={200}
-          placeholder={t('board.namePlaceholder')}
-        />
-
-        {/* Visibility toggle */}
-        <span className={styles.label}>{t('board.visibilityLabel')}</span>
-        <div className={styles.toggleRow}>
-          {([
-            { value: 'private', labelKey: 'board.private' },
-            { value: 'public',  labelKey: 'board.public' },
-          ] as const).map(opt => (
-            <button
-              key={opt.value}
-              type="button"
-              className={[
-                styles.toggleBtn,
-                visibility === opt.value ? styles.toggleBtnActive : '',
-              ].join(' ')}
-              onClick={() => setVisibility(opt.value)}
-            >
-              {t(opt.labelKey)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <p className={w.hint}>{t('board.publicHint')}</p>
 
       {error && (
         <p className={styles.error} role="alert">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <circle cx="12" cy="12" r="10" fill="currentColor" />
-            <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="var(--color-surface)" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="var(--color-card)" strokeWidth="2.2" strokeLinecap="round" />
           </svg>
           <span>{error}</span>
         </p>
       )}
 
-      <div className={styles.choices}>
-        <div className={styles.moons} aria-hidden="true">
-          <div className={`${styles.moon} ${styles.moonLeft}`}><div className={styles.blob} /></div>
-          <div className={`${styles.moon} ${styles.moonRight}`}><div className={styles.blob} /></div>
-        </div>
-        <div className={styles.row}>
-          <button
-            type="button"
-            className={styles.pill}
-            onClick={handleSave}
-            disabled={saving || !name.trim()}
-          >
-            {saving ? (
-              <>
-                <span className={styles.spinner} aria-hidden="true" />
-                {t('board.saving')}
-              </>
-            ) : t('board.save')}
-          </button>
-        </div>
+      <div className={`${w.stack} ${styles.save}`}>
+        <button type="button" className={btn.cta} onClick={handleSave} disabled={saving || !name.trim()}>
+          {saving ? (
+            <>
+              <span className={w.spinner} aria-hidden="true" />
+              {t('board.saving')}
+            </>
+          ) : t('board.save')}
+        </button>
       </div>
     </Modal>
   )

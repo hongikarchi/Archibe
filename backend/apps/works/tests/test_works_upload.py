@@ -36,6 +36,7 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.accounts.models import UserProfile
+from apps.works.storage import content_type_for
 from apps.works.views import MAX_WORK_IMAGES
 
 
@@ -143,7 +144,7 @@ class TestPresign:
         results = data['presign_results']
         assert len(results) == 2
         assert results[0]['key'].endswith('_cover.webp')
-        assert results[1]['key'].endswith('_gallery_1.webp')
+        assert results[1]['key'].endswith('_gallery_1.jpg')
         assert results[0]['url'] == 'https://r2.example.com/upload?sig=abc'
         assert 'fields' not in results[0]
 
@@ -622,7 +623,7 @@ class TestList:
         item = data['works'][0]
         assert set(item.keys()) == {
             'upload_id', 'title', 'program', 'built_status', 'cover_url',
-            'is_publishable', 'gate_reason', 'created_at',
+            'is_publishable', 'gate_reason', 'status', 'created_at',
         }
         assert 'r2_keys' not in item
 
@@ -873,3 +874,183 @@ class TestWorkDetail:
         """Non-existent upload_id -> 404."""
         resp = auth_client.get('/api/v1/works/usr_doesnotexist99/')
         assert resp.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Finalize throttle (#384)
+# ---------------------------------------------------------------------------
+
+class TestFinalizeThrottle:
+    """POST /api/v1/works/ — 20 per hour per user; GET is not counted."""
+
+    def test_post_limited_per_user_get_free(self, auth_client, user_and_profile):
+        from django.contrib.auth.models import User
+        for _ in range(20):
+            assert auth_client.post('/api/v1/works/', {}, format='json').status_code == 400
+        assert auth_client.post('/api/v1/works/', {}, format='json').status_code == 429
+        assert auth_client.get('/api/v1/works/').status_code == 200
+
+        user = User.objects.create_user(username='other')
+        UserProfile.objects.create(user=user, display_name='Other')
+        other = APIClient()
+        other.force_authenticate(user)
+        assert other.post('/api/v1/works/', {}, format='json').status_code == 400
+
+    def test_get_does_not_use_up_the_posts(self, auth_client):
+        for _ in range(21):
+            assert auth_client.get('/api/v1/works/').status_code == 200
+        assert auth_client.post('/api/v1/works/', {}, format='json').status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# Chosen cover, list status and real picture format (#386)
+# ---------------------------------------------------------------------------
+
+def _finalize(client, keys, **extra):
+    with override_settings(WORKS_R2_ENABLED=False):
+        with patch('apps.works.views.threading.Thread'):
+            return client.post(
+                '/api/v1/works/',
+                {'title': 'My Building', 'program': 'residential', 'r2_keys': keys,
+                 'is_copyright_confirmed': True, **extra},
+                format='json',
+            )
+
+
+def _make_work(profile, **fields):
+    from apps.works.models import Work
+
+    return Work.objects.create(
+        owner=profile, upload_id=Work.generate_upload_id(), title='House',
+        program='residential', is_copyright_confirmed=True, **fields,
+    )
+
+
+@pytest.mark.django_db
+class TestCover:
+
+    def test_chosen_cover_saved_and_shown(self, auth_client, user_and_profile):
+        from apps.works.models import Work
+
+        _user, profile = user_and_profile
+        keys = [f'works/{profile.id}/a_cover.jpg', f'works/{profile.id}/b_gallery_1.png']
+
+        resp = _finalize(auth_client, keys, cover_r2_key=keys[1])
+        assert resp.status_code == 201
+        upload_id = resp.json()['upload_id']
+        assert Work.objects.get(upload_id=upload_id).cover_r2_key == keys[1]
+
+        with override_settings(WORKS_PUBLIC_BASE_URL='https://cdn.example.com'):
+            listed = auth_client.get('/api/v1/works/').json()['works'][0]
+            detail = auth_client.get(f'/api/v1/works/{upload_id}/').json()
+        assert listed['cover_url'] == f'https://cdn.example.com/{keys[1]}'
+        assert detail['cover_url'] == f'https://cdn.example.com/{keys[1]}'
+
+    def test_cover_not_sent_saved_empty(self, auth_client, user_and_profile):
+        from apps.works.models import Work
+
+        _user, profile = user_and_profile
+        resp = _finalize(auth_client, [f'works/{profile.id}/a_cover.webp'])
+
+        assert resp.status_code == 201
+        assert Work.objects.get(upload_id=resp.json()['upload_id']).cover_r2_key == ''
+
+    @pytest.mark.parametrize('cover', [
+        'works/99999/x_cover.webp',
+        'works/{profile_id}/not_sent.webp',
+        None,
+        5,
+        ['works/{profile_id}/a_cover.webp'],
+    ])
+    def test_bad_cover_400_and_nothing_created(self, auth_client, user_and_profile, cover):
+        from apps.works.models import Work
+
+        _user, profile = user_and_profile
+        if isinstance(cover, str):
+            cover = cover.format(profile_id=profile.id)
+        elif isinstance(cover, list):
+            cover = [key.format(profile_id=profile.id) for key in cover]
+
+        resp = _finalize(auth_client, [f'works/{profile.id}/a_cover.webp'], cover_r2_key=cover)
+
+        assert resp.status_code == 400
+        assert resp.json()['detail'] == 'cover_r2_key must be one of r2_keys.'
+        assert not Work.objects.exists()
+
+    def test_validation_asks_about_chosen_cover(self, user_and_profile):
+        from apps.works.services import _do_process_work
+
+        _user, profile = user_and_profile
+        keys = [f'works/{profile.id}/a_cover.webp', f'works/{profile.id}/b_gallery_1.jpg']
+        work = _make_work(profile, r2_keys=keys, cover_r2_key=keys[1])
+
+        with override_settings(WORKS_PUBLIC_BASE_URL='https://cdn.example.com'):
+            with patch('apps.works.services._call_gemini_image',
+                       return_value={'is_architectural': True}) as gemini:
+                _do_process_work(work.id)
+
+        gemini.assert_called_once_with(f'https://cdn.example.com/{keys[1]}')
+
+
+@pytest.mark.django_db
+class TestStatusAndDetailQueries:
+
+    @pytest.mark.parametrize('fields, expected', [
+        ({'is_publishable': True}, 'published'),
+        ({'gate_reason': 'Not recognized as architectural work'}, 'rejected'),
+        ({}, 'processing'),
+    ])
+    def test_list_status(self, auth_client, user_and_profile, fields, expected):
+        _user, profile = user_and_profile
+        _make_work(profile, r2_keys=[], **fields)
+
+        assert auth_client.get('/api/v1/works/').json()['works'][0]['status'] == expected
+
+    @pytest.mark.parametrize('is_owner, status_code', [(True, 200), (False, 403)])
+    def test_detail_one_query(self, user_and_profile, django_assert_num_queries, is_owner, status_code):
+        from django.contrib.auth.models import User
+
+        user, profile = user_and_profile
+        work = _make_work(profile, r2_keys=[f'works/{profile.id}/a_cover.webp'])
+        client = APIClient()
+        client.force_authenticate(user if is_owner else User.objects.create_user(username='querycount'))
+
+        with django_assert_num_queries(1):
+            resp = client.get(f'/api/v1/works/{work.upload_id}/')
+
+        assert resp.status_code == status_code
+
+
+@pytest.mark.django_db
+class TestPictureFormat:
+
+    @pytest.mark.parametrize('content_type, ending', [
+        ('image/webp', '.webp'),
+        ('image/jpeg', '.jpg'),
+        ('image/png', '.png'),
+        ('image/gif', '.webp'),
+    ])
+    def test_presign_key_ending(self, auth_client, content_type, ending):
+        mock_s3 = MagicMock()
+        mock_s3.generate_presigned_url.return_value = 'https://r2.example.com/upload?sig=abc'
+
+        with override_settings(WORKS_R2_ENABLED=True, R2_WORKS_BUCKET='works-bucket'):
+            with patch('boto3.client', return_value=mock_s3):
+                resp = auth_client.post(
+                    '/api/v1/works/presign/',
+                    {'files': [{'file_size': 1024, 'content_type': content_type}]},
+                    format='json',
+                )
+
+        assert resp.status_code == 200
+        assert resp.json()['presign_results'][0]['key'].endswith(f'_cover{ending}')
+        assert mock_s3.generate_presigned_url.call_args.kwargs['Params']['ContentType'] == content_type
+
+    @pytest.mark.parametrize('key, expected', [
+        ('works/1/a.jpg', 'image/jpeg'),
+        ('works/1/a.png', 'image/png'),
+        ('works/1/a.webp', 'image/webp'),
+        ('works/1/a.bin', 'image/webp'),
+    ])
+    def test_content_type_for(self, key, expected):
+        assert content_type_for(key) == expected

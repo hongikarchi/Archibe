@@ -8,11 +8,11 @@
  * Uses EditCardForm for all fields.
  */
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import type { ProfileEditPatch } from '../../types/api.ts'
 import { getMe } from '../../api/client.ts'
 import { updateMyProfile } from '../../api/profiles.ts'
 import EditCardForm from '../../components/profile/EditCardForm.tsx'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import PageLogoHeader from '../../components/PageLogoHeader.tsx'
 import PageTopControls from '../../components/PageTopControls.tsx'
@@ -21,12 +21,7 @@ import PageShell from '../../components/PageShell.tsx'
 import PageTitle from '../../components/PageTitle.tsx'
 import btnStyles from '../../components/Button.module.css'
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function EditProfileScreen({ onLogout }: ScreenProps) {
-  const navigate = useNavigate()
+export default function EditProfileScreen() {
   const { t } = useTranslation()
 
   const [me, setMe] = useState(null)
@@ -39,6 +34,9 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
   const [saveSuccess, setSaveSuccess] = useState(false)
 
   const hasPatch = patch !== null
+  // What the last successful save wrote; `me` itself is not refetched.
+  const [savedFields, setSavedFields] = useState<ProfileEditPatch | null>(null)
+  const hasUnsavedEdits = hasPatch && editedFields(patch, { ...me, ...savedFields })
 
   useEffect(() => {
     let cancelled = false
@@ -77,6 +75,7 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
       if ('onboarding_role' in patch) payload.onboarding_role = patch.onboarding_role
       if ('role' in patch) payload.role = patch.role
       await updateMyProfile(payload)
+      setSavedFields(prev => ({ ...prev, ...payload }))
       setSaveSuccess(true)
       setTimeout(() => setSaveSuccess(false), 3000)
       // Optionally navigate back to profile after save
@@ -91,7 +90,7 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
   return (
     <PageShell
       width="narrow"
-      chrome={<ScreenChrome navigate={navigate} onLogout={onLogout} />}
+      chrome={<ScreenChrome confirmRefresh={hasUnsavedEdits} refreshDisabled={saving} />}
       contentStyle={{ padding: '24px 20px' }}
     >
       <PageTitle>{t('profileEdit.title')}</PageTitle>
@@ -143,7 +142,7 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
             border: '1px solid var(--accent-1)',
             borderRadius: 'var(--radius-sm)',
             fontSize: 13,
-            color: 'var(--accent-1)',
+            color: 'var(--accent-1-text)',
             fontWeight: 500,
           }}>
             {t('profileEdit.saved')}
@@ -172,11 +171,25 @@ export default function EditProfileScreen({ onLogout }: ScreenProps) {
 
 /* ── Internal helpers ────────────────────────────────────────────────── */
 
-function ScreenChrome({ navigate, onLogout }: { navigate: (delta: number) => void; onLogout?: () => void }) {
+/** True when the form differs from what is stored. */
+function editedFields(patch: ProfileEditPatch, stored) {
+  const links = dict => ['instagram', 'email', 'website'].map(k => (dict?.[k] || '').trim()).join('\n')
+  return (patch.affiliation || '') !== (stored.affiliation || '')
+    || (patch.bio || '') !== (stored.bio || '')
+    || links(patch.external_links) !== links(stored.external_links)
+    || ('onboarding_role' in patch && patch.onboarding_role !== (stored.onboarding_role || ''))
+}
+
+function ScreenChrome({ confirmRefresh, refreshDisabled }: { confirmRefresh: boolean; refreshDisabled: boolean }) {
+  const goBack = useGoBack('/settings')
   return (
     <>
       <PageLogoHeader />
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+      <PageTopControls
+        leading={<PageBackButton inline onClick={goBack} />}
+        confirmRefresh={confirmRefresh}
+        refreshDisabled={refreshDisabled}
+      />
     </>
   )
 }

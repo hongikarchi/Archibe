@@ -1,43 +1,38 @@
-/* Social 탭 안의 [사람]/[공모전] 전환.
-   필터 칩(PeopleDiscoveryPage .filterChip)과 같은 pill 언어를 쓰되, 성격이
-   다르므로(필터가 아니라 화면 전환) 폭을 반반으로 고정해 세그먼트로 읽히게 한다. */
-.row {
-  display: flex;
-  gap: 6px;
-  padding: 8px 16px;
+/* The people / competitions segment of the Social tab (DESIGN.md §8.16): a 52px
+   surface-2 track with a strong-fill highlight. Same column on both pages. */
+.wrap {
   flex-shrink: 0;
-  border-bottom: 1px solid var(--color-border);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1100px;
+  margin-inline: auto;
+  padding: 16px 16px 9px;
 }
 
-/* 아이콘 전용. 글자가 없으므로 pill 대신 정사각에 가까운 형태로 두어
-   '버튼'이 아니라 '보기 전환'으로 읽히게 한다. 32px 은 바로 아래 오는 필터
-   칩과 같은 높이 — 두 줄이 나란히 놓여도 무게가 튀지 않는다. */
+.track {
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+}
+
 .seg {
-  flex: 0 0 auto;
-  width: 40px;
-  height: 32px;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  height: 44px;
+  border-radius: var(--radius-pill);
   color: var(--color-text-muted);
-  font-family: inherit;
-  cursor: pointer;
-  transition:
-    border-color var(--motion-fast) var(--motion-ease),
-    background var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease);
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+  white-space: nowrap;
+  transition: color var(--motion-fast) var(--motion-ease);
 }
 
-.seg:hover {
-  border-color: var(--accent-1);
-  color: var(--accent-1);
+.seg > span {
+  gap: 8px;
 }
 
-.seg:focus-visible {
-  outline: 2px solid var(--accent-1);
-  outline-offset: 2px;
+.segActive {
+  color: var(--color-strong-text);
+}
+
+.highlight {
+  background: var(--color-strong-fill);
 }

@@ -9,16 +9,12 @@ import assert from 'node:assert/strict'
 // Import the module under test. Node ESM resolves relative paths from cwd,
 // so run from the repo root or frontend/ directory.
 import {
-  LOGIN_SWIPE_ACTIONS,
   ONBOARDING_ROLES,
   hasGoogleLogin,
-  getLoginSwipeAction,
-  isDisplayNameReady,
   isIdFormatValid,
-  isRoleReady,
-  isGuestProfileReady,
   idLoginErrorKey,
   shouldPromptGoogleLink,
+  socialLoginErrorKey,
 } from './loginFlow.ts'
 
 // ---------------------------------------------------------------------------
@@ -46,65 +42,6 @@ describe('ONBOARDING_ROLES', () => {
     for (const v of required) {
       assert.ok(values.includes(v), `missing role value: ${v}`)
     }
-  })
-})
-
-// ---------------------------------------------------------------------------
-// Login swipe action helpers
-// ---------------------------------------------------------------------------
-describe('LOGIN_SWIPE_ACTIONS', () => {
-  test('maps left to returning and right to new', () => {
-    assert.deepEqual(LOGIN_SWIPE_ACTIONS, { left: 'returning', right: 'new' })
-  })
-})
-
-describe('getLoginSwipeAction', () => {
-  test('returns returning for left swipes', () => {
-    assert.equal(getLoginSwipeAction('left'), 'returning')
-  })
-
-  test('returns new for right swipes', () => {
-    assert.equal(getLoginSwipeAction('right'), 'new')
-  })
-
-  test('returns null for unsupported directions', () => {
-    assert.equal(getLoginSwipeAction('up'), null)
-    assert.equal(getLoginSwipeAction('down'), null)
-    assert.equal(getLoginSwipeAction(''), null)
-    assert.equal(getLoginSwipeAction(null), null)
-  })
-})
-
-// ---------------------------------------------------------------------------
-// UI readiness helpers
-// ---------------------------------------------------------------------------
-describe('isDisplayNameReady', () => {
-  test('accepts strings with non-whitespace after trim', () => {
-    assert.equal(isDisplayNameReady('Alice'), true)
-    assert.equal(isDisplayNameReady('  Alice  '), true)
-  })
-
-  test('rejects blank and non-string values', () => {
-    assert.equal(isDisplayNameReady(''), false)
-    assert.equal(isDisplayNameReady('   '), false)
-    assert.equal(isDisplayNameReady(null), false)
-    assert.equal(isDisplayNameReady(undefined), false)
-    assert.equal(isDisplayNameReady(42), false)
-  })
-})
-
-describe('isRoleReady', () => {
-  test('accepts only values from ONBOARDING_ROLES', () => {
-    for (const role of ONBOARDING_ROLES) {
-      assert.equal(isRoleReady(role.value), true, `${role.value} should be ready`)
-    }
-  })
-
-  test('rejects missing, blank, and unknown roles', () => {
-    assert.equal(isRoleReady(''), false)
-    assert.equal(isRoleReady('architects'), false)
-    assert.equal(isRoleReady(' student '), false)
-    assert.equal(isRoleReady(null), false)
   })
 })
 
@@ -148,35 +85,6 @@ describe('isIdFormatValid', () => {
     assert.equal(isIdFormatValid(null), false)
     assert.equal(isIdFormatValid(undefined), false)
     assert.equal(isIdFormatValid(42), false)
-  })
-})
-
-describe('isGuestProfileReady', () => {
-  test('accepts new shape: {id, role} — id format-valid + role valid', () => {
-    assert.equal(isGuestProfileReady({ id: 'dain_kim', role: 'student' }), true)
-    assert.equal(isGuestProfileReady({ id: '건축가김', role: 'architect' }), true)
-  })
-
-  test('accepts legacy shape: {displayName, role} for backward compat', () => {
-    assert.equal(isGuestProfileReady({ displayName: 'Alice', role: 'student' }), true)
-  })
-
-  test('rejects blank display name with valid role (legacy)', () => {
-    assert.equal(isGuestProfileReady({ displayName: '   ', role: 'student' }), false)
-  })
-
-  test('rejects invalid id format with valid role', () => {
-    assert.equal(isGuestProfileReady({ id: 'x', role: 'student' }), false)  // too short
-    assert.equal(isGuestProfileReady({ id: 'has space', role: 'student' }), false)
-  })
-
-  test('rejects valid id with invalid role', () => {
-    assert.equal(isGuestProfileReady({ id: 'dain_kim', role: 'unknown' }), false)
-    assert.equal(isGuestProfileReady({ displayName: 'Alice', role: 'unknown' }), false)
-  })
-
-  test('rejects missing profile object', () => {
-    assert.equal(isGuestProfileReady(), false)
   })
 })
 
@@ -266,4 +174,15 @@ describe('hasGoogleLogin', () => {
   test('true result confirms GoogleOAuthProvider is present, safe to mount hook', () => {
     assert.equal(hasGoogleLogin('123456789.apps.googleusercontent.com'), true)
   })
+})
+
+// ---------------------------------------------------------------------------
+// Social login failures
+// ---------------------------------------------------------------------------
+test('socialLoginErrorKey: a throttle and a staff account have a sentence, the rest is the page\'s own', () => {
+  const throttled = { status: 429, data: { detail: 'Request was throttled.' } }
+  assert.equal(socialLoginErrorKey(throttled), 'login.error.tooManyTries')
+  assert.equal(socialLoginErrorKey({ status: 403, data: { detail: 'use_google' } }), 'login.useGoogle')
+  assert.equal(socialLoginErrorKey({ status: 401, data: { detail: 'kakao_auth_failed' } }), null)
+  assert.equal(socialLoginErrorKey(undefined), null)
 })

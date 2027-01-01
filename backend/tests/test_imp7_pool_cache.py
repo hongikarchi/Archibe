@@ -8,24 +8,22 @@ Tests for:
 - L2 normalization at insertion time
 - FIFO eviction at _BUILDING_CACHE_MAX_SIZE
 - get_last_embedding_call_stats() correctness
-- precompute_pool_embeddings() warms cache
 - Session creation naturally warms cache (no new DB call on second get_pool_embeddings)
 - SwipeView emits new §6 fields: cache_hit, cache_source, cache_partial_miss_count,
   prefetch_strategy, db_call_count, pool_escalation_fired, pool_signature_hash
 
 No real DB queries against architecture_vectors -- connection.cursor is mocked.
-DB tests use in-memory SQLite via conftest.py.
+DB tests use the test database (tests/database.py).
 """
 import numpy as np
 import pytest
 from unittest.mock import patch, MagicMock
 from django.conf import settings
 
-import apps.recommendation.engine as engine_module
+from apps.recommendation import engine_db, engine_embeddings
 from apps.recommendation.engine import (
     get_pool_embeddings,
     get_last_embedding_call_stats,
-    precompute_pool_embeddings,
     clear_pool_embedding_cache,
 )
 
@@ -71,10 +69,10 @@ def _binary_fetch_via_mock_cursor():
     """get_pool_embeddings reads through _fetch_rows_binary (raw psycopg cursor).
     Route it through the mocked engine.connection.cursor() these tests set up."""
     def _shim(sql, params):
-        with engine_module.connection.cursor() as cur:
+        with engine_db.connection.cursor() as cur:
             cur.execute(sql, params)
             return cur.fetchall()
-    with patch.object(engine_module, '_fetch_rows_binary', _shim):
+    with patch.object(engine_db, '_fetch_rows_binary', _shim):
         yield
 
 
@@ -133,7 +131,7 @@ class TestBuildingCacheBasics:
         ids = ['B00001', 'B00002']
         cursor, _ = _make_cursor_for_ids({'B00001': 1, 'B00002': 2})
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = get_pool_embeddings(ids)
 
@@ -141,21 +139,21 @@ class TestBuildingCacheBasics:
         assert result['B00001'].shape == (384,)
         assert result['B00002'].shape == (384,)
         # Both should be cached now
-        assert 'B00001' in engine_module._building_embedding_cache
-        assert 'B00002' in engine_module._building_embedding_cache
+        assert 'B00001' in engine_embeddings._building_embedding_cache
+        assert 'B00002' in engine_embeddings._building_embedding_cache
 
     def test_second_call_partial_hit(self):
         """Second call with overlapping IDs: hits for old, misses for new only."""
         # Seed cache with B00001
         ids_first = ['B00001', 'B00002']
         cursor1, _ = _make_cursor_for_ids({'B00001': 1, 'B00002': 2})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor1
             get_pool_embeddings(ids_first)
 
         # Now call with [B00001, B00003] — B00001 hit, B00003 miss
         cursor2, _ = _make_cursor_for_ids({'B00003': 3})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor2
             result = get_pool_embeddings(['B00001', 'B00003'])
 
@@ -170,7 +168,7 @@ class TestBuildingCacheBasics:
         """get_last_embedding_call_stats reflects correct hits/misses after first call."""
         clear_pool_embedding_cache()
         cursor, _ = _make_cursor_for_ids({'B00001': 1, 'B00002': 2})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             get_pool_embeddings(['B00001', 'B00002'])
 
@@ -184,12 +182,12 @@ class TestBuildingCacheBasics:
         """Stats correctly report partial hit/miss on second call."""
         clear_pool_embedding_cache()
         cursor1, _ = _make_cursor_for_ids({'B00001': 1, 'B00002': 2})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor1
             get_pool_embeddings(['B00001', 'B00002'])
 
         cursor2, _ = _make_cursor_for_ids({'B00003': 3})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor2
             get_pool_embeddings(['B00001', 'B00002', 'B00003'])
 
@@ -202,12 +200,12 @@ class TestBuildingCacheBasics:
         """When all IDs are cached, no DB cursor is opened."""
         clear_pool_embedding_cache()
         cursor1, _ = _make_cursor_for_ids({'B00001': 1})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor1
             get_pool_embeddings(['B00001'])
 
         # Second call — fully cached
-        with patch('apps.recommendation.engine.connection') as mock_conn2:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn2:
             result = get_pool_embeddings(['B00001'])
             mock_conn2.cursor.assert_not_called()
 
@@ -224,8 +222,8 @@ class TestBuildingCacheBasics:
 
     def test_none_before_any_call(self):
         """get_last_embedding_call_stats returns None when no call has been made yet."""
-        if hasattr(engine_module._telemetry, 'embedding_call_stats'):
-            del engine_module._telemetry.embedding_call_stats
+        if hasattr(engine_db._telemetry, 'embedding_call_stats'):
+            del engine_db._telemetry.embedding_call_stats
         assert get_last_embedding_call_stats() is None
 
 
@@ -248,19 +246,19 @@ class TestEscalationCacheRetention:
         original_ids = ['B00001', 'B00002', 'B00003']
         cursor_orig, _ = _make_cursor_for_ids({bid: i for i, bid in enumerate(original_ids, 1)})
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor_orig
             get_pool_embeddings(original_ids)
 
         # Verify original IDs are cached
         for bid in original_ids:
-            assert bid in engine_module._building_embedding_cache, f'{bid} should be cached'
+            assert bid in engine_embeddings._building_embedding_cache, f'{bid} should be cached'
 
         # Simulate escalation: pool now includes 2 new IDs
         escalated_ids = original_ids + ['B00004', 'B00005']
         cursor_esc, _ = _make_cursor_for_ids({'B00004': 4, 'B00005': 5})
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor_esc
             result = get_pool_embeddings(escalated_ids)
 
@@ -281,20 +279,20 @@ class TestEscalationCacheRetention:
         clear_pool_embedding_cache()
         ids_batch1 = ['B00001', 'B00002']
         cursor1, _ = _make_cursor_for_ids({'B00001': 1, 'B00002': 2})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor1
             get_pool_embeddings(ids_batch1)
 
         ids_batch2 = ids_batch1 + ['B00003', 'B00004']
         cursor2, _ = _make_cursor_for_ids({'B00003': 3, 'B00004': 4})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor2
             get_pool_embeddings(ids_batch2)
 
         # Now all 4 cached; third escalation adds B00005 only
         ids_batch3 = ids_batch2 + ['B00005']
         cursor3, _ = _make_cursor_for_ids({'B00005': 5})
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor3
             get_pool_embeddings(ids_batch3)
 
@@ -322,7 +320,7 @@ class TestL2Normalization:
         cursor.description = [('canonical_bld_id',), ('embedding',)]
         cursor.fetchall.return_value = [('B00099', raw_str)]
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = get_pool_embeddings(['B00099'])
 
@@ -339,7 +337,7 @@ class TestL2Normalization:
         cursor.description = [('canonical_bld_id',), ('embedding',)]
         cursor.fetchall.return_value = [('B00000', zero_str)]
 
-        with patch('apps.recommendation.engine.connection') as mock_conn:
+        with patch('apps.recommendation.engine_db.connection') as mock_conn:
             mock_conn.cursor.return_value = cursor
             result = get_pool_embeddings(['B00000'])  # should not raise
 
@@ -359,7 +357,7 @@ class TestCacheBoundFIFO:
 
     def test_fifo_eviction_drops_oldest(self, monkeypatch):
         """When max size is 3 and 5 IDs inserted, first 2 are evicted (FIFO)."""
-        monkeypatch.setattr(engine_module, '_BUILDING_CACHE_MAX_SIZE', 3)
+        monkeypatch.setattr(engine_embeddings, '_BUILDING_CACHE_MAX_SIZE', 3)
 
         all_ids = ['B00001', 'B00002', 'B00003', 'B00004', 'B00005']
         # Insert them one by one (each call fetches 1 new ID)
@@ -369,12 +367,12 @@ class TestCacheBoundFIFO:
             cursor.__exit__ = MagicMock(return_value=False)
             cursor.description = [('canonical_bld_id',), ('embedding',)]
             cursor.fetchall.return_value = [(bid, _make_embedding_str(seed=i))]
-            with patch('apps.recommendation.engine.connection') as mock_conn:
+            with patch('apps.recommendation.engine_db.connection') as mock_conn:
                 mock_conn.cursor.return_value = cursor
                 get_pool_embeddings([bid])
 
         # After 5 inserts into a max-3 cache: oldest 2 should be evicted
-        cache_keys = set(engine_module._building_embedding_cache.keys())
+        cache_keys = set(engine_embeddings._building_embedding_cache.keys())
         assert len(cache_keys) == 3, f"Cache should have 3 entries, has {len(cache_keys)}: {cache_keys}"
         # The last 3 inserted should remain
         assert 'B00003' in cache_keys
@@ -386,7 +384,7 @@ class TestCacheBoundFIFO:
     def test_cache_does_not_grow_unbounded(self, monkeypatch):
         """Cache size stays <= max even with many inserts."""
         max_size = 10
-        monkeypatch.setattr(engine_module, '_BUILDING_CACHE_MAX_SIZE', max_size)
+        monkeypatch.setattr(engine_embeddings, '_BUILDING_CACHE_MAX_SIZE', max_size)
 
         for i in range(1, 50):
             bid = f'B{str(i).zfill(5)}'
@@ -395,39 +393,11 @@ class TestCacheBoundFIFO:
             cursor.__exit__ = MagicMock(return_value=False)
             cursor.description = [('canonical_bld_id',), ('embedding',)]
             cursor.fetchall.return_value = [(bid, _make_embedding_str(seed=i))]
-            with patch('apps.recommendation.engine.connection') as mock_conn:
+            with patch('apps.recommendation.engine_db.connection') as mock_conn:
                 mock_conn.cursor.return_value = cursor
                 get_pool_embeddings([bid])
 
-        assert len(engine_module._building_embedding_cache) <= max_size
-
-
-# ---------------------------------------------------------------------------
-# TestPrecompute
-# ---------------------------------------------------------------------------
-
-class TestPrecompute:
-    """precompute_pool_embeddings warms cache for all pool IDs."""
-
-    def setup_method(self):
-        clear_pool_embedding_cache()
-
-    def test_precompute_calls_get_pool_embeddings(self):
-        """precompute_pool_embeddings delegates to get_pool_embeddings."""
-        ids = ['B00001', 'B00002']
-        cursor, _ = _make_cursor_for_ids({'B00001': 1, 'B00002': 2})
-
-        with patch('apps.recommendation.engine.connection') as mock_conn:
-            mock_conn.cursor.return_value = cursor
-            precompute_pool_embeddings(ids)
-
-        assert 'B00001' in engine_module._building_embedding_cache
-        assert 'B00002' in engine_module._building_embedding_cache
-
-    def test_precompute_empty_pool_no_error(self):
-        """precompute with empty pool is a no-op."""
-        precompute_pool_embeddings([])  # should not raise
-        precompute_pool_embeddings(None)  # None also safe
+        assert len(engine_embeddings._building_embedding_cache) <= max_size
 
 
 # ---------------------------------------------------------------------------
@@ -901,9 +871,6 @@ class TestPoolEscalationFiredFlag:
 
 class TestSettingsFlags:
     """IMP-7 settings flags exist with expected defaults."""
-
-    def test_pool_precompute_enabled_default_false(self):
-        assert settings.RECOMMENDATION.get('pool_precompute_enabled') is False
 
     def test_pool_embedding_cache_max_size_default(self):
         assert settings.RECOMMENDATION.get('pool_embedding_cache_max_size') == 5000

@@ -23,7 +23,7 @@
  */
 import { callApi } from './core.ts'
 import { VerifyRequiredError } from './projects.ts'
-import type { OpenConversationResult } from '../types/api.ts'
+import type { ConversationItem, MessagingUser, OpenConversationResult } from '../types/api.ts'
 import { withFollowStatusWrite } from './followStatusInflight.ts'
 
 function throwIfVerifyRequired(err) {
@@ -59,6 +59,22 @@ export async function openConversation(peerUserId: number | string): Promise<Ope
 
 export async function listConversations() {
   return await callApi('GET', '/conversations/')
+}
+
+/**
+ * My open conversation with `peer`, without opening one (that needs a follow).
+ * `conversationId` is the follow status's `conversation_id`; `peer` then stands in
+ * until the page has its own list. A server that does not send the id yet leaves it
+ * undefined: search the list, which holds the latest 100 only.
+ */
+export async function findConversation(
+  peer: MessagingUser, conversationId?: number | null,
+): Promise<ConversationItem | undefined> {
+  if (conversationId) return { id: conversationId, other: peer, closed: false }
+  const list = await listConversations()
+  return (list?.results || []).find(
+    (c: ConversationItem) => String(c.other?.user_id) === String(peer.user_id),
+  )
 }
 
 export async function listMessages(conversationId: number | string, { after, limit }: { after?: number | string | null, limit?: number } = {}) {

@@ -2,16 +2,8 @@
 _gemini.py -- Low-level Gemini API client wrapper and retry logic.
 
 BACK-LLM-PROVIDER-1: provider dispatch (gemini | openai) behind settings.LLM_PROVIDER,
-for A/B testing the text-parse path via tools/db_qc.py. Image generation
-(generation.py _gen_native) previously was pinned to Gemini regardless of
-LLM_PROVIDER via _get_gemini_client() -- see that function's docstring.
-
-BACK-LLM-PROVIDER-2: image generation now has its OWN independent switch,
-settings.LLM_IMAGE_PROVIDER (gemini|openai, default gemini) -- separate from
-LLM_PROVIDER so text/image providers mix freely. _get_gemini_client() and
-_get_openai_client() are the two always-provider-X escape hatches _gen_native
-picks between; _get_client() (the LLM_PROVIDER-switched seam) is unaffected
-and remains text-path-only.
+for A/B testing the text-parse path via tools/db_qc.py. The persona report text is
+pinned to Gemini regardless of LLM_PROVIDER via _get_gemini_client().
 
 Self-contained: no imports from sibling sub-modules.
 """
@@ -40,14 +32,9 @@ _client_init_lock = _Lock()
 
 _client = None
 
-# BACK-LLM-PROVIDER-1: separate singleton for the always-Gemini client used by
-# the image path (generation.py _gen_native), independent of LLM_PROVIDER/_client.
+# Separate singleton for the always-Gemini client (persona report text),
+# independent of LLM_PROVIDER/_client.
 _gemini_client = None
-
-# BACK-LLM-PROVIDER-2: separate singleton for the always-OpenAI client used by
-# the image path when settings.LLM_IMAGE_PROVIDER='openai', independent of
-# LLM_PROVIDER/_client and of _gemini_client above.
-_openai_client = None
 
 _GEMINI_MAX_RETRIES = 1
 _GEMINI_RETRY_DELAY = 1.0  # seconds
@@ -144,13 +131,9 @@ def _get_client():
 def _get_gemini_client():
     """Always-Gemini client, independent of settings.LLM_PROVIDER.
 
-    BACK-LLM-PROVIDER-1: the image-generation path (generation.py _gen_native)
-    calls client.models.generate_content directly -- an OpenAI client has no
-    such attribute, so that path must never receive the provider-switched
-    client from _get_client() when LLM_PROVIDER='openai'. This function is the
-    dedicated escape hatch: a SEPARATE module-level singleton
-    (_gemini_client), always genai.Client, regardless of LLM_PROVIDER.
-    _get_client() remains the sole provider-switched public seam.
+    The persona report text is pinned to Gemini, so it must never receive the
+    provider-switched client from _get_client(). A SEPARATE module-level
+    singleton (_gemini_client), always genai.Client.
     """
     global _gemini_client
     if _gemini_client is None:
@@ -158,26 +141,6 @@ def _get_gemini_client():
             if _gemini_client is None:
                 _gemini_client = genai.Client(api_key=settings.GEMINI_API_KEY)
     return _gemini_client
-
-
-def _get_openai_client():
-    """Always-OpenAI client, independent of settings.LLM_PROVIDER.
-
-    BACK-LLM-PROVIDER-2: mirrors _get_gemini_client() above, but for the image
-    path when settings.LLM_IMAGE_PROVIDER='openai'. A SEPARATE module-level
-    singleton (_openai_client) from both _client (the text-path provider-switched
-    seam) and _gemini_client (the image path's always-Gemini escape hatch) --
-    LLM_PROVIDER and LLM_IMAGE_PROVIDER are independent switches, so the openai
-    image client must not be conflated with the openai text client even though
-    both would build an identical openai.OpenAI(api_key=...) instance.
-    """
-    global _openai_client
-    if _openai_client is None:
-        with _client_init_lock:
-            if _openai_client is None:
-                import openai  # noqa: PLC0415 -- lazy: zero import cost when LLM_IMAGE_PROVIDER=gemini
-                _openai_client = openai.OpenAI(api_key=settings.OPENAI_API_KEY)
-    return _openai_client
 
 
 def _retry_gemini_call(func, *args, timeout=15.0, **kwargs):
@@ -256,7 +219,7 @@ class _NormalizedResponse:
     """BACK-LLM-PROVIDER-1: wraps an OpenAI ChatCompletion to match the small
     surface of a google-genai GenerateContentResponse that callers actually
     read (grepped against every usage_metadata/.text access in
-    generation.py / rerank.py):
+    report_text.py / board_name.py):
 
       .text                                -> choices[0].message.content
       .usage_metadata.prompt_token_count       -> usage.prompt_tokens
@@ -296,7 +259,7 @@ def _translate_contents_to_messages(contents, config):
     into an OpenAI chat `messages` list.
 
     Accepts:
-      - a plain string (single user turn -- the shape generation.py/rerank.py pass)
+      - a plain string (single user turn -- the shape report_text.py/board_name.py pass)
       - a list of google.genai types.Content (a multi-turn history),
         each with .role ('user'|'model') and .parts[*].text
 

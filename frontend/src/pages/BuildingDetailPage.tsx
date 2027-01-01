@@ -11,15 +11,17 @@ import PageTopControls from '../components/PageTopControls.tsx'
 import {
   ReportScope, ReportSection, ReportHeading, ReportTags, ReportRow, ReportCard,
 } from '../components/PersonaReportPage.tsx'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import styles from './BuildingDetailPage.module.css'
 
 const COMPACT_MAX = 5
 const BUILDING_ID_RE = /^[A-Za-z0-9_-]{1,32}$/
 
-export default function BuildingDetailPage({ onLogout }) {
+export default function BuildingDetailPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const handleBack = useGoBack('/')
   const rawBuildingId = useParams().buildingId
   const buildingId = BUILDING_ID_RE.test(String(rawBuildingId || '')) ? rawBuildingId : null
   const [building, setBuilding] = useState(null)
@@ -94,14 +96,10 @@ export default function BuildingDetailPage({ onLogout }) {
   const atmosphere = building?.metadata?.axis_atmosphere || t('detailB3.noAtmosphere')
   const items = metadataItems(building)
 
-  function handleBack() {
-    navigate(-1)
-  }
-
   if (loading) {
     return (
       <>
-        <PageTopControls onLogout={onLogout} leading={<Header onBack={handleBack} />} />
+        <PageTopControls leading={<Header onBack={handleBack} />} />
         <LoadingState />
       </>
     )
@@ -109,7 +107,7 @@ export default function BuildingDetailPage({ onLogout }) {
   if (error || !building) {
     return (
       <>
-        <PageTopControls onLogout={onLogout} leading={<Header onBack={handleBack} />} />
+        <PageTopControls leading={<Header onBack={handleBack} />} />
         <ErrorState
           message={error || 'No building matched this ID.'}
           onRetry={() => setReloadKey(k => k + 1)}
@@ -192,7 +190,7 @@ export default function BuildingDetailPage({ onLogout }) {
 
   return (
     <div className={styles.page}>
-      <PageTopControls onLogout={onLogout} leading={<Header onBack={handleBack} />} />
+      <PageTopControls leading={<Header onBack={handleBack} />} />
       <PageLogoHeader />
 
       {lightboxIndex !== null && lightboxImages.length > 0 && (

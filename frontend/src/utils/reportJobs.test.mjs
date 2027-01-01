@@ -188,3 +188,27 @@ test('regenerate() forwards clientLikedCount, also when queued behind a first ge
     { regenerate: true, clientLikedCount: 7 },
   ])
 })
+
+test('firstReport: the swipe end and the results page share one check and one regeneration', async () => {
+  const calls = []
+  let reads = 0
+  const old = { ...DATA, cached: true }
+  const jobs = createReportJobs(async (id, o) => { calls.push(o); return o.regenerate ? DATA : old })
+  const opts = { cards: [{ image_id: 'a' }], getPendingLikes: () => 0, getBoard: async () => { reads++; return { report_stale: true, liked_ids: ['a', 'b'] } } }
+  const [a, b] = await Promise.all([jobs.firstReport('p1', opts), jobs.firstReport('p1', opts)])
+  assert.equal(a, DATA)
+  assert.equal(b, DATA)
+  assert.equal(reads, 1)
+  assert.deepEqual(calls, [{ regenerate: false, clientLikedCount: 1 }, { regenerate: true, clientLikedCount: 2 }])
+  // nothing is left behind: the next call asks again
+  await jobs.firstReport('p1', opts)
+  assert.equal(reads, 2)
+})
+
+test('firstReport: a newly made report is not checked; a failed first generation rejects', async () => {
+  const getBoard = () => assert.fail('the board was read')
+  const jobs = createReportJobs(async () => DATA)
+  assert.equal(await jobs.firstReport('p1', { cards: [], getPendingLikes: () => 0, getBoard }), DATA)
+  const failing = createReportJobs(async () => { throw new Error('boom') })
+  await assert.rejects(failing.firstReport('p1', { cards: [], getPendingLikes: () => 0, getBoard }), /boom/)
+})

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useParams, useLocation, useNavigate } from 'react-router-dom'
+import { useParams, useLocation } from 'react-router-dom'
 import { useBoard } from '../hooks/useBoard.ts'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import BoardDetailPage from './BoardDetailPage.tsx'
 import BoardReportPage from './BoardReportPage.tsx'
 import PersonaReportPage from '../components/PersonaReportPage.tsx'
@@ -24,10 +25,10 @@ export default function BoardRoute(props) {
   return <BoardRouteInner key={boardId} {...props} />
 }
 
-function BoardRouteInner({ onResume, onLogout }) {
+function BoardRouteInner({ onResume }) {
   const { boardId: rawBoardId } = useParams()
   const location = useLocation()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/')
   // Malformed URL param -> null, never reaches the API layer.
   const boardId = UUID_RE.test(String(rawBoardId || '')) ? rawBoardId : null
   const boardData = useBoard(boardId, { fetchResult: false })
@@ -42,22 +43,21 @@ function BoardRouteInner({ onResume, onLogout }) {
 
   if (!boardId || (!board && !loading)) {
     return (
-      <BoardReportPage boardId={boardId} boardData={boardData} onResume={onResume} onLogout={onLogout} />
+      <BoardReportPage boardId={boardId} boardData={boardData} onResume={onResume} />
     )
   }
   if (loading && !board) {
     return (
       <PersonaReportPage
         state="fetching"
-        onLogout={onLogout}
-        onBack={() => navigate(-1)}
+        onBack={goBack}
       />
     )
   }
   if (wantsReport || latched) {
     return (
-      <BoardReportPage boardId={boardId} boardData={boardData} onResume={onResume} onLogout={onLogout} />
+      <BoardReportPage boardId={boardId} boardData={boardData} onResume={onResume} />
     )
   }
-  return <BoardDetailPage boardData={boardData} onResume={onResume} onLogout={onLogout} />
+  return <BoardDetailPage boardData={boardData} onResume={onResume} />
 }

@@ -5,8 +5,7 @@ Tests cover:
   - DiscoveryFeedView GET (cold Tier-1, warm Tier-2/3, buffer param, 401)
   - DiscoveryFeedbackView POST (like, dislike, draft_id in/out, validation errors, 401)
   - DiscoveryPromoteView POST (by draft_id, most-recent fallback, 400 no likes)
-  - BoardSurpriseView GET (cold, warm, 401)
-  - compute_discovery_tier tier-boundary logic (project_count excludes drafts)
+  - _tier_from_project_rows tier boundaries on DB boards (drafts are counted)
   - create_discovery_draft always creates a new board
   - get_discovery_draft ownership + prefix guard
   - is_discovery_draft_name predicate
@@ -24,15 +23,18 @@ from unittest.mock import patch, MagicMock
 from apps.recommendation.models import Project
 from apps.recommendation.discovery_feed import (
     DISCOVERY_DRAFT_PREFIX,
-    compute_discovery_tier,
     create_discovery_draft,
     get_discovery_draft,
     is_discovery_draft_name,
     _interleave_local_global,
     _greedy_fps,
+    _tier_from_project_rows,
 )
 
-_FAKE_TASTE_VEC = np.array([0.1] * 384, dtype=np.float64)
+
+def _tier_for(profile):
+    rows = Project.objects.filter(user=profile).values('name', 'liked_ids')
+    return _tier_from_project_rows(list(rows))
 
 
 def _card(building_id):
@@ -122,12 +124,12 @@ def test_get_discovery_draft_none_id_returns_none(user_profile):
     assert get_discovery_draft(user_profile, '') is None
 
 
-# ── compute_discovery_tier unit tests ─────────────────────────────────────────
+# ── _tier_from_project_rows on DB boards ──────────────────────────────────────
 
 @pytest.mark.django_db
 def test_tier1_cold_no_likes(user_profile):
     """Zero likes → Tier 1 (cold), 0 local / 10 global."""
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 1
     assert info['n_local'] == 0
     assert info['n_global'] == 10
@@ -143,7 +145,7 @@ def test_tier1_boundary_9_likes(user_profile):
         name='Real Board',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(9)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 1
     assert info['cumulative_likes'] == 9
 
@@ -156,7 +158,7 @@ def test_tier2_at_10_likes_single_project(user_profile):
         name='Real Board',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(10)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 2
     assert info['n_local'] == 2
     assert info['n_global'] == 8
@@ -171,7 +173,7 @@ def test_tier3_at_4_projects(user_profile):
             user=user_profile, name=f'Board {b}',
             liked_ids=[{'id': f'bld_{b}{i:05d}', 'intensity': 1.0} for i in range(5)],
         )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 3
     assert info['n_local'] == 4
     assert info['n_global'] == 6
@@ -189,7 +191,7 @@ def test_tier2_at_2_projects(user_profile):
         user=user_profile, name='Board B',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(100, 110)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 2
     assert info['project_count'] == 2
 
@@ -201,7 +203,7 @@ def test_tier3_at_50_likes_single_project(user_profile):
         user=user_profile, name='Board A',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(50)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     assert info['tier'] == 3
     assert info['project_count'] == 1
 
@@ -219,7 +221,7 @@ def test_draft_included_in_project_count_and_likes(user_profile):
         user=user_profile, name='Real Board',
         liked_ids=[{'id': f'bld_{i:06d}', 'intensity': 1.0} for i in range(10, 20)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     # project_count = 2 (draft + real, both counted)
     assert info['project_count'] == 2
     # 2 projects < tier3_min(4), 11 likes >= 10 → Tier 2
@@ -242,7 +244,7 @@ def test_two_drafts_included_in_project_count(user_profile):
         user=user_profile, name='My Board',
         liked_ids=[{'id': 'bld_000010', 'intensity': 1.0} for _ in range(10)],
     )
-    info = compute_discovery_tier(user_profile)
+    info = _tier_for(user_profile)
     # 2 drafts + 1 real, all counted
     assert info['project_count'] == 3
     # cumulative = 10 (real) + 1 (draft1) + 1 (draft2) = 12
@@ -772,62 +774,6 @@ def test_promote_returns_400_when_no_draft_exists(auth_client):
     )
     assert resp.status_code == 400
     assert resp.json().get('detail') == 'not_enough_likes'
-
-
-# ── BoardSurpriseView tests (preserved) ───────────────────────────────────────
-
-@pytest.mark.django_db
-def test_surprise_cold_start_returns_random(auth_client):
-    """Zero likes → cold start; title must contain 'Discover'.
-
-    get_or_build_taste must be mocked to None to guarantee the cold branch
-    runs regardless of LocMemCache state from previous tests in the same
-    pytest session (LocMemCache does not reset between tests).
-    """
-    with patch('apps.recommendation.views.discovery.get_or_build_taste', return_value=None), \
-         patch('apps.recommendation.views.discovery.engine.get_diverse_random') as mocked:
-        mocked.return_value = _make_cards([f'B{i:03d}' for i in range(10)])
-        resp = auth_client.get('/api/v1/recommendations/board-surprise/')
-        payload = resp.json()
-
-    assert resp.status_code == 200
-    assert 'Discover' in payload['title']
-    assert len(payload['cards']) == 10
-    assert 'rationale' in payload
-
-
-@pytest.mark.django_db
-def test_surprise_warm_returns_taste_ranked(auth_client, user_profile):
-    """At least one like → warm path; title contains 'Curated'; excluded IDs absent from cards."""
-    Project.objects.create(
-        user=user_profile,
-        name='Surprise Project',
-        liked_ids=[
-            {'id': 'L001', 'intensity': 1.0},
-            {'id': 'L002', 'intensity': 1.0},
-        ],
-        disliked_ids=['D001'],
-    )
-
-    cards = _make_cards(['R001', 'R002', 'R003', 'R004', 'R005',
-                         'R006', 'R007', 'R008', 'R009', 'R010'])
-    with patch('apps.recommendation.views.discovery.engine.compute_user_taste_vector',
-               return_value=_FAKE_TASTE_VEC), \
-         patch('apps.recommendation.views.discovery.engine.taste_ranked_page') as mocked:
-        mocked.return_value = cards
-        resp = auth_client.get('/api/v1/recommendations/board-surprise/')
-        payload = resp.json()
-
-    assert resp.status_code == 200
-    assert 'Curated' in payload['title']
-    assert len(payload['cards']) == 10
-    blocked_ids = {'L001', 'L002', 'D001'}
-    assert blocked_ids.isdisjoint(card['canonical_bld_id'] for card in payload['cards'])
-
-
-@pytest.mark.django_db
-def test_surprise_unauthenticated_returns_401(api_client):
-    assert api_client.get('/api/v1/recommendations/board-surprise/').status_code == 401
 
 
 # ── FIX 3: buffer validation tests ───────────────────────────────────────────
@@ -1488,6 +1434,31 @@ def test_promote_builds_pool_from_taste_seeded_pool(auth_client, user_profile):
     assert session.current_round == len(seeds)
     assert session.phase == 'analyzing'              # taste_v2_analyzing_min_likes = 1
     assert set(session.pool_scores) == set(pool) and set(session.pool_scores.values()) == {0.0}
+
+
+@pytest.mark.django_db
+def test_promoted_session_refill_keeps_draft_dislikes_out(auth_client, user_profile):
+    """The draft is the session's board: its passes stay out of every refill (#592)."""
+    from apps.recommendation.models import AnalysisSession
+    from apps.recommendation.taste_start import session_pool
+
+    seeds = [f'bld_{i:06d}' for i in range(10)]
+    draft = create_discovery_draft(user_profile)
+    draft.liked_ids = [{'id': sid, 'intensity': 1.0} for sid in seeds]
+    draft.disliked_ids = ['bld_000050', 'bld_000051']
+    draft.save(update_fields=['liked_ids', 'disliked_ids'])
+    resp, _, _ = _promote_post(
+        auth_client, draft, taste_pool={'return_value': (seeds + ['bld_000010'], {})})
+    session = AnalysisSession.objects.get(session_id=resp.json()['session_id'])
+
+    with (
+        patch.object(session_pool.engine, '_random_pool',
+                     return_value=['bld_000050', 'bld_000051', 'bld_000060']),
+        patch.object(session_pool.matching, 'ranked_pool', return_value=[]),
+        patch.object(session_pool.matching, 'score_ids', return_value={}),
+    ):
+        assert session_pool.refresh_if_low(session, []) is True
+    assert session.pool_ids == seeds + ['bld_000010', 'bld_000060']
 
 
 @pytest.mark.django_db

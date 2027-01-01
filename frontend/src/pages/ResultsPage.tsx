@@ -5,7 +5,6 @@ import { resolveProjectBackendId } from '../utils/resolveProjectBackendId.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { getProject } from '../api/projects.ts'
 import { reportJobs } from '../hooks/useReportJobs.ts'
-import { countDistinctLikedCards } from '../utils/reportStale.ts'
 import ResultCards, { ResultsStage, ResultStateCard } from '../components/ResultCards.tsx'
 import type { SettlePhase } from '../utils/settleWait.ts'
 
@@ -14,7 +13,7 @@ const REPORT_ALREADY_PRESENT = Symbol('report-already-present')
 // /result/:sessionId — 3 swipeable result cards (FULL-REPORT-UI-1 WP3, #445).
 // Liked buildings + recommendations live on the shared report page
 // (/board/:id), reached through the closing card's CTA.
-export default function ResultsPage({ projects, setProjects, onReportGenerated, awaitSwipesSettled, settleWait, getPendingLikeCards, onLogout, onRequestSave }) {
+export default function ResultsPage({ projects, setProjects, onReportGenerated, awaitSwipesSettled, settleWait, getPendingLikeCards, onRequestSave }) {
   const navigate = useNavigate()
   const { sessionId } = useParams()
   const { t } = useTranslation()
@@ -52,7 +51,11 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
     const pendingLikes = getPendingLikeCards?.() || []
     Promise.resolve(awaitSwipesSettled?.())
       // A report may have landed while waiting: do not POST a second generation.
-      .then(() => (finalReportRef.current ? REPORT_ALREADY_PRESENT : reportJobs.generate(backendId, { clientLikedCount: countDistinctLikedCards([...(likedRef.current || []), ...pendingLikes]) })))
+      .then(() => (finalReportRef.current ? REPORT_ALREADY_PRESENT : reportJobs.firstReport(backendId, {
+        cards: [...(likedRef.current || []), ...pendingLikes],
+        getBoard: id => getProject(id, { throwOnError: true }),
+        getPendingLikes: () => getPendingLikeCards?.().length || 0,
+      })))
       .then(data => {
         if (data === REPORT_ALREADY_PRESENT) return
         if (data?.final_report) {
@@ -62,10 +65,13 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
                   ...p,
                   finalReport: data.final_report,
                   ...(data.axis_scores ? { axisScores: data.axis_scores } : {}),
+                  // The new report's arch, even when it is null.
+                  personaArch: data.persona_arch ?? null,
                 }
               : p
           )))
-          onReportGenerated?.(project, data)
+          // It resets the like counter, which must stay when the report may be old.
+          if (!data.maybeStale) onReportGenerated?.(project, data)
         } else {
           console.error(`[reportPath:ResultsPage.repair] project=${backendId} response had no final_report`)
           setReportRepairError(true)
@@ -84,18 +90,25 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
 
   // Boards reloaded via the owner list endpoint carry finalReport but no
   // axis_scores (the list defers it). Fetch the detail once and merge it in so
-  // the spectrum isn't rendered as all no-evidence.
+  // the spectrum isn't rendered as all no-evidence. A board stored on this device
+  // before persona arches has no personaArch at all: the same fetch brings it. The report
+  // comes along, so text and arch are never from two different reports.
   const axisFetchedRef = useRef(null)
-  const needsAxisScores = !!(project?.finalReport && !project?.axisScores && backendId)
+  const needsDetail = !!(project?.finalReport && (!project?.axisScores || project?.personaArch === undefined) && backendId)
   useEffect(() => {
-    if (!needsAxisScores || axisFetchedRef.current === backendId) return
+    if (!needsDetail || axisFetchedRef.current === backendId) return
     axisFetchedRef.current = backendId
     let cancelled = false
     getProject(backendId, { throwOnError: true }).then(data => {
-      if (cancelled || !data?.axis_scores) return
+      if (cancelled || !data) return
       setProjects(prev => prev.map(p => (
-        resolveProjectBackendId(p) === backendId && !p.axisScores
-          ? { ...p, axisScores: data.axis_scores }
+        resolveProjectBackendId(p) === backendId && (!p.axisScores || p.personaArch === undefined)
+          ? {
+              ...p,
+              ...(data.final_report ? { finalReport: data.final_report } : {}),
+              ...(data.axis_scores ? { axisScores: data.axis_scores } : {}),
+              personaArch: data.persona_arch ?? null,
+            }
           : p
       )))
     }).catch(err => {
@@ -108,7 +121,7 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
       // (only if still ours) to let the re-run fetch again.
       if (axisFetchedRef.current === backendId) axisFetchedRef.current = null
     }
-  }, [needsAxisScores, backendId, setProjects])
+  }, [needsDetail, backendId, setProjects])
 
   function handleReportRetry() {
     reportRepairRef.current = false
@@ -164,10 +177,9 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
       <ResultStateCard
         kind="fail"
         title={t('results.reportMakeError')}
-        onRetry={canRetry ? handleReportRetry : undefined}
-        hint={canRetry ? t('results.retryHint') : undefined}
-        actionLabel={canRetry ? undefined : t('results.startExploring')}
-        onAction={canRetry ? undefined : startExploring}
+        body={canRetry ? t('results.reportErrorBody') : undefined}
+        actionLabel={canRetry ? t('results.retry') : t('results.startExploring')}
+        onAction={canRetry ? handleReportRetry : startExploring}
       />
     )
   } else if (!hasLikes) {
@@ -186,7 +198,7 @@ export default function ResultsPage({ projects, setProjects, onReportGenerated, 
   }
 
   return (
-    <ResultsStage onLogout={onLogout} onBack={() => navigate('/')}>
+    <ResultsStage onBack={() => navigate('/')}>
       {content}
     </ResultsStage>
   )

@@ -13,6 +13,7 @@ Coverage:
 """
 import pytest
 from django.contrib.auth.models import User
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -29,7 +30,9 @@ def user_and_profile(db):
     user = User.objects.create_user(
         username='profuser', email='prof@example.com', password='pass123',
     )
-    profile = UserProfile.objects.create(user=user, display_name='Prof User')
+    profile = UserProfile.objects.create(
+        user=user, display_name='Prof User', consent_accepted_at=timezone.now(),
+    )
     return user, profile
 
 
@@ -194,7 +197,7 @@ class TestUserProfileSelfUpdateView:
     @pytest.mark.django_db
     def test_patch_self_does_not_update_persona_summary(self, user_and_profile, auth_client_for):
         """PATCH with persona_summary is silently ignored (Phase 17 LLM-derived, not in serializer)."""
-        payload = {'persona_summary': {'persona_type': 'The Hacker', 'one_liner': 'test'}}
+        payload = {'persona_summary': {'persona_type': 'The Hacker', 'description': 'test'}}
         response = auth_client_for.patch('/api/v1/users/me/', payload, format='json')
         assert response.status_code == 200
         # persona_summary should remain empty dict (not user-settable)

@@ -1,8 +1,8 @@
 """
 test_report_owner_only.py -- persona report visibility.
 
-Detail GET: non-owners (incl. anonymous) of a PUBLIC board get final_report +
-axis_scores read-only; analysis_report stays owner-only; report_stale is always
+Detail GET: signed-in non-owners of a PUBLIC board get final_report +
+axis_scores read-only (no account: 401); analysis_report stays owner-only; report_stale is always
 False for them. Private boards stay 403. List serializers never expose report
 text to non-owners.
 """
@@ -12,12 +12,12 @@ from django.core.cache import cache
 from apps.recommendation.models import Project
 
 _REPORT = {
-    'one_liner': 'secret taste',
+    'description': 'secret taste',
     'source_signature': 'stale-on-purpose',
     'source_count': 3,
     'generation_id': 'gen-1',
 }
-_VIEWER_REPORT = {'one_liner': 'secret taste'}
+_VIEWER_REPORT = {'description': 'secret taste'}
 _AXES = {'a': 1}
 
 
@@ -64,31 +64,25 @@ class TestDetailOwnerOnlyReport:
         assert data['name'] == 'B'
         assert data['visibility'] == 'public'
         assert data['liked_ids'] == project.liked_ids
-        assert data['report_image'] == 'IMG'
-        assert data['report_image_mime'] == 'image/png'
+        assert 'report_image' not in data
+        assert 'report_image_mime' not in data
         assert data['latest_session_id'] is None
 
     def test_viewer_payload_strips_internal_keys_owner_keeps(
-        self, auth_client, other_auth_client, api_client, user_profile,
+        self, auth_client, other_auth_client, user_profile,
     ):
         pk = _board(user_profile).project_id
-        for client in (other_auth_client, api_client):
-            report = client.get(_detail(pk)).json()['final_report']
-            for key in ('source_signature', 'source_count', 'generation_id'):
-                assert key not in report
+        report = other_auth_client.get(_detail(pk)).json()['final_report']
+        for key in ('source_signature', 'source_count', 'generation_id'):
+            assert key not in report
         owner = auth_client.get(_detail(pk)).json()['final_report']
         for key in ('source_signature', 'source_count', 'generation_id'):
             assert key in owner
         # stored dict untouched
         assert Project.objects.get(project_id=pk).final_report == _REPORT
 
-    def test_anonymous_public_sees_report(self, api_client, user_profile):
-        data = api_client.get(_detail(_board(user_profile).project_id)).json()
-        assert data['final_report'] == _VIEWER_REPORT
-        assert data['axis_scores'] == _AXES
-        assert data['analysis_report'] is None
-        assert data['report_stale'] is False
-        assert data['report_image'] == 'IMG'
+    def test_anonymous_public_is_refused(self, api_client, user_profile):
+        assert api_client.get(_detail(_board(user_profile).project_id)).status_code == 401
 
     def test_private_board_still_403_for_non_owner(self, other_auth_client, user_profile):
         project = _board(user_profile, visibility='private')
@@ -104,8 +98,7 @@ class TestDetailOwnerOnlyReport:
         for _ in range(2):
             viewer = other_auth_client.get(_detail(pk)).json()
             assert viewer['report_stale'] is False and viewer['analysis_report'] is None
-            anon = api_client.get(_detail(pk)).json()
-            assert anon['report_stale'] is False and anon['analysis_report'] is None
+            assert api_client.get(_detail(pk)).status_code == 401
             owner = auth_client.get(_detail(pk)).json()
             assert owner['report_stale'] is True and owner['analysis_report'] == {'x': 1}
 
@@ -136,10 +129,9 @@ class TestUserProjectsListOwnerOnlyReport:
         assert result['report_stale'] is False
         assert 'axis_scores' not in result
 
-    def test_anonymous_list_report_null(self, api_client, user_profile):
+    def test_anonymous_list_refused(self, api_client, user_profile):
         _board(user_profile)
-        result = api_client.get(self._url(user_profile)).json()['results'][0]
-        assert result['final_report'] is None
+        assert api_client.get(self._url(user_profile)).status_code == 401
 
     def test_owner_list_keeps_report(self, auth_client, user_profile):
         _board(user_profile)
@@ -150,18 +142,17 @@ class TestUserProjectsListOwnerOnlyReport:
 @pytest.mark.django_db
 class TestViewerEndpoints:
 
-    def test_anonymous_private_recommendations_404(self, api_client, user_profile):
+    def test_anonymous_private_recommendations_401(self, api_client, user_profile):
         project = _board(user_profile, visibility='private')
         resp = api_client.get(f'/api/v1/projects/{project.project_id}/recommendations/')
-        assert resp.status_code == 404
+        assert resp.status_code == 401
 
-    def test_anonymous_public_recommendations_200(self, api_client, user_profile):
+    def test_anonymous_public_recommendations_401(self, api_client, user_profile):
         project = _board(user_profile)
         resp = api_client.get(f'/api/v1/projects/{project.project_id}/recommendations/')
-        assert resp.status_code == 200
-        assert resp.json() == {'predicted_like_images': []}
+        assert resp.status_code == 401
 
-    def test_architects_public_non_owner_and_anon_200(
+    def test_architects_public_non_owner_200_anon_401(
         self, other_auth_client, api_client, user_profile,
     ):
         from unittest.mock import MagicMock, patch
@@ -174,17 +165,17 @@ class TestViewerEndpoints:
         with patch('apps.recommendation.views.office_recommendation.connections',
                    {'buildings': conn}):
             assert other_auth_client.get(url).status_code == 200
-            assert api_client.get(url).status_code == 200
+            assert api_client.get(url).status_code == 401
 
-    def test_architects_private_non_owner_and_anon_404(
+    def test_architects_private_non_owner_404_anon_401(
         self, other_auth_client, api_client, user_profile,
     ):
         project = _board(user_profile, visibility='private')
         url = f'/api/v1/projects/{project.project_id}/recommended_architects/'
         assert other_auth_client.get(url).status_code == 404
-        assert api_client.get(url).status_code == 404
+        assert api_client.get(url).status_code == 401
 
-    def test_anonymous_private_temp_unknown_identical_404(self, api_client, user_profile):
+    def test_anonymous_private_temp_unknown_identical_401(self, api_client, user_profile):
         import uuid
         private = _board(user_profile, visibility='private')
         temp = _board(user_profile)
@@ -194,17 +185,17 @@ class TestViewerEndpoints:
                 api_client.get(f'/api/v1/projects/{pk}/{suffix}/')
                 for pk in (private.project_id, temp.project_id, uuid.uuid4())
             ]
-            assert [r.status_code for r in resps] == [404, 404, 404], suffix
+            assert [r.status_code for r in resps] == [401, 401, 401], suffix
             assert resps[0].json() == resps[1].json() == resps[2].json(), suffix
 
-    def test_architects_endpoint_throttled_429(self, api_client, user_profile):
+    def test_architects_endpoint_throttled_429(self, other_auth_client, user_profile):
         from apps.recommendation.throttles import ArchitectRecommendationsThrottle
         project = _board(user_profile, visibility='private')
         url = f'/api/v1/projects/{project.project_id}/recommended_architects/'
         limit = int(ArchitectRecommendationsThrottle.rate.split('/')[0])
         for _ in range(limit):
-            assert api_client.get(url).status_code == 404
-        assert api_client.get(url).status_code == 429
+            assert other_auth_client.get(url).status_code == 404
+        assert other_auth_client.get(url).status_code == 429
 
     def test_writes_stay_owner_only(self, other_auth_client, api_client, user_profile):
         pk = _board(user_profile).project_id
@@ -213,8 +204,7 @@ class TestViewerEndpoints:
         assert other_auth_client.delete(base).status_code == 404
         assert api_client.patch(base, {'visibility': 'private'}, format='json').status_code == 401
         assert api_client.delete(base).status_code == 401
-        for suffix in ('report/generate/', 'report/generate-image/'):
-            r = other_auth_client.post(base + suffix, {}, format='json')
-            assert r.status_code in (403, 404), (suffix, r.status_code)
-            assert api_client.post(base + suffix, {}, format='json').status_code == 401
+        r = other_auth_client.post(base + 'report/generate/', {}, format='json')
+        assert r.status_code in (403, 404), r.status_code
+        assert api_client.post(base + 'report/generate/', {}, format='json').status_code == 401
         assert Project.objects.get(project_id=pk).visibility == 'public'

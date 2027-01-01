@@ -23,6 +23,8 @@ Safety:
     Railway runs DEBUG=False).
   - Writes only to the 'default' DB alias (Django ORM). Never touches the
     'buildings' connection.
+  - Each sample board gets a random persona arch, the same one on every run (no
+    report behind it). A re-run also fills sample boards that have none.
   - Idempotent: users are keyed by username/handle (get_or_create), so
     re-running does not duplicate rows.
 
@@ -36,6 +38,7 @@ Usage:
                                                           # report_image to
                                                           # visibility='public'
 """
+import random
 import struct
 import zlib
 
@@ -91,6 +94,28 @@ _MAGNITUDES = [0.15, 0.35, 0.55, 0.75, 0.95]
 # axis_5 is a bonus axis (does not affect type_code) — vary it independently
 # so vectors are not artificially clustered on that axis.
 _AXIS5_VALUES = [-0.9, -0.5, -0.1, 0.1, 0.5, 0.9]
+
+
+# Parts a persona arch can have (services/persona_arch.py), as (body, color).
+_ARCH_BODIES = [
+    ('wood', None), ('color', 'coral'), ('glass', None), ('brick', None),
+    ('color', 'sunny'), ('stone', None), ('color', 'mint'), ('concrete', None),
+    ('earth', None), ('color', 'violet'), ('metal', None), ('plaster', None),
+]
+_ARCH_HEADS = [None, 'vine', 'little', 'roof', 'antenna', 'chimney', 'castle', 'pinwheel', 'bird']
+_ARCH_SIDES = [
+    None, 'mailbox', 'easel', 'suitcase', 'books', 'lamp', 'bench', 'ball', 'bell',
+    'cone', 'plant', 'streetlamp',
+]
+
+
+def _sample_arch(index):
+    """A random persona arch for sample board `index`. Bodies take turns, so a
+    page of the feed shows all of them."""
+    pick = random.Random(index)
+    body, color = _ARCH_BODIES[index % len(_ARCH_BODIES)]
+    return {'body': body, 'color': color, 'head': pick.choice(_ARCH_HEADS),
+            'side': pick.choice(_ARCH_SIDES), 'v': 1}
 
 
 # ---------------------------------------------------------------------------
@@ -230,6 +255,10 @@ class Command(BaseCommand):
                     },
                 )
                 if not user_created:
+                    # Boards seeded before the persona arch existed.
+                    Project.objects.filter(
+                        user__user=user, persona_arch__isnull=True, final_report__isnull=True,
+                    ).update(persona_arch=_sample_arch(i))
                     skipped_count += 1
                     continue
                 user.set_unusable_password()
@@ -260,6 +289,7 @@ class Command(BaseCommand):
                     visibility='public',
                     report_image=png_b64,
                     report_image_mime='image/png',
+                    persona_arch=_sample_arch(i),
                 )
 
                 created_count += 1

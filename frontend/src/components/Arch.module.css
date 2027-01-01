@@ -1,0 +1,102 @@
+/* Not themed (DESIGN.md §1.5): the only literal colors that stay in every theme. */
+.arch {
+  --arch-body: #0B0C0E;
+  --arch-window: #2F80F5;
+  --arch-eyes: #FFFFFF;
+  --arch-body-on-dark: #D9DDE3;
+}
+
+/* On an accent card or over a sheet the black body would sink into the background. */
+.white { --arch-body: #FFFFFF; }
+
+/* Black glares less than white: grey body only on the dark themes. */
+:global([data-theme="github-dark"]) .onDark,
+:global([data-theme="synthwave-84"]) .onDark {
+  --arch-body: var(--arch-body-on-dark);
+}
+
+.body {
+  fill: var(--arch-body);
+  stroke: var(--arch-body);
+}
+
+.window {
+  fill: var(--arch-window);
+  stroke: var(--arch-window);
+}
+
+.eyesOpen {
+  fill: var(--arch-eyes);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 4s infinite;
+}
+
+.eyesLine {
+  fill: none;
+  stroke: var(--arch-eyes);
+}
+
+.walker {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: waddle 1.6s ease-in-out infinite;
+}
+
+.still .walker,
+.still .eyesOpen {
+  animation: none;
+}
+
+/* Failed: breathes in, sinks, and stays low for a while. */
+.slump {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: slump 5.2s ease-in-out infinite both;
+}
+
+.eyesSad {
+  animation: sad 5.2s ease-in-out infinite both;
+}
+
+.still .slump,
+.still .eyesSad {
+  animation: none;
+}
+
+@keyframes slump {
+  0%, 100% { transform: scale(1.02, 0.96); }
+  12% { transform: scale(0.98, 1.04); }
+  26%, 34%, 70%, 82% { transform: scale(1.08, 0.82); }
+  42% { transform: rotate(-2.5deg) scale(1.08, 0.82); }
+  52% { transform: rotate(2.5deg) scale(1.08, 0.82); }
+  62% { transform: rotate(-1.5deg) scale(1.08, 0.82); }
+}
+
+@keyframes sad {
+  0%, 12%, 100% { transform: translateY(-0.2px); }
+  26%, 82% { transform: translateY(0.75px); }
+}
+
+@keyframes waddle {
+  0%, 100% { transform: rotate(-8deg); }
+  25%, 75% { transform: translateY(-3%) rotate(0); }
+  50% { transform: rotate(8deg); }
+}
+
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walker,
+  .eyesOpen,
+  .slump,
+  .eyesSad {
+    animation: none;
+  }
+  .slump {
+    transform: scale(1.08, 0.82);
+  }
+}

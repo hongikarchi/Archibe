@@ -48,10 +48,13 @@ export async function startSession(params) {
  * The optional `currentHint` is the canonical_bld_id of the card the frontend
  * was actively displaying (via instant-swap buffering). The backend uses it as
  * a hint to return the same card the user was looking at, so refresh is seamless.
+ * `guide` says the guide (action) card is on screen or still queued, so the
+ * server, which emits it only once, puts it back.
  * Throws on 404 (session not found) or other API errors.
  */
-export async function getSessionState(sessionId, currentHint = null) {
-  const query = currentHint ? `?current=${encodeURIComponent(currentHint)}` : ''
+export async function getSessionState(sessionId, currentHint = null, guide = false) {
+  const params = [currentHint && `current=${encodeURIComponent(currentHint)}`, guide && 'guide=1'].filter(Boolean)
+  const query = params.length ? `?${params.join('&')}` : ''
   const result = await callApi('GET', `/analysis/sessions/${sessionId}/state/${query}`)
   return {
     ...result,

@@ -6,6 +6,7 @@ from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import IsVerifiedUser
 from apps.admin_dashboard.permissions import IsAdminOperator
 
 from .models import Office, OfficeProjectLink
@@ -122,7 +123,7 @@ class OfficeClaimView(APIView):
     serializer schema). Admin contacts claimant via request.user context and updates
     contact fields manually post-verification via admin endpoints.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsVerifiedUser]
     throttle_classes = [OfficeClaimThrottle]
 
     def post(self, request, office_id):

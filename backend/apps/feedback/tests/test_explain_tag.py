@@ -1,12 +1,10 @@
 """explain_tag (pure Python) must agree with _tag_expr (SQL) on the same building row.
 
-The pure-Python cases always run. The SQL parity case needs a real Postgres
-(regex `\\m..\\M`, `= ANY`, array overlap) and runs only when FEEDBACK_PARITY_DSN
-is set, e.g. a throwaway local database.
+The pure-Python cases always run. The SQL parity case needs PostgreSQL (regex
+`\\m..\\M`, `= ANY`, array overlap) and runs with TEST_ON_POSTGRES=1, as in CI.
 """
-import os
-
 import pytest
+from django.db import connection
 
 from apps.recommendation.taste_start import matching
 from apps.recommendation.taste_start.recognizer import make_tag
@@ -70,11 +68,10 @@ def test_null_columns_never_match():
         assert matching.explain_tag(tag, ROWS[2], YEAR) == (False, [])
 
 
-@pytest.mark.skipif(not os.environ.get('FEEDBACK_PARITY_DSN'),
-                    reason='needs a real Postgres (set FEEDBACK_PARITY_DSN)')
+@pytest.mark.skipif(connection.vendor != 'postgresql', reason='needs TEST_ON_POSTGRES=1')
+@pytest.mark.django_db
 def test_parity_with_sql_tag_expr():
-    import psycopg
-    with psycopg.connect(os.environ['FEEDBACK_PARITY_DSN']) as conn, conn.cursor() as cur:
+    with connection.cursor() as cur:
         cur.execute(
             'CREATE TEMP TABLE b (id int, program text, typology_primary text, style text, '
             'atmosphere text, color_tone text, location_country text, project_year int, '

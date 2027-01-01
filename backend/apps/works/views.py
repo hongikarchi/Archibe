@@ -12,21 +12,33 @@ from uuid import uuid4
 from django.conf import settings
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from rest_framework.exceptions import PermissionDenied
 
-from .services import _process_work
-from .storage import WorksR2DisabledError, _make_s3_client, generate_presigned_put, verify_key_exists
+from apps.accounts.permissions import HasCurrentConsent, IsVerifiedUser
+from apps.pagination import paginate_queryset
+
+from .services import _process_work, cover_key, work_status
+from .storage import (
+    WorksR2DisabledError,
+    _make_s3_client,
+    extension_for,
+    generate_presigned_put,
+    verify_key_exists,
+)
 
 logger = logging.getLogger('apps.works')
 
 # Upper bound on images per upload request (presign) / per work (finalize).
 MAX_WORK_IMAGES = 10
 
-# Server-side size cap enforced at finalize (a presigned PUT cannot express
-# a size condition the way a POST policy's content-length-range could).
+# Size cap per image. The declared size is signed into the upload URL (presign)
+# and the stored size is checked again at finalize.
 MAX_WORK_IMAGE_BYTES = 10 * 1024 * 1024
+
+ALLOWED_CONTENT_TYPES = {'image/webp', 'image/jpeg', 'image/png', 'image/gif'}
 
 # GET /api/v1/works/ pagination (BACK-WORKS-1). Default equals the cap so the
 # existing frontend (getMyWorks() sends no params, no load-more UI) keeps
@@ -35,10 +47,23 @@ _WORKS_PAGE_SIZE_DEFAULT = 50
 _WORKS_PAGE_SIZE_MAX = 50
 
 
+class WorkPresignThrottle(UserRateThrottle):
+    """20 upload requests per hour per user, each for at most MAX_WORK_IMAGES files."""
+    scope = 'work_presign'
+    rate = '20/hour'
+
+
+class WorkFinalizeThrottle(UserRateThrottle):
+    """20 new works per hour per user; each one starts background processing."""
+    scope = 'work_finalize'
+    rate = '20/hour'
+
+
 class PresignView(APIView):
     """POST /api/v1/works/presign/ — generate presigned PUT URLs."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedUser, HasCurrentConsent]
+    throttle_classes = [WorkPresignThrottle]
 
     def post(self, request):
         if not settings.WORKS_R2_ENABLED:
@@ -57,23 +82,27 @@ class PresignView(APIView):
             )
 
         for f in files:
-            file_size = f.get('file_size', 0)
+            if not isinstance(f, dict):
+                return Response({'detail': 'files must be a list of objects.'}, status=400)
+            file_size = f.get('file_size')
+            if type(file_size) is not int or file_size < 1:  # bool is an int subclass
+                return Response({'detail': 'file_size must be a positive integer.'}, status=400)
             if file_size > MAX_WORK_IMAGE_BYTES:
                 return Response({'detail': 'File too large'}, status=400)
-            content_type = f.get('content_type', '')
-            if not content_type.startswith('image/'):
+            content_type = f.get('content_type')
+            if not isinstance(content_type, str) or content_type not in ALLOWED_CONTENT_TYPES:
                 return Response({'detail': 'Only image files are accepted'}, status=400)
 
         profile = request.user.profile
         presign_results = []
 
         for index, f in enumerate(files):
-            content_type = f.get('content_type', 'image/webp')
+            content_type = f['content_type']
             slot = 'cover' if index == 0 else f'gallery_{index}'
-            key = f'works/{profile.id}/{uuid4().hex[:8]}_{slot}.webp'
+            key = f'works/{profile.id}/{uuid4().hex[:8]}_{slot}.{extension_for(content_type)}'
 
             try:
-                result = generate_presigned_put(key, content_type)
+                result = generate_presigned_put(key, content_type, f['file_size'])
             except WorksR2DisabledError:
                 # Should not reach here (guard above), but belt-and-suspenders.
                 return Response(
@@ -95,6 +124,14 @@ class FinalizeView(APIView):
     """
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [WorkFinalizeThrottle]
+
+    def get_permissions(self):
+        extra = [IsVerifiedUser(), HasCurrentConsent()] if self.request.method == 'POST' else []
+        return super().get_permissions() + extra
+
+    def get_throttles(self):
+        return super().get_throttles() if self.request.method == 'POST' else []
 
     def get(self, request):
         """Return a user's uploaded works, newest first.
@@ -114,27 +151,15 @@ class FinalizeView(APIView):
 
         Response 200:
           {works: [{upload_id, title, program, built_status, cover_url,
-                    is_publishable, gate_reason, created_at}...], total, page, page_size}
+                    is_publishable, gate_reason, status, created_at}...], total, page, page_size}
 
         'total' is the total row count before pagination (not len(works)).
         r2_keys is intentionally omitted from each item — the frontend
         Created tab only consumes the fields above; cover_url is derived
-        server-side from r2_keys[0].
+        server-side from cover_r2_key, else r2_keys[0].
         """
         from .models import Work
         from apps.accounts.models import UserProfile
-
-        try:
-            page = max(1, int(request.query_params.get('page', 1)))
-        except (ValueError, TypeError):
-            page = 1
-        try:
-            page_size = min(
-                _WORKS_PAGE_SIZE_MAX,
-                max(1, int(request.query_params.get('page_size', _WORKS_PAGE_SIZE_DEFAULT))),
-            )
-        except (ValueError, TypeError):
-            page_size = _WORKS_PAGE_SIZE_DEFAULT
 
         target_user_id_raw = request.query_params.get('user_id')
         is_owner_view = True
@@ -154,17 +179,17 @@ class FinalizeView(APIView):
         works_qs = Work.objects.filter(owner=profile).order_by('-created_at')
         if not is_owner_view:
             works_qs = works_qs.filter(is_publishable=True)
-        total = works_qs.count()
-        offset = (page - 1) * page_size
-        page_works = works_qs[offset: offset + page_size]
+        page_works, meta = paginate_queryset(
+            works_qs, request,
+            default_size=_WORKS_PAGE_SIZE_DEFAULT, max_size=_WORKS_PAGE_SIZE_MAX,
+        )
 
         public_base = getattr(settings, 'WORKS_PUBLIC_BASE_URL', '').rstrip('/')
 
         results = []
         for w in page_works:
-            cover_url = None
-            if w.r2_keys and public_base:
-                cover_url = f'{public_base}/{w.r2_keys[0]}'
+            key = cover_key(w)
+            cover_url = f'{public_base}/{key}' if key and public_base else None
             results.append({
                 'upload_id': w.upload_id,
                 'title': w.title,
@@ -173,10 +198,16 @@ class FinalizeView(APIView):
                 'cover_url': cover_url,
                 'is_publishable': w.is_publishable,
                 'gate_reason': w.gate_reason,
+                'status': work_status(w),
                 'created_at': w.created_at.isoformat(),
             })
 
-        return Response({'works': results, 'total': total, 'page': page, 'page_size': page_size})
+        return Response({
+            'works': results,
+            'total': meta['total'],
+            'page': meta['page'],
+            'page_size': meta['page_size'],
+        })
 
     def post(self, request):
         from .models import Work
@@ -190,6 +221,7 @@ class FinalizeView(APIView):
         location_country = data.get('location_country', '')
         project_year_raw = data.get('project_year')
         r2_keys = data.get('r2_keys', [])
+        cover_r2_key = data.get('cover_r2_key', '')
         is_copyright_confirmed = data.get('is_copyright_confirmed', False)
 
         # 1a. Copyright confirmation required.
@@ -250,13 +282,13 @@ class FinalizeView(APIView):
                     {'detail': 'Key does not belong to the authenticated user.'},
                     status=403,
                 )
+        if cover_r2_key != '' and cover_r2_key not in r2_keys:
+            return Response({'detail': 'cover_r2_key must be one of r2_keys.'}, status=400)
 
         # 3. Storage existence + size check (only when R2 is enabled).
         # Build one S3 client and reuse it for all keys to avoid per-key
         # client construction overhead (FULL-WORKS-1 low finding).
-        # A presigned PUT cannot express a size cap the way the old POST
-        # policy's content-length-range condition could, so the 10 MB cap
-        # is enforced here, server-side, using the head_object ContentLength.
+        # The 10 MB cap is checked again here, using the head_object ContentLength.
         #
         # BACK-WORKS-2: the per-key head_object round trips are parallelized
         # (each is a blocking network call; N images = N serial RTTs
@@ -315,6 +347,7 @@ class FinalizeView(APIView):
             location_country=location_country,
             project_year=project_year,
             r2_keys=r2_keys,
+            cover_r2_key=cover_r2_key,
             is_copyright_confirmed=True,
             is_publishable=False,
         )
@@ -347,34 +380,22 @@ class WorkDetailView(APIView):
         from .models import Work
 
         try:
-            work = Work.objects.get(upload_id=upload_id)
+            work = Work.objects.select_related('owner').get(upload_id=upload_id)
         except Work.DoesNotExist:
             return Response({'detail': 'Not found.'}, status=404)
 
-        if work.owner.user != request.user:
+        if work.owner.user_id != request.user.id:
             raise PermissionDenied
 
         public_base = getattr(settings, 'WORKS_PUBLIC_BASE_URL', '').rstrip('/')
 
-        # cover_url: prefer explicit cover_r2_key; fall back to r2_keys[0].
-        cover_url = None
-        if public_base:
-            cover_key = work.cover_r2_key or (work.r2_keys[0] if work.r2_keys else None)
-            if cover_key:
-                cover_url = f'{public_base}/{cover_key}'
+        key = cover_key(work)
+        cover_url = f'{public_base}/{key}' if key and public_base else None
 
         # gallery_urls: all r2_keys with the public base prefix.
         gallery_urls = []
         if public_base and work.r2_keys:
             gallery_urls = [f'{public_base}/{key}' for key in work.r2_keys]
-
-        # Status derivation: published > rejected (gate_reason set) > processing.
-        if work.is_publishable:
-            status_str = 'published'
-        elif work.gate_reason:
-            status_str = 'rejected'
-        else:
-            status_str = 'processing'
 
         return Response({
             'upload_id': work.upload_id,
@@ -386,6 +407,6 @@ class WorkDetailView(APIView):
             'project_year': work.project_year,
             'cover_url': cover_url,
             'gallery_urls': gallery_urls,
-            'status': status_str,
+            'status': work_status(work),
             'created_at': work.created_at.isoformat(),
         })

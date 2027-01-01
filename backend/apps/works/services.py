@@ -13,6 +13,8 @@ import logging
 
 from django.conf import settings
 
+from .storage import content_type_for
+
 logger = logging.getLogger('apps.works')
 
 _ATMOSPHERE_ENUM = [
@@ -49,6 +51,18 @@ _GEMINI_RESPONSE_SCHEMA = {
         'atmosphere',
     ],
 }
+
+
+def cover_key(work):
+    """R2 key of the picture shown as the cover: the chosen one, else the first; None without pictures."""
+    return work.cover_r2_key or (work.r2_keys[0] if work.r2_keys else None)
+
+
+def work_status(work) -> str:
+    """'published', else 'rejected' when the gate gave a reason, else 'processing'."""
+    if work.is_publishable:
+        return 'published'
+    return 'rejected' if work.gate_reason else 'processing'
 
 
 def _process_work(work_id: int) -> None:
@@ -103,7 +117,8 @@ def _do_process_work(work_id: int) -> None:
         _finish(work, False, 'Validation skipped: WORKS_PUBLIC_BASE_URL not configured.')
         return
 
-    cover_url = f'{public_base}/{work.r2_keys[0]}'
+    # Validate the picture that is shown, or an unchecked one could appear as the cover.
+    cover_url = f'{public_base}/{cover_key(work)}'
 
     # --- Gemini validation ---
     gemini_result = _call_gemini_image(cover_url)
@@ -141,6 +156,7 @@ def _call_gemini_image(image_url: str):
         from google.genai import types as genai_types
 
         from apps.recommendation.services._gemini import _retry_gemini_call
+        from apps.recommendation.services.spend import take
 
         client = genai.Client(api_key=api_key)
         model = settings.GEMINI_IMAGE_MODEL or settings.GEMINI_TEXT_MODEL
@@ -156,11 +172,12 @@ def _call_gemini_image(image_url: str):
         # client.models.generate_content call — the raw SDK can hang 30-40s
         # with no timeout, and every other Gemini call site in the repo goes
         # through this guard (see apps.recommendation.services._gemini).
+        take('works')  # a total of its own: text calls cannot use it up
         response = _retry_gemini_call(
             client.models.generate_content,
             model=model,
             contents=[
-                genai_types.Part.from_uri(file_uri=image_url, mime_type='image/webp'),
+                genai_types.Part.from_uri(file_uri=image_url, mime_type=content_type_for(image_url)),
                 prompt,
             ],
             config=genai_types.GenerateContentConfig(

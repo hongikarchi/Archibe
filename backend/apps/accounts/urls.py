@@ -14,6 +14,8 @@ from .views import (
     RolesView,
     # Personality assessment + discovery opt-in
     PersonalityAssessmentView, PersonalityMeView,
+    # Consent + account deletion
+    ConsentView, AccountDeleteView,
 )
 
 urlpatterns = [
@@ -34,6 +36,8 @@ urlpatterns = [
     path('auth/token/refresh/',      TokenRefreshView.as_view()),
     path('auth/onboarding/',         OnboardingView.as_view(), name='auth-onboarding'),
     path('auth/me/',                 MeView.as_view()),
+    path('auth/consent/',            ConsentView.as_view(), name='auth-consent'),
+    path('auth/account/delete/',     AccountDeleteView.as_view(), name='auth-account-delete'),
     path('auth/logout/',             LogoutView.as_view()),
     # Phase 13 PROF2 — UserProfile endpoints
     # users/me/ (string) must come before users/<int:user_id>/ for clarity,

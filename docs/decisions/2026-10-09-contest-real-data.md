@@ -1,6 +1,6 @@
 # 공모전 — 목 데이터에서 실제 공모전으로
 
-**작성** 2026-10-09 · **상태** partial — Phase 1 PR 1–3 shipped (#420 #421 #422, release #426); 관리자 공모전 섹션 #428 진행 중; 추천 섹션 #417 · Phase 2 수집기 #418 미착수 · **선행** `2026-09-17-competition-team-design.md` (찜 기반 팀빌딩 프로토타입, PR #333) · **관련** #363 DEPLOY-BLOCKER-1 ①②
+**작성** 2026-10-09 · **상태** partial — Phase 1 PR 1–3 shipped (#420 #421 #422, release #426); 관리자 공모전 섹션 #428 진행 중; 추천 섹션(PR 4) shipped (#417) · Phase 2 수집기 #418 미착수 · **선행** `2026-09-17-competition-team-design.md` (찜 기반 팀빌딩 프로토타입, PR #333) · **관련** #363 DEPLOY-BLOCKER-1 ①②
 
 ---
 

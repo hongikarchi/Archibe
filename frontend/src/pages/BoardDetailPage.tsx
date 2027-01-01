@@ -1,19 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useBoard, useBoardSessionResult } from '../hooks/useBoard.ts'
-import { getProjectReportImage } from '../api/projects.ts'
-import { useRegeneration } from '../hooks/useRegeneration.tsx'
-import { useReportImageJob } from '../hooks/useReportImageJob.ts'
 import { useBoardEdit } from '../hooks/useBoardEdit.ts'
 import { useBoardReaction } from '../hooks/useBoardReaction.ts'
 import BuildingTile from './boardDetail/BuildingTile.tsx'
 import tileStyles from './boardDetail/BuildingTile.module.css'
 import BoardCover from './boardDetail/BoardCover.tsx'
 import EditActionBar from './boardDetail/EditActionBar.tsx'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { localizeReport } from '../utils/reportText.ts'
-import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
-import { safeImageMime } from '../utils/imageMime.ts'
+import { resolveCoverTitle, isNameDirty, isTitleFromPersona } from '../utils/boardCoverTitle.ts'
 import s from './BoardDetailPage.module.css'
 import {
   OwnerMeta, ViewerMeta, OwnerTools, ViewerTools, TitleEdit, EditGrid, DeleteFooter,
@@ -22,7 +19,9 @@ import {
   ReportScope, ReportSection, ReportHero, ReportHeading, RecommendationsSection, ArchitectsSection,
 } from '../components/PersonaReportPage.tsx'
 import Toast from '../components/Toast.tsx'
-import { shareBoardLink } from '../utils/shareBoard.ts'
+import BoardLikers from '../components/BoardLikers.tsx'
+import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
+import { describePersonaArch } from '../utils/personaArch.ts'
 import PageShell from '../components/PageShell.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
@@ -36,8 +35,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // `boardData` (optional): the useBoard() result already loaded by BoardRoute
 // (with fetchResult:false); when given, this page skips its own board fetch and
 // loads only the owner-only session result. Standalone use still works.
-export default function BoardDetailPage({ boardData, onResume, onLogout }) {
+export default function BoardDetailPage({ boardData, onResume }) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const { t, language } = useTranslation()
   const rawBoardId = useParams().boardId
   const boardId = UUID_RE.test(String(rawBoardId || '')) ? rawBoardId : null
@@ -50,26 +50,21 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
   const viewerId = sessionStorage.getItem('archithon_user')
   const boardOwnerId = board?.user?.user_id ?? board?.owner?.user_id
   const isOwner = !!viewerId && String(boardOwnerId) === String(viewerId)
-  // Toast host + owner gate (image/report regeneration is owner-only).
-  const regen = useRegeneration({ projectId: boardId, enabled: isOwner, withReport: false })
-  // Viewers have no regeneration overlay (toast host), so they get a tiny toast of their own.
-  const [viewerToast, setViewerToast] = useState(null)
-  const viewerToastTimer = useRef(null)
-  useEffect(() => () => clearTimeout(viewerToastTimer.current), [])
-  const { showToast: regenToast } = regen
+  const [toast, setToast] = useState(null)
+  const toastTimer = useRef(null)
+  useEffect(() => () => clearTimeout(toastTimer.current), [])
   const showToast = useCallback(text => {
-    if (isOwner) { regenToast(text); return }
-    setViewerToast({ text, key: Date.now() })
-    clearTimeout(viewerToastTimer.current)
-    viewerToastTimer.current = setTimeout(() => setViewerToast(null), TOAST_MS)
-  }, [isOwner, regenToast])
+    setToast({ text, key: Date.now() })
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToast(null), TOAST_MS)
+  }, [])
 
   const {
     isReacted, reactionCount, isPending: isReactionPending, error: reactionError, toggle: handleToggleReaction,
   } = useBoardReaction(board)
   // Owner edit state + handlers (shared with the merged report page).
   const {
-    localName, nameDraft, setNameDraft, isEditMode, selectedIds, busy, lastMsgOn,
+    localName, nameDraft, setNameDraft, isEditMode, selectedIds, busy, lastMsgOn, visibilityPending,
     localBuildings, visibility,
     enterEditMode, exitEditMode, saveEdits,
     handleToggleBuildingSelect, handleToggleVisibility, handleDeleteBoard,
@@ -79,28 +74,6 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
     showToast,
   })
 
-  // Persona report image: inline on the project payload when present, else
-  // lazily fetched (same chain as BoardCard). null -> building cover fallback.
-  const [fetchedPersonaImage, setFetchedPersonaImage] = useState(null)
-  useEffect(() => {
-    setFetchedPersonaImage(null)
-    if (!board || board.report_image || !(board.has_report_image ?? board.final_report)) return
-    let cancelled = false
-    getProjectReportImage(board.project_id || board.board_id).then(data => {
-      if (cancelled || !data?.image_data) return
-      setFetchedPersonaImage(`data:${safeImageMime(data.mime_type)};base64,${data.image_data}`)
-    })
-    return () => { cancelled = true }
-  }, [board])
-  // The shared image-job store wins once it holds an image (regeneration after a
-  // delete lands here), so the cover follows the newest generated image.
-  const imageJob = useReportImageJob(boardId)
-  const personaImage = imageJob.image
-    ? `data:${safeImageMime(imageJob.mime)};base64,${imageJob.image}`
-    : board?.report_image
-      ? `data:${safeImageMime(board.report_image_mime)};base64,${board.report_image}`
-      : fetchedPersonaImage
-
   function handleNavigateToOwner() {
     if (!board?.user?.user_id) return
     navigate(`/user/${board.user.user_id}`)
@@ -109,8 +82,11 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
   function handleShare() {
     const report = localizeReport(board?.final_report, language)
     shareBoardLink({
-      title: (localName || board?.name || t('board.defaultName')) + (report?.persona_type ? ` · ${report.persona_type}` : ''),
-      text: report?.one_liner || localName || '',
+      ...shareContent({
+        name: localName || board?.name, defaultName: t('board.defaultName'),
+        personaType: report?.persona_type, aiMark: t('ai.shareMark'),
+        archSentence: describePersonaArch(board?.persona_arch, language),
+      }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
     })
@@ -123,12 +99,6 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
   const finalReport = board?.final_report || null
   // Notice: deleting buildings makes the persona report need regeneration.
   const showRegenNotice = selectedIds.size > 0 && !!board?.final_report
-  // Recompute cover from local state first so deleting the first card doesn't
-  // leave a stale cover. Fall back to board.cover_image_url only when buildings
-  // are present but buildings[0] lacks an image_url; null when board is empty.
-  const coverImage = buildings.length > 0
-    ? (buildings[0]?.image_url || board?.cover_image_url || null)
-    : null
   const showBuildingsSkeleton = loading && buildings.length === 0
   const boardName = localName || board?.name || ''
   // Header needs the real board to decide owner vs viewer — without this gate
@@ -141,6 +111,9 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
     defaultName: t('board.defaultName'),
   })
   const canSaveName = isOwner && isEditMode && isNameDirty(nameDraft, localName || coverTitle)
+  const likers = boardId && board ? (
+    <BoardLikers projectId={boardId} reactionCount={reactionCount} reacted={isReacted} pending={isReactionPending} showCount={isOwner} />
+  ) : null
 
   return (
     <PageShell
@@ -150,7 +123,11 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
       contentStyle={{ padding: 0 }}
       chrome={
         <>
-          <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} label={t('board.back')} />} />
+          <PageTopControls
+            leading={<PageBackButton inline onClick={goBack} label={t('board.back')} />}
+            confirmRefresh={canSaveName || (isEditMode && selectedIds.size > 0)}
+            refreshDisabled={!!busy || visibilityPending}
+          />
           <PageLogoHeader />
         </>
       }
@@ -159,11 +136,11 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
         {/* Cover card: image + title only (meta / owner controls live in the rows below). */}
         <div style={{ padding: '20px var(--rp-gutter) 0' }}>
           {headerLoading ? (
-            <Skeleton radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '4 / 3' }} />
+            <Skeleton radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '4 / 3' }} />
           ) : (
             <BoardCover
-              imageUrl={personaImage || coverImage}
-              alt={coverTitle || t('board.coverAlt')}
+              arch={board?.persona_arch}
+              aiTitle={isTitleFromPersona({ boardName, personaType: report?.persona_type })}
               title={coverTitle}
             />
           )}
@@ -171,7 +148,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
 
         <ReportHero afterCover>
           {headerLoading ? (
-            <Skeleton width="80%" height={20} radius="var(--radius-sm)" />
+            <Skeleton width="80%" height={20} radius="var(--radius-xs)" />
           ) : isOwner ? (
             <>
               <OwnerMeta
@@ -202,6 +179,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
                 onToggleEdit={isEditMode ? exitEditMode : enterEditMode}
                 onShare={handleShare}
               />
+              {likers}
             </>
           ) : (
             <>
@@ -219,6 +197,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
                 onToggleReaction={handleToggleReaction}
                 onShare={handleShare}
               />
+              {likers}
             </>
           )}
         </ReportHero>
@@ -232,7 +211,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
             {showBuildingsSkeleton ? (
               <div className={tileStyles.grid}>
                 {[1, 2, 3, 4].map(i => (
-                  <Skeleton key={i} radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
+                  <Skeleton key={i} radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
                 ))}
               </div>
             ) : buildings.length === 0 ? (
@@ -271,7 +250,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
             <ReportHeading>{t('results.recTitle')}</ReportHeading>
             <div className={tileStyles.grid}>
               {[1, 2].map(i => (
-                <Skeleton key={i} radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
+                <Skeleton key={i} radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '3 / 4' }} />
               ))}
             </div>
           </ReportSection>
@@ -290,8 +269,7 @@ export default function BoardDetailPage({ boardData, onResume, onLogout }) {
         {isOwner && board && <DeleteFooter onDelete={handleDeleteBoard} />}
       </ReportScope>
 
-      {regen.overlay}
-      {!isOwner && <Toast message={viewerToast} />}
+      <Toast message={toast} />
 
       {/* Edit mode floating action bar (persona-report mock `editBar`). */}
       {isEditMode && (

@@ -1,0 +1,17 @@
+{
+  "name": "Archibe",
+  "short_name": "Archibe",
+  "description": "스와이프로 찾는 나의 건축 취향",
+  "lang": "ko",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "minimal-ui",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    { "src": "/assets/icon-256-v1.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "/assets/icon-512-v1.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/assets/icon-square-512-v1.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

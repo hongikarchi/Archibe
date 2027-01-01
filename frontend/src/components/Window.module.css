@@ -1,0 +1,105 @@
+/*
+ * Window.module.css — parts shared by the sheets and the dialog (DESIGN.md
+ * §8.5, §8.10). Buttons take their look from Button.module.css.
+ */
+
+.text {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-emphasis);
+  line-height: 1.55;
+}
+
+.label {
+  display: block;
+  margin: 20px 0 8px;
+  color: var(--color-text);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+}
+
+.input,
+.textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--fs-emphasis); /* 16px: iOS zooms into smaller fields */
+}
+.input { height: 52px; }
+.textarea {
+  height: 112px;
+  padding: 14px 20px;
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
+  resize: none;
+}
+.input::placeholder,
+.textarea::placeholder { color: var(--color-text-muted); }
+.input:focus,
+.textarea:focus { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+
+.hint {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.error {
+  margin: 12px 0 0;
+  color: var(--color-destructive);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+/* Two buttons: quiet one left. When a word cannot fit (narrow screen, long
+   label) they stack, and wrap-reverse puts the main one on top. */
+.actions {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 8px;
+  margin-top: 20px;
+}
+.actions > button {
+  flex: 1 1 0;
+  min-width: min-content;
+  padding: 6px 12px;
+  line-height: 1.25;
+  text-align: center;
+  word-break: keep-all;
+}
+
+/* Three buttons (or a sheet's own stack): one above the other. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+.stack > button {
+  width: 100%;
+  padding: 6px 12px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+/* Busy label spinner, in the button's text color. */
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-top-color: currentColor;
+  animation: windowSpin 0.8s linear infinite;
+}
+@keyframes windowSpin {
+  to { transform: rotate(360deg); }
+}

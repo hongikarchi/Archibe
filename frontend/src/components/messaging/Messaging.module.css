@@ -7,22 +7,21 @@
  * radii by role (§3.1); motion via --motion-* tokens (§3.5).
  */
 
-/* ---- Buttons (§8.1 primary / §8.2 secondary / §8.4 destructive) ---------- */
+/* ---- Buttons (§8.1 primary / §8.2 secondary) ---------- */
 
 .btn {
   min-height: 44px;
-  padding: 0 16px;
-  border-radius: var(--radius-md);
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
   font-family: inherit;
   font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   cursor: pointer;
   border: 1px solid transparent;
   transition: transform var(--motion-normal) var(--motion-ease),
               background-color var(--motion-normal) var(--motion-ease),
               border-color var(--motion-fast) var(--motion-ease),
-              color var(--motion-fast) var(--motion-ease),
-              box-shadow var(--motion-slow) var(--motion-ease-out);
+              color var(--motion-fast) var(--motion-ease);
 }
 
 .btn:focus-visible {
@@ -41,34 +40,20 @@
 }
 
 .btnPrimary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-1) 86%, #000);
+  background: color-mix(in srgb, var(--accent-1-fill), #000 8%);
 }
 
 .btnPrimary:active:not(:disabled) {
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-1) 28%, transparent);
-  transition: transform var(--motion-normal) var(--motion-ease), box-shadow 0s;
+  transform: scale(0.97);
 }
 
 .btnSecondary {
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   color: var(--color-text);
-  border-color: var(--color-border);
 }
 
 .btnSecondary:hover:not(:disabled) {
-  border-color: var(--accent-1);
-  color: var(--accent-1);
-}
-
-.btnDestructive {
-  background: transparent;
-  color: var(--color-destructive);
-  border-color: var(--color-destructive);
-}
-
-.btnDestructive:hover:not(:disabled) {
-  background: var(--color-destructive);
-  color: #fff;
+  background: color-mix(in srgb, var(--color-surface-2), var(--color-text) 6%);
 }
 
 /* ---- Badges -------------------------------------------------------------- */
@@ -99,18 +84,6 @@
   padding-bottom: var(--tabbar-clearance);
 }
 
-.sectionTitle {
-  margin: 0 0 8px;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
-  color: var(--color-text-muted);
-  letter-spacing: 0.04em;
-}
-
-.section + .section {
-  margin-top: 20px;
-}
-
 .errorBox {
   display: flex;
   flex-direction: column;
@@ -126,27 +99,34 @@
 
 .name {
   margin: 0;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
   color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* ---- Conversation rows --------------------------------------------------- */
+/* ---- Conversation rows: one rounded card each ----------------------------- */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 
 .row {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 64px;
-  padding: 10px 8px;
+  min-height: 80px;
+  padding: 14px 16px 14px 14px;
   box-sizing: border-box;
   border: 0;
   border-radius: var(--radius-md);
-  background: transparent;
+  background: var(--color-surface);
   text-align: left;
   font-family: inherit;
   color: var(--color-text);
@@ -155,7 +135,7 @@
 }
 
 .row:hover {
-  background: var(--color-surface);
+  background: var(--color-surface-2);
 }
 
 .row:focus-visible {
@@ -164,7 +144,7 @@
 }
 
 .rowClosed {
-  opacity: 0.55;
+  opacity: 0.7;
 }
 
 .rowMain {
@@ -174,11 +154,20 @@
 
 .rowPreview {
   margin: 2px 0 0;
-  font-size: var(--fs-caption);
+  font-size: var(--fs-body);
   color: var(--color-text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.rowUnread,
+.rowUnread:hover {
+  background: var(--accent-tint);
+}
+
+.rowUnread .rowPreview {
+  color: var(--color-text);
 }
 
 .rowUnread .name {
@@ -186,20 +175,32 @@
 }
 
 .rowUnread .rowPreview {
-  color: var(--color-text);
+  font-weight: var(--fw-semibold);
+}
+
+.rowUnread .time {
+  color: var(--color-text-2);
 }
 
 .rowMeta {
   display: flex;
   flex-direction: column;
+  align-self: stretch;
   align-items: flex-end;
+  justify-content: space-between;
   gap: 6px;
   flex-shrink: 0;
 }
 
+.rowMeta .badge {
+  min-width: 24px;
+  height: 24px;
+  line-height: 24px;
+}
+
 .time {
   font-size: var(--fs-caption);
-  color: var(--color-text-dim);
+  color: var(--color-text-muted);
 }
 
 /* ---- Conversation view (MessagesPage /messages/:id) --------------------------------------------------- */
@@ -240,13 +241,13 @@
 .convTitleBtn:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-xs);
 }
 
 .convName {
   margin: 0;
   font-size: var(--fs-emphasis);
-  font-weight: var(--fw-semibold);
+  font-weight: var(--fw-bold);
   color: var(--color-text);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -287,10 +288,10 @@
 
 .bubble {
   margin: 0;
-  padding: 8px 12px;
-  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
   font-size: var(--fs-body);
-  line-height: 1.45;
+  line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -298,13 +299,13 @@
 .bubbleMine {
   background: var(--accent-1-fill);
   color: #fff;
-  border-bottom-right-radius: var(--radius-sm);
+  border-bottom-right-radius: var(--radius-xs);
 }
 
 .bubbleTheirs {
   background: var(--color-surface-2);
   color: var(--color-text);
-  border-bottom-left-radius: var(--radius-sm);
+  border-bottom-left-radius: var(--radius-xs);
 }
 
 .msgTime {
@@ -353,7 +354,6 @@
 .composer {
   flex-shrink: 0;
   padding-top: 8px;
-  border-top: 1px solid var(--color-border);
 }
 
 .composerRow {
@@ -368,11 +368,11 @@
   box-sizing: border-box;
   min-height: 44px;
   max-height: 120px;
-  padding: 11px 14px;
+  padding: 11px 16px;
   resize: none;
-  border: 1px solid var(--color-border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--color-surface) 72%, transparent);
+  background: var(--color-surface-2);
   color: var(--color-text);
   font-family: inherit;
   font-size: var(--fs-body);
@@ -383,12 +383,6 @@
 .textarea:focus {
   outline: none;
   border-color: var(--accent-1);
-}
-
-.textareaTall {
-  min-height: 96px;
-  max-height: none;
-  width: 100%;
 }
 
 .counter {
@@ -407,8 +401,8 @@
 .closedNotice {
   flex-shrink: 0;
   padding: 14px 12px;
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
   color: var(--color-text-muted);
   font-size: var(--fs-body);
   text-align: center;
@@ -427,7 +421,7 @@
   right: 0;
   z-index: 5;
   min-width: 160px;
-  padding: 4px;
+  padding: 6px;
   border-radius: var(--radius-md);
   background: var(--color-bg);
   border: 1px solid var(--color-border-soft);
@@ -440,7 +434,7 @@
   min-height: 44px;
   padding: 0 12px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--color-text);
   font-family: inherit;
@@ -453,39 +447,12 @@
 
 .menuItem:hover,
 .menuItem:focus-visible {
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   outline: none;
 }
 
 .menuItemDanger {
   color: var(--color-destructive);
-}
-
-/* ---- Dialog body copy ---------------------------------------------------- */
-
-.dialogText {
-  margin: 0 0 16px;
-  font-size: var(--fs-body);
-  line-height: 1.5;
-  color: var(--color-text-muted);
-}
-
-.dialogLabel {
-  display: block;
-  margin: 0 0 6px;
-  font-size: var(--fs-caption);
-  font-weight: var(--fw-semibold);
-  color: var(--color-text-muted);
-}
-
-.dialogActions {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.dialogActions > .btn {
-  flex: 1 1 0;
 }
 
 /* ---- Follow CTA (SNS-FOLLOW-1) -------------------------------------------- */

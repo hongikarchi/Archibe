@@ -27,7 +27,7 @@ export class VerifyRequiredError extends Error {
  * throws VerifyRequiredError. Otherwise returns without side effects, so the
  * caller's own catch block continues to handle/rethrow the original error.
  */
-function throwIfVerifyRequired(err: any) {
+export function throwIfVerifyRequired(err: any) {
   if (err?.status === 403 && err?.data?.detail === 'verify_required') {
     const reason = err?.data?.reason || 'board_limit_reached'
     window.dispatchEvent(new CustomEvent('archithon:verify-required', {
@@ -108,11 +108,10 @@ export async function generateReport(projectId, { regenerate = false, clientLike
     regenerate
       ? (ctx ? { regenerate: true, if_generation: ctx.basedOn, ...count } : { regenerate: true, ...count })
       : (count || undefined),
-  ))
-}
-
-export async function generateReportImage(projectId, { regenerate = false, timeoutMs }: { regenerate?: boolean, timeoutMs?: number } = {}) {
-  return callApi('POST', `/projects/${projectId}/report/generate-image/`, regenerate ? { regenerate: true } : undefined, true, timeoutMs)
+  ).catch(err => {
+    throwIfVerifyRequired(err)
+    throw err
+  }))
 }
 
 /**
@@ -180,24 +179,4 @@ export async function getBoardBuildings(buildingIds, { throwOnError = false } = 
     if (throwOnError) throw err
     return []
   }
-}
-
-/**
- * Fetch a board's persona report image.
- *
- * Split from the board list on purpose: Project.report_image is base64 TEXT
- * (~200KB each) and the profile's board page holds up to 50, so the list ships
- * a `report_image_url` pointer and each card resolves it lazily. Same split the
- * /people feed uses (see api/people.js getBoardReportImage).
- *
- * Returns { image_data, mime_type }, or null when the board has none / is not
- * visible to the caller (backend answers 404). Callers must treat null as "no
- * image" and fall back — do not retry.
- */
-export async function getProjectReportImage(projectId) {
-    try {
-        return await callApi('GET', `/projects/${projectId}/report-image/`)
-    } catch {
-        return null
-    }
 }

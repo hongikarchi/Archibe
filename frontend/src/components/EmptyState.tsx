@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import styles from './EmptyState.module.css'
+import btn from './Button.module.css'
 
 /**
  * EmptyState — shared "no data at all" pattern (DESIGN.md §8.9 tier 1: Empty
@@ -8,10 +9,8 @@ import styles from './EmptyState.module.css'
  * `icon`: an optional node (an SVG, `<BuildingIconEmpty/>`, etc).
  * `title`: `--fs-emphasis` (16) / `--fw-semibold`.
  * `body`: `--fs-body` (14), dim (`--color-text-dim`).
- * `actionLabel` + `onAction`: renders a flat-accent CTA button (DESIGN.md
- * §8.1 colors, radius `--radius-md`, 44px min-height) — the component OWNS
- * this button's style so every empty-state CTA across the app matches,
- * rather than each caller re-styling its own button.
+ * `actionLabel` + `onAction`: renders the shared primary button
+ * (Button.module.css `.cta`).
  *
  * `neutral`: persona-report variant — icon in a surface-2 circle, `hint` line,
  * pill CTA and an optional text button (`secondaryLabel` + `onSecondary`).
@@ -99,23 +98,7 @@ export default function EmptyState({
         </p>
       )}
       {actionLabel && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          style={{
-            marginTop: 4,
-            minHeight: 44,
-            padding: '0 24px',
-            borderRadius: 'var(--radius-md)',
-            border: 'none',
-            background: 'var(--accent-1-fill)',
-            color: '#fff',
-            fontSize: 'var(--fs-body)',
-            fontWeight: 'var(--fw-semibold)',
-            cursor: 'pointer',
-            fontFamily: 'inherit',
-          }}
-        >
+        <button type="button" className={btn.cta} onClick={onAction} style={{ marginTop: 4 }}>
           {actionLabel}
         </button>
       )}

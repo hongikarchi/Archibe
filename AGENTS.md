@@ -1,4 +1,4 @@
-# Make Web (archi-tinder) — shared instructions for every worker
+# Archibe (Make Web) — shared instructions for every worker
 
 This file is the **single shared rulebook** for humans, Claude Code and Codex.
 Codex reads it directly. Claude Code loads it through `CLAUDE.md` (`@AGENTS.md`),
@@ -10,8 +10,8 @@ Path-scoped conventions live next to the code they govern: `backend/AGENTS.md`,
 
 ## What this repo is
 
-React frontend + Django backend. The building corpus comes from a sibling repo
-(Make DB) via a read-only PostgreSQL database. The running code is the source of
+React frontend + Django backend. The building corpus comes from
+`building-data/` (Make DB) via a read-only PostgreSQL database. The running code is the source of
 truth for architecture and API surface — derive it by reading the code.
 
 | Need | Read |
@@ -52,7 +52,7 @@ GitHub Flow with a `develop` integration branch.
    via PR; `main` via a separate develop→main PR.
 4. **Never `--force`, `--force-with-lease`, `--no-verify`, `rebase -i`,
    `reset --hard` on shared branches.** The post-deploy force-reset of
-   `origin/develop` is suspended: it would drop the history of `pipeline/`.
+   `origin/develop` is suspended: it would drop the history of `building-data/`.
    What replaces it is an open decision, `docs/runbooks/deploy.md` §5.
 5. **PRs target `develop`.** `develop → main` is a deploy, needs a deploy keyword.
 6. **Once per clone:** `./tools/install-hooks.sh` (migration-numbering pre-push hook).
@@ -71,8 +71,8 @@ save the work on a new `feature/*` branch first. Never stage on a protected bran
 ## Working and publishing
 
 - Implement on a feature branch; review the diff and run the checks that match
-  the change (`tools/back-validate.sh`, `tools/front-validate.sh`, `make test-local`)
-  before committing. Never commit secrets (`.env*`, keys, tokens).
+  the change (`tools/back-validate.sh`, `tools/front-validate.sh`; backend tests:
+  `backend/AGENTS.md`) before committing. Never commit secrets (`.env*`, keys, tokens).
 - Commit messages: conventional-commit prefix (`feat|fix|refactor|chore|docs|test|security|perf(scope): …`),
   terse body, trailer kept exact. Korean subject text is fine.
 - **Publish gate.** After a commit the default is STOP. Push / PR open / merge need
@@ -142,28 +142,29 @@ tactical code → foundational correctness over polish.
 
 | Category | Location | Writer |
 |---|---|---|
-| Backlog, in-progress, done | GitHub Issues (+ a Project board once the admin adds the `project` token scope); history before 2026-10-07 in `docs/archive/task-done-2026-04-to-10.md` | the session via `gh`; PR `Closes #N` |
+| Backlog, in-progress, done | GitHub Issues (view-only board: https://github.com/users/hongikarchi/projects/1, rule in `Task.md`); history before 2026-10-07 in `docs/archive/task-done-2026-04-to-10.md` | the session via `gh`; PR `Closes #N` |
 | Algorithm reference (design intent) | `docs/algorithm.md` | admin / algorithm collaborator via PR; sessions append dated notes |
 | Hyperparameter table (generated) | `docs/algorithm-hyperparameters.md` via `tools/gen-hyperparams.py` | never hand-edited |
 | Execution plans (branches, delegation, PR sequence) | `.claude/plans/*.md` (Claude), archived on ship per its README | the session |
 | Design decision records (what/why, Korean, `Status:` line) | `docs/decisions/*.md` | admin + session via PR |
 | Operator runbooks | `docs/runbooks/*.md` | admin via PR |
 | Research outputs | `docs/research/` | the session |
-| Project dashboard (generated) | `project/dashboard.html` + `project/state.js` via `tools/gen-state.js` | never hand-edited |
 
 ## Structure
 
 ```
 frontend/     React 18 + Vite            → frontend/AGENTS.md
 backend/      Django 5.2 LTS + DRF + pgvector + LLM providers + social auth → backend/AGENTS.md
+building-data/ collects the buildings and loads their database (Make DB) → building-data/AGENTS.md
+deploy/       builds the AWS side and puts out releases → deploy/RUN.md
 web-testing/  Playwright E2E runner + dashboard → web-testing/AGENTS.md
-tools/        make targets + git/validation scripts
+tools/        make targets + git/validation scripts, git hooks
 docs/         runbooks, decision records, research, reference
 ```
 
 Production: AWS in Seoul, one server with the API and Redis, RDS PostgreSQL
 (`user_data` app DB + `archi_data` buildings DB), CloudFront + S3 (site, photos):
-`infra/aws/RUN.md`. Local development uses Neon branches.
+`deploy/RUN.md`. Local development uses Neon branches.
 Google login = auth-code flow (`VITE_GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`).
 
 ## Conventions summary
@@ -177,7 +178,7 @@ Google login = auth-code flow (`VITE_GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`)
   operator step: `make migrate-local`, production per the deploy runbook). Detail:
   `backend/AGENTS.md`.
 - **Both OSes**: Windows and macOS are supported. Run commands through `make`
-  (`make dev`, `make backend`, `make frontend`, `make test-local`); never hand-type
+  (`make dev`, `make backend`, `make frontend`); never hand-type
   `python3` (a Store stub on Windows).
 - **Language**: internal reasoning, docs, commits and PR text in English; replies
   to the user and user-facing copy in Korean unless asked otherwise.

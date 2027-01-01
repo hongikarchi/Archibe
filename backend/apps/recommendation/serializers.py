@@ -17,7 +17,7 @@ _MAX_BLOB_BYTES = 65536   # 64 KB total JSON size cap
 
 
 # Report-derived columns: visible to the board owner only. Structural fields
-# (name, liked_ids, visibility, reaction_count, user, report_image(_mime)) stay.
+# (name, liked_ids, visibility, reaction_count, user) stay.
 _REPORT_ONLY_FIELDS = ('final_report', 'analysis_report', 'axis_scores')
 # Internal final_report metadata never shown to non-owner viewers.
 _VIEWER_HIDDEN_REPORT_KEYS = ('source_signature', 'source_count', 'generation_id')
@@ -34,7 +34,8 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     `final_report` / `analysis_report` / `axis_scores` (_REPORT_ONLY_FIELDS) are
     OWNER-ONLY: non-owners (incl. anonymous) receive null for each and
-    `report_stale` is False. Structural fields and the report image stay public.
+    `report_stale` is False. `raw_query` (the owner's own search sentence) is
+    owner-only too. Structural fields stay public.
 
     `latest_session_meta` / `latest_session_id` are OWNER-ONLY fields.
     Non-owners (including anonymous callers) always receive null for both.
@@ -135,7 +136,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             # (e.g. ProjectDetailView, serializer unit tests).
             # Only id/created_at/like count are consumed -- never transfer the
             # 384-dim x N like_vectors blob. jsonb_array_length == len(like_vectors).
-            # SQLite (plain-pytest DB) has no jsonb_array_length: fetch the row.
+            # Any other database (plain pytest runs on SQLite) fetches the row.
             qs = obj.sessions.order_by('-created_at')
             if connection.vendor == 'postgresql':
                 row = (
@@ -180,7 +181,7 @@ class ProjectSerializer(serializers.ModelSerializer):
         }
 
     def to_representation(self, instance):
-        """Persona report text is OWNER-ONLY (the report IMAGE stays public).
+        """Persona report text and raw_query are OWNER-ONLY.
 
         For a non-owner (incl. anonymous) the report-derived fields are nulled
         on a shallow copy BEFORE serialising, so (a) the content never reaches
@@ -210,6 +211,8 @@ class ProjectSerializer(serializers.ModelSerializer):
                         }
                     continue
                 instance.__dict__[name] = None
+            # What the owner typed is never shown, shared report or not.
+            instance.__dict__['raw_query'] = None
         return super().to_representation(instance)
 
     def get_report_stale(self, obj):
@@ -235,8 +238,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             'final_report',
             'report_stale',
             'axis_scores',
-            'report_image',
-            'report_image_mime',
+            'persona_arch',
             'conversation_history',
             'is_temp',
             'latest_session_id',
@@ -252,8 +254,8 @@ class ProjectSerializer(serializers.ModelSerializer):
             'analysis_report',
             'final_report',
             'axis_scores',
-            'report_image',
-            'report_image_mime',
+            # Not owner-only: it says nothing beyond the public liked buildings.
+            'persona_arch',
             'raw_query',
             # conversation_history is read-only on ProjectSerializer (create path).
             # It is writable only via ProjectSelfUpdateSerializer (PATCH path).
@@ -294,43 +296,15 @@ class ProjectListSerializer(ProjectSerializer):
         ]
 
 
-_PUBLIC_LIST_EXCLUDE_FIELDS = _LIST_EXCLUDE_FIELDS | {'report_image', 'report_image_mime'}
-
-
-class PublicProjectListSerializer(ProjectListSerializer):
-    """UserProjectsListView variant — additionally excludes report_image(_mime).
-
-    BACK-PRIVACY-1: UserProjectsListView (GET /api/v1/users/<id>/projects/) is
-    AllowAny, so ProjectListSerializer's report_image/report_image_mime
-    (base64 TEXT, ~200KB each, up to 50/page) let anonymous callers bulk-
-    harvest taste-report images off public boards. Profile board thumbnails
-    already use a separate lazy pointer (accounts/views/profile.py
-    has_report_image + report_image_url; reports.py ProjectReportImageFetchView),
-    so nothing needs report_image inlined in this list response.
-
-    Do NOT use this for ProjectListCreateView's owner list (GET /projects/) —
-    App.jsx:929 login project-sync consumes report_image from that endpoint.
-    """
-
-    class Meta(ProjectListSerializer.Meta):
-        fields = [f for f in ProjectListSerializer.Meta.fields if f not in _PUBLIC_LIST_EXCLUDE_FIELDS]
-        read_only_fields = [
-            f for f in ProjectListSerializer.Meta.read_only_fields
-            if f not in _PUBLIC_LIST_EXCLUDE_FIELDS
-        ]
-
-
-_PATCH_RESPONSE_EXCLUDE_FIELDS = {
-    'analysis_report', 'conversation_history', 'report_image', 'report_image_mime',
-}
+_PATCH_RESPONSE_EXCLUDE_FIELDS = {'analysis_report', 'conversation_history'}
 
 
 class ProjectPatchResponseSerializer(ProjectSerializer):
     """PATCH /projects/{id}/ response variant -- drops the heavy blobs.
 
     No frontend caller reads the PATCH body (updateProject results are awaited
-    and discarded), and report_image (~270 KB base64) dominated latency of a
-    plain rename. Every other ProjectSerializer field is preserved.
+    and discarded), so the heavy columns are left out of a plain rename. Every
+    other ProjectSerializer field is preserved.
     """
 
     class Meta(ProjectSerializer.Meta):

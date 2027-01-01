@@ -3,10 +3,12 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import PersonaReportPage from '../components/PersonaReportPage.tsx'
 import type { PersonaReportState } from '../components/PersonaReportPage.tsx'
 import Toast from '../components/Toast.tsx'
+import BoardLikers from '../components/BoardLikers.tsx'
 import EditActionBar from './boardDetail/EditActionBar.tsx'
 import {
   ReportNotice, OwnerMeta, ViewerMeta, OwnerTools, ViewerTools, TitleEdit, EditGrid, DeleteFooter,
 } from './boardReport/BoardReportParts.tsx'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { getProjectRecommendations } from '../api/projects.ts'
 import { reportJobs } from '../hooks/useReportJobs.ts'
@@ -17,7 +19,8 @@ import { staleReason, countDistinctLiked } from '../utils/reportStale.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
 import { localizeReport } from '../utils/reportText.ts'
 import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
-import { shareBoardLink } from '../utils/shareBoard.ts'
+import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
+import { describePersonaArch } from '../utils/personaArch.ts'
 
 /* ── BoardReportPage ────────────────────────────────────────────────────── */
 // The merged board page for boards WITH a persona report (chosen by BoardRoute at
@@ -37,8 +40,9 @@ function cardId(card) {
   return card?.image_id || card?.canonical_bld_id || card?.building_id || ''
 }
 
-export default function BoardReportPage({ boardId, boardData, onResume, onLogout }) {
+export default function BoardReportPage({ boardId, boardData, onResume }) {
   const navigate = useNavigate()
+  const goBack = useGoBack('/people')
   const location = useLocation()
   const locationState = location.state
   const { t, language } = useTranslation()
@@ -47,6 +51,8 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
 
   const [localReport, setLocalReport] = useState(null)
   const [localAxisScores, setLocalAxisScores] = useState(null)
+  // undefined = nothing generated here; the fetched board's value counts.
+  const [localPersonaArch, setLocalPersonaArch] = useState<unknown>(undefined)
   const [genError, setGenError] = useState(false)
   const [recommendations, setRecommendations] = useState([])
   const genRef = useRef(false)
@@ -68,7 +74,8 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
 
   // localReport (auto-generated or regenerated) wins over the fetched board copy.
   const report = localReport || board?.final_report
-  const axisScores = localAxisScores || locationState?.axisScores || board?.axis_scores || null
+  const axisScores = localAxisScores || board?.axis_scores || locationState?.axisScores || null
+  const personaArch = localPersonaArch !== undefined ? localPersonaArch : board?.persona_arch
   // Auto-generate condition, computed once and reused for both the effect
   // guard AND the render branch below — avoids the first-paint flash.
   // isOwner gate: viewing someone else's board must never trigger a write.
@@ -88,6 +95,7 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
         if (data?.final_report) {
           setLocalReport(data.final_report)
           setLocalAxisScores(data.axis_scores || null)
+          setLocalPersonaArch(data.persona_arch ?? null)
         } else {
           console.error(`[reportPath:BoardReportPage.autoGenerate] project=${boardId} response had no final_report`)
           setGenError(true)
@@ -113,7 +121,7 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
     return () => { cancelled = true }
   }, [boardId, hasBoard])
 
-  // Owner-only image + report regeneration (viewers get no handlers, so no POST).
+  // Owner-only report regeneration (viewers get no handlers, so no POST).
   const regen = useRegeneration({
     projectId: boardId,
     enabled: isOwner,
@@ -121,6 +129,7 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
     onReportRegenerated: data => {
       setLocalReport(data.final_report)
       setLocalAxisScores(data.axis_scores || null)
+      setLocalPersonaArch(data.persona_arch ?? null)
       setRegenBaseline(deletedCountRef.current)
     },
   })
@@ -191,17 +200,18 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
   function handleBack() {
     if (isOwner) {
       navigate('/user/me', { replace: true, state: { profileRefresh: Date.now() } })
-    } else if (location.key !== 'default') {
-      navigate(-1)
     } else {
-      navigate('/people')
+      goBack()
     }
   }
 
   function handleShare() {
     shareBoardLink({
-      title: (edit.localName || board?.name || t('board.defaultName')) + (localized?.persona_type ? ` · ${localized.persona_type}` : ''),
-      text: localized?.one_liner || edit.localName || '',
+      ...shareContent({
+        name: edit.localName || board?.name, defaultName: t('board.defaultName'),
+        personaType: localized?.persona_type, aiMark: t('ai.shareMark'),
+        archSentence: describePersonaArch(personaArch, language),
+      }),
       onCopied: () => showToast(t('board.linkCopied')),
       onCopyFailed: () => showToast(t('board.copyFailed')),
     })
@@ -250,6 +260,16 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
 
   const canSaveName = edit.isEditMode && isNameDirty(edit.nameDraft, edit.localName || fallbackTitle)
 
+  const likers = boardId ? (
+    <BoardLikers
+      projectId={boardId}
+      reactionCount={reaction.reactionCount}
+      reacted={reaction.isReacted}
+      pending={reaction.isPending}
+      showCount={isOwner}
+    />
+  ) : null
+
   const ownerSlots = isOwner ? {
     metaSlot: (
       <OwnerMeta
@@ -274,14 +294,17 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
       />
     ) : null,
     actionsSlot: (
-      <OwnerTools
-        onResume={onResume ? () => onResume(board?.board_id) : null}
-        resumeDisabled={!board || edit.isEditMode}
-        isEditMode={edit.isEditMode}
-        editDisabled={!board || !!edit.busy}
-        onToggleEdit={edit.isEditMode ? edit.exitEditMode : edit.enterEditMode}
-        onShare={handleShare}
-      />
+      <>
+        <OwnerTools
+          onResume={onResume ? () => onResume(board?.board_id) : null}
+          resumeDisabled={!board || edit.isEditMode}
+          isEditMode={edit.isEditMode}
+          editDisabled={!board || !!edit.busy}
+          onToggleEdit={edit.isEditMode ? edit.exitEditMode : edit.enterEditMode}
+          onShare={handleShare}
+        />
+        {likers}
+      </>
     ),
     likedSlot: edit.isEditMode && likedBuildings.length > 0 ? (
       <EditGrid buildings={likedBuildings} selectedIds={edit.selectedIds} onToggleSelect={edit.handleToggleBuildingSelect} />
@@ -293,18 +316,22 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
         owner={board?.user}
         isPublic={isPublic}
         buildingCount={buildings.length}
+        reactionCount={reaction.reactionCount}
         onOpenOwner={() => { if (board?.user?.user_id) navigate(`/user/${board.user.user_id}`) }}
       />
     ),
     actionsSlot: (
-      <ViewerTools
-        isReacted={reaction.isReacted}
-        reactionCount={reaction.reactionCount}
-        pending={reaction.isPending}
-        error={reaction.error}
-        onToggleReaction={reaction.toggle}
-        onShare={handleShare}
-      />
+      <>
+        <ViewerTools
+          isReacted={reaction.isReacted}
+          reactionCount={reaction.reactionCount}
+          pending={reaction.isPending}
+          error={reaction.error}
+          onToggleReaction={reaction.toggle}
+          onShare={handleShare}
+        />
+        {likers}
+      </>
     ),
   }
 
@@ -312,19 +339,18 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
     <>
     <PersonaReportPage
       state={state}
-      onLogout={onLogout}
+      confirmRefresh={isOwner && edit.isEditMode && (canSaveName || edit.selectedIds.size > 0)}
+      // A remount would drop the page's hold on a generation / save in flight.
+      refreshDisabled={state === 'making' || regen.reportProps.regenerating || !!edit.busy || edit.visibilityPending}
       onBack={handleBack}
       backLabel={isOwner ? t('board.profile') : t('board.back')}
       onRetry={handleRetry}
       onProfile={() => navigate(isOwner ? '/user/me' : '/people')}
-      // Viewers never get a board id for the image job: Body's auto-start would POST.
-      boardId={isOwner ? boardId : null}
+      canSaveImage={isOwner}
       finalReport={report}
       axisScores={axisScores}
-      reportImage={board?.report_image || null}
-      reportImageMime={board?.report_image_mime || null}
+      personaArch={personaArch}
       meta={{
-        visibility: board?.visibility,
         buildingCount: buildings.length,
         reactionCount: reaction.reactionCount,
       }}
@@ -335,7 +361,6 @@ export default function BoardReportPage({ boardId, boardData, onResume, onLogout
       onOpenBuilding={handleOpenBuilding}
       topNotice={topNotice}
       {...ownerSlots}
-      {...regen.imageProps}
     />
     {regen.overlay}
     {!isOwner && <Toast message={viewerToast} />}

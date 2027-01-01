@@ -160,7 +160,7 @@ def has_want_tags(tags):
     return any(t.polarity != 'exclude' for t in scored_tags(tags))
 
 
-_SNAPSHOT_TTL = 1800        # seconds; same staleness as engine._RANDOM_POOL_TTL
+_SNAPSHOT_TTL = 1800        # seconds; same staleness as engine_pools._RANDOM_POOL_TTL
 _REFRESH_RETRY = 60          # after a refresh starts, earliest next attempt
 _REFRESH_STUCK = 600         # a refresh still running this long after that is given up on
 _MAX_TAG_SETS = 400          # year ranges are user-chosen, so the cache is bounded

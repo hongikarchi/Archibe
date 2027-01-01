@@ -95,20 +95,33 @@ def test_google_login_no_account_creates_account(api_client):
 
 
 @pytest.mark.django_db
-def test_google_login_invalid_token(api_client):
+def test_google_login_refused_by_userinfo(api_client):
     """Userinfo endpoint returning 401 causes login to fail with 401."""
-    mock_resp = MagicMock()
-    mock_resp.status_code = 401
-    mock_resp.text = 'Unauthorized'
+    token_resp = MagicMock(status_code=200)
+    token_resp.json.return_value = {'access_token': 'mock_at'}
 
-    with patch('apps.accounts.views.requests.get', return_value=mock_resp):
+    with patch('apps.accounts.views.requests.post', return_value=token_resp), \
+         patch('apps.accounts.views.requests.get', return_value=MagicMock(status_code=401)):
         response = api_client.post(
             '/api/v1/auth/social/google/',
-            {'access_token': 'invalid'},
+            {'code': 'mock_code'},
             format='json',
         )
 
     assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_google_login_takes_a_code_only(api_client):
+    with patch('apps.accounts.views.requests.get') as get:
+        response = api_client.post(
+            '/api/v1/auth/social/google/',
+            {'access_token': 'mock_at'},
+            format='json',
+        )
+
+    assert response.status_code == 400
+    get.assert_not_called()
 
 
 # -- Token Refresh -------------------------------------------------------------

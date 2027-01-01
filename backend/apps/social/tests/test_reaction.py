@@ -6,7 +6,7 @@ Coverage:
                                      private owner 201, nonexistent project 404
   TestReactionDelete         (4)  -- 204 + count decrement, not reacted 404,
                                      private non-owner 403, project 404
-  TestIsReactedInjection     (4)  -- anon (false), auth+reacted (true),
+  TestIsReactedInjection     (4)  -- anon (401), auth+reacted (true),
                                      auth+not-reacted (false), owner of private (true)
   TestReactionModel          (2)  -- unique_together enforced, str representation
   TestReactionEdgeCases      (4)  -- project cascade delete, user cascade (counter decrement),
@@ -46,6 +46,30 @@ def _reactors_url(project_id):
 
 def _project_url(project_id):
     return f'/api/v1/projects/{project_id}/'
+
+
+def _reactor(project, username, guest=False, opt_in=None):
+    """A new profile that has reacted to `project`."""
+    from django.contrib.auth.models import User
+    from apps.accounts.models import PersonalityProfile, UserProfile
+    from apps.social.models import Reaction
+    user = User.objects.create_user(username=username, password='testpass123')
+    profile = UserProfile.objects.create(user=user, display_name=username, is_guest=guest)
+    if opt_in is not None:
+        PersonalityProfile.objects.create(
+            user=profile, axis_1=0.1, axis_2=0.2, axis_3=0.3, axis_4=0.4, axis_5=0.5,
+            type_code='CLON', discovery_opt_in=opt_in,
+        )
+    Reaction.objects.create(user=profile, project=project)
+    return profile
+
+
+def _rows(response):
+    return {r['display_name']: r for r in response.json()['results']}
+
+
+def _state(row):
+    return (row['is_me'], row['is_following'], row['is_followed_by'], row['can_follow'])
 
 
 # ---------------------------------------------------------------------------
@@ -215,16 +239,13 @@ class TestReactionDelete:
 class TestIsReactedInjection:
 
     @pytest.mark.django_db
-    def test_is_reacted_false_for_unauthenticated(self, user_b, anon_client):
-        """GET /projects/{public}/ without auth → is_reacted: false."""
+    def test_detail_refused_for_unauthenticated(self, user_b, anon_client):
+        """GET /projects/{public}/ without auth → 401."""
         _, b_profile = user_b
         project = _make_public_project(b_profile)
 
         response = anon_client.get(_project_url(project.project_id))
-        assert response.status_code == 200
-        data = response.json()
-        assert 'is_reacted' in data
-        assert data['is_reacted'] is False
+        assert response.status_code == 401
 
     @pytest.mark.django_db
     def test_is_reacted_true_after_reacting(self, user_a, user_b, auth_client_a):
@@ -402,7 +423,8 @@ class TestReactorsList:
         response = auth_client_a.post(_react_url(project.project_id))
         assert response.status_code == 201
 
-        response = anon_client.get(_reactors_url(project.project_id))
+        assert anon_client.get(_reactors_url(project.project_id)).status_code == 401
+        response = auth_client_a.get(_reactors_url(project.project_id))
         assert response.status_code == 200
         data = response.json()
         assert len(data['results']) == 1
@@ -436,11 +458,166 @@ class TestReactorsList:
         assert response.json()['detail'] == 'Forbidden'
 
     @pytest.mark.django_db
-    def test_reactors_list_nonexistent_project_returns_404(self, anon_client):
+    def test_reactors_list_nonexistent_project_returns_404(self, auth_client_a):
         """GET reactors for a non-existent project UUID returns 404."""
         fake_id = '00000000-0000-0000-0000-000000000000'
-        response = anon_client.get(_reactors_url(fake_id))
+        response = auth_client_a.get(_reactors_url(fake_id))
         assert response.status_code == 404
+
+    @pytest.mark.django_db
+    def test_reactors_list_fields_and_follow_states(
+        self, user_a, user_b, auth_client_a, settings,
+    ):
+        """Each row carries the four flags; no per-row reason is revealed."""
+        from apps.social.models import UserFollow
+        settings.FOLLOW_ENABLED = True
+        _, a_profile = user_a
+        _, b_profile = user_b
+        project = _make_public_project(b_profile)
+        plain = _reactor(project, 'plain', opt_in=True)
+        followed = _reactor(project, 'followed')
+        follower = _reactor(project, 'follower')
+        mutual = _reactor(project, 'mutual')
+        _reactor(project, 'optout', opt_in=False)
+        _reactor(project, 'guest', guest=True)
+        for src, dst in [(a_profile, followed), (follower, a_profile),
+                         (a_profile, mutual), (mutual, a_profile)]:
+            UserFollow.objects.create(follower=src, following=dst)
+
+        response = auth_client_a.get(_reactors_url(project.project_id))
+        assert response.status_code == 200
+        assert 'reason' not in response.json()
+        rows = _rows(response)
+        assert set(rows['plain']) == {
+            'user_id', 'display_name', 'handle', 'avatar_url',
+            'is_me', 'is_following', 'is_followed_by', 'can_follow',
+        }
+        assert rows['plain']['user_id'] == plain.user_id
+        assert {name: _state(row) for name, row in rows.items()} == {
+            'plain': (False, False, False, True),
+            'followed': (False, True, False, True),
+            'follower': (False, False, True, True),
+            'mutual': (False, True, True, True),
+            'optout': (False, False, False, False),
+            'guest': (False, False, False, False),
+        }
+
+    @pytest.mark.django_db
+    def test_reactors_list_marks_requester(self, user_a, user_b, auth_client_a, settings):
+        from apps.social.models import Reaction
+        settings.FOLLOW_ENABLED = True
+        _, a_profile = user_a
+        _, b_profile = user_b
+        project = _make_public_project(b_profile)
+        Reaction.objects.create(user=a_profile, project=project)
+
+        response = auth_client_a.get(_reactors_url(project.project_id))
+        assert _state(response.json()['results'][0]) == (True, False, False, False)
+
+    @pytest.mark.django_db
+    def test_reactors_list_guest_requester_gets_reason(
+        self, user_a, user_b, auth_client_a, settings,
+    ):
+        from apps.accounts.models import UserProfile
+        settings.FOLLOW_ENABLED = True
+        _, a_profile = user_a
+        _, b_profile = user_b
+        project = _make_public_project(b_profile)
+        _reactor(project, 'plain')
+        UserProfile.objects.filter(pk=a_profile.pk).update(is_guest=True)
+
+        response = auth_client_a.get(_reactors_url(project.project_id))
+        assert response.json()['reason'] == 'verify_required'
+        assert _state(response.json()['results'][0]) == (False, False, False, False)
+
+    @pytest.mark.django_db
+    def test_reactors_list_follow_flag_off(self, user_a, user_b, auth_client_a, settings):
+        from apps.accounts.models import UserProfile
+        from apps.social.models import UserFollow
+        settings.FOLLOW_ENABLED = False
+        _, a_profile = user_a
+        _, b_profile = user_b
+        project = _make_public_project(b_profile)
+        other = _reactor(project, 'other')
+        UserFollow.objects.create(follower=a_profile, following=other)
+        UserFollow.objects.create(follower=other, following=a_profile)
+        UserProfile.objects.filter(pk=a_profile.pk).update(is_guest=True)
+
+        response = auth_client_a.get(_reactors_url(project.project_id))
+        assert 'reason' not in response.json()
+        assert _state(response.json()['results'][0]) == (False, False, False, False)
+
+    @pytest.mark.django_db
+    def test_reactors_list_hides_blocked_both_directions(
+        self, user_a, user_b, auth_client_a,
+    ):
+        """Either block direction removes the row and counts; the counter is untouched."""
+        from apps.messaging.models import Block
+        _, a_profile = user_a
+        _, b_profile = user_b
+        project = _make_public_project(b_profile)
+        _reactor(project, 'visible')
+        Block.objects.create(blocker=a_profile, blocked=_reactor(project, 'iblocked'))
+        Block.objects.create(blocker=_reactor(project, 'blockedme'), blocked=a_profile)
+
+        response = auth_client_a.get(_reactors_url(project.project_id) + '?page_size=1')
+        data = response.json()
+        assert set(_rows(response)) == {'visible'}
+        assert data['total'] == 1
+        assert data['has_more'] is False
+        project.refresh_from_db()
+        assert project.reaction_count == 3
+
+    @pytest.mark.django_db
+    def test_reactors_list_ordered_by_this_boards_like_and_paginated(
+        self, user_a, user_b, auth_client_a,
+    ):
+        """Likes on other boards neither duplicate a person nor affect the order."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.social.models import Reaction
+        _, b_profile = user_b
+        project = _make_public_project(b_profile)
+        other_board = _make_public_project(b_profile)
+        now = timezone.now()
+        people = [_reactor(project, name) for name in ('oldest', 'middle', 'newest')]
+        for age, person in zip((3, 2, 1), people):
+            Reaction.objects.filter(user=person, project=project).update(
+                created_at=now - timedelta(days=age),
+            )
+        # 'oldest' liked a second board most recently of all.
+        Reaction.objects.create(user=people[0], project=other_board)
+
+        url = _reactors_url(project.project_id)
+        first = auth_client_a.get(url + '?page_size=2').json()
+        second = auth_client_a.get(url + '?page_size=2&page=2').json()
+        assert [r['display_name'] for r in first['results']] == ['newest', 'middle']
+        assert [r['display_name'] for r in second['results']] == ['oldest']
+        assert (first['total'], first['has_more']) == (3, True)
+        assert (second['total'], second['has_more']) == (3, False)
+
+    @pytest.mark.django_db
+    def test_reactors_list_query_count_is_constant(
+        self, user_a, user_b, auth_client_a, settings,
+    ):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        settings.FOLLOW_ENABLED = True
+        _, b_profile = user_b
+        project = _make_public_project(b_profile)
+        url = _reactors_url(project.project_id)
+
+        def count():
+            with CaptureQueriesContext(connection) as ctx:
+                assert auth_client_a.get(url).status_code == 200
+            return len(ctx.captured_queries)
+
+        _reactor(project, 'r0', opt_in=True)
+        count()  # the first request also loads and caches the requester's user
+        with_one = count()
+        for i in range(1, 6):
+            _reactor(project, f'r{i}', opt_in=bool(i % 2), guest=i == 5)
+        assert count() == with_one
 
 
 # ---------------------------------------------------------------------------
@@ -448,6 +625,22 @@ class TestReactorsList:
 # ---------------------------------------------------------------------------
 
 class TestReactionThrottle:
+
+    def test_reactors_read_throttle_configured(self):
+        from apps.social.throttling import ReactorsReadThrottle
+        from apps.social.views import ProjectReactorsListView
+
+        assert ReactorsReadThrottle in ProjectReactorsListView.throttle_classes
+        assert (ReactorsReadThrottle.scope, ReactorsReadThrottle.rate) == ('reactors_read', '120/min')
+
+    @pytest.mark.django_db
+    def test_reactors_list_requester_without_profile(self, user_b, db):
+        from django.contrib.auth.models import User
+        from rest_framework.test import APIClient
+        client = APIClient()
+        client.force_authenticate(User.objects.create_user('no-profile'))
+        project = _make_public_project(user_b[1])
+        assert client.get(_reactors_url(project.project_id)).status_code == 200
 
     def test_reaction_write_throttle_configured(self):
         """ReactionView uses ReactionWriteThrottle; scope registered in settings."""

@@ -28,38 +28,22 @@
   }
 }
 
-.btn {
+.wrap .btn {
   pointer-events: auto;
   width: 100%;
   box-sizing: border-box;
+  /* 44, not 50: the pages reserve 52px for this button and its gap. */
   min-height: 44px;
   padding: 0 8px;
   white-space: nowrap;
-  border: none;
-  border-radius: var(--radius-pill);
-  background: var(--color-text);
-  color: var(--color-bg);
-  font-family: inherit;
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
-  transition: opacity var(--motion-fast) var(--motion-ease);
 }
 
 .spinner {
   display: inline-block;
-  vertical-align: middle;
   width: 14px;
   height: 14px;
-  margin-right: 8px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 2px solid color-mix(in srgb, var(--color-bg) 40%, transparent);
-  border-top-color: var(--color-bg);
-}
-
-.btn:disabled {
-  cursor: default;
-  opacity: 0.6;
+  border: 2px solid color-mix(in srgb, #fff 40%, transparent);
+  border-top-color: #fff;
 }

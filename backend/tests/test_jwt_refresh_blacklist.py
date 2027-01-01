@@ -4,7 +4,7 @@ test_jwt_refresh_blacklist.py -- JWT refresh blacklist regression tests.
 Verifies that the custom TokenRefreshView blacklists the consumed refresh token
 before issuing a rotated replacement, preventing replay attacks.
 
-Uses real JWT issuance via rest_framework_simplejwt (in-memory SQLite DB with
+Uses real JWT issuance via rest_framework_simplejwt (test database with
 token_blacklist app migrations applied by pytest-django).
 """
 import pytest

@@ -1,0 +1,180 @@
+/*
+ * PublicProfilePage.module.css — logged-out profile (DESIGN.md §8.16). The accent
+ * panel is its own row, pulled over the end of the scroller by the height of its
+ * round corners, so the last board always scrolls clear of it.
+ */
+.page {
+  display: flex;
+  flex-direction: column;
+  height: var(--page-height);
+  background: var(--color-bg);
+  word-break: keep-all;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  margin-bottom: -36px;
+  padding-bottom: 52px;
+  overflow-y: auto;
+}
+
+.column {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.header {
+  position: relative;
+  height: 76px;
+}
+
+.header > .login {
+  position: absolute;
+  top: 16px;
+  right: -4px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: var(--fs-body);
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.photo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+}
+
+.name {
+  max-width: 100%;
+  margin: 10px 0 0;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 38px;
+}
+
+.role {
+  margin: 0;
+  font-size: var(--fs-emphasis);
+  line-height: 24px;
+}
+
+.type {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+  line-height: 21px;
+}
+
+.heading {
+  margin: 20px 0 10px;
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-bold);
+  line-height: 26px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.identity + .grid {
+  margin-top: 20px;
+}
+
+.message {
+  margin: 32px 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+  text-align: center;
+}
+
+.more {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+}
+
+/* White and ink on the accent, in every theme (§8.1). */
+.panel {
+  --panel-white: #FFFFFF;
+  --panel-ink: #0B0C0E;
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 20px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--accent-1-fill);
+  color: var(--panel-white);
+}
+
+.panelInner {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pitch {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.panelArch {
+  flex: none;
+}
+
+.pitchTitle {
+  margin: 0;
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-bold);
+  line-height: 26px;
+}
+
+.pitchBody {
+  margin: 2px 0 0;
+  font-size: var(--fs-body);
+  line-height: 21px;
+}
+
+.cta {
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--panel-white);
+  color: var(--panel-ink);
+  font-family: inherit;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+}
+
+.cta:focus-visible {
+  outline: 2px solid var(--panel-white);
+  outline-offset: 3px;
+}

@@ -21,16 +21,19 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 
 from ..authentication import invalidate_user_cache
+from ..consent import consent_error, record_consent
 from ..identity import ensure_unified_identity, suggest_handle as _suggest_handle
 from ..models import UserProfile, SocialAccount
 from ..serializers import (
     UserSerializer, validate_handle_value,
 )
-from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError as DRFValidationError
+from ..storage import own_avatar
 from ..throttling import (
     GuestLoginThrottle, GuestPromoteThrottle,
     RegisterThrottle, PasswordLoginThrottle, LinkEmailThrottle,
     SetPasswordThrottle, CheckHandleThrottle,
+    GoogleLoginThrottle, KakaoLoginThrottle, NaverLoginThrottle, TokenRefreshThrottle,
 )
 from apps.notifications.services import notify_security, record_device_and_maybe_notify
 
@@ -52,10 +55,13 @@ logger = logging.getLogger('apps.accounts')
 #   - new account creation: email stored ONLY when email_verified=True
 #     (unverified address stored → reverse-takeover: a later verified login
 #      for that address matches the attacker's account)
+#   - an address that belongs to a staff account: only Google links to it; any
+#     other provider gets 403 `use_google`, with no link and no new account
 #
 # Per-provider status:
 #   Google → `email_verified` boolean in /oauth2/v3/userinfo (reliable)
-#   Kakao  → `kakao_account.is_email_verified` (may be absent → default False)
+#   Kakao  → `kakao_account.is_email_verified` AND `is_email_valid` (false = the
+#            address expired, another Kakao account uses it); absent → False
 #   Naver  → no verified field in /nid/me → always False (conservative)
 # ---------------------------------------------------------------------------
 
@@ -178,6 +184,14 @@ def _create_social_user(provider, provider_id, email, display_name, avatar_url,
     return profile
 
 
+def _require_google_for_staff(provider, email, email_verified):
+    """Answer 403 `use_google` when a non-Google login brings a staff account's address."""
+    if provider == 'google' or not (email and email_verified):
+        return
+    if User.objects.filter(email__iexact=email, is_staff=True).exists():
+        raise PermissionDenied('use_google')
+
+
 def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
                         email_verified=False):
     """Find, link, or CREATE the UserProfile for a social login (never None).
@@ -192,6 +206,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
 
     Branch (i)  - existing SocialAccount: always safe.
     Branch (ii) - email match: runs ONLY when email AND email_verified=True.
+                  A staff account's address: Google only, else PermissionDenied.
     Branch (iii)- create new user + profile + SocialAccount (atomic; one retry
                   with a fresh handle suggestion on IntegrityError).
     """
@@ -200,13 +215,14 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
     if social:
         profile = social.user
         # display_name is the user-owned unified ID (== handle): never overwrite.
-        # avatar_url is provider-managed and safe to sync.
-        if avatar_url:
+        # A provider picture is safe to sync; an uploaded one is the user's choice.
+        if avatar_url and not own_avatar(profile.avatar_url):
             profile.avatar_url = avatar_url
             profile.save(update_fields=['avatar_url'])
         return profile
 
     # (ii) email-match account linking - ONLY when provider confirms email ownership
+    _require_google_for_staff(provider, email, email_verified)
     profile = None
     if email and email_verified:
         existing_user = User.objects.filter(email=email).first()
@@ -214,7 +230,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
             profile = getattr(existing_user, 'profile', None)
 
     if profile is not None:
-        if avatar_url:
+        if avatar_url and not own_avatar(profile.avatar_url):
             profile.avatar_url = avatar_url
             profile.save(update_fields=['avatar_url'])
         SocialAccount.objects.get_or_create(
@@ -236,6 +252,7 @@ def _get_or_create_user(provider, provider_id, email, display_name, avatar_url,
         ).first()
         if social:
             return social.user
+        _require_google_for_staff(provider, email, email_verified)
         return _create_social_user(
             provider, provider_id, email, display_name, avatar_url, email_verified,
         )
@@ -458,7 +475,9 @@ class GuestPromoteView(APIView):
                     guest_profile,
                     guest_profile.display_name or google_data['display_name'],
                 )
-                guest_profile.avatar_url = google_data.get('avatar_url', '') or guest_profile.avatar_url
+                if not own_avatar(guest_profile.avatar_url):
+                    guest_profile.avatar_url = (
+                        google_data.get('avatar_url', '') or guest_profile.avatar_url)
                 guest_profile.save(
                     update_fields=['is_guest', 'handle', 'display_name', 'avatar_url']
                 )
@@ -502,51 +521,19 @@ class GuestPromoteView(APIView):
 class GoogleLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [GoogleLoginThrottle]
 
     def post(self, request):
-        access_token = request.data.get('access_token')
         code = request.data.get('code')
-
-        if code and not access_token:
-            try:
-                info = _exchange_google_code(code)
-            except ValueError as exc:
-                logger.warning('Google code exchange failed: %s', exc)
-                return Response(
-                    {'detail': 'Google token exchange failed'},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-        elif access_token:
-            try:
-                resp = requests.get(
-                    'https://www.googleapis.com/oauth2/v3/userinfo',
-                    headers={'Authorization': f'Bearer {access_token}'},
-                    timeout=10,
-                )
-            except requests.RequestException as exc:
-                logger.error('Google userinfo network error: %s', exc)
-                return Response(
-                    {'detail': 'Google network error'},
-                    status=status.HTTP_502_BAD_GATEWAY,
-                )
-            if resp.status_code != 200:
-                logger.warning('Google userinfo failed: status=%d', resp.status_code)
-                return Response(
-                    {'detail': 'Failed to validate Google token'},
-                    status=status.HTTP_401_UNAUTHORIZED,
-                )
-            raw = resp.json()
-            info = {
-                'provider_id':    raw['sub'],
-                'email':          raw.get('email', ''),
-                'display_name':   raw.get('name', ''),
-                'avatar_url':     raw.get('picture', ''),
-                'email_verified': bool(raw.get('email_verified', False)),
-            }
-        else:
+        if not code:
+            return Response({'detail': 'code required'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            info = _exchange_google_code(code)
+        except ValueError as exc:
+            logger.warning('Google code exchange failed: %s', exc)
             return Response(
-                {'detail': 'access_token or code required'},
-                status=status.HTTP_400_BAD_REQUEST,
+                {'detail': 'Google token exchange failed'},
+                status=status.HTTP_401_UNAUTHORIZED,
             )
 
         # SECURITY: email_verified gates email linking / storage.
@@ -622,8 +609,11 @@ def _exchange_kakao_code(code, redirect_uri):
     return {
         'provider_id':    str(info['id']),
         'email':          account.get('email') or '',
-        # SECURITY: default False so unverified addresses never link/store.
-        'email_verified': bool(account.get('is_email_verified', False)),
+        # SECURITY: both must be true; an absent field counts as false.
+        'email_verified': (
+            account.get('is_email_verified') is True
+            and account.get('is_email_valid') is True
+        ),
         'display_name':   profile.get('nickname') or props.get('nickname') or '',
         'avatar_url':     profile.get('profile_image_url') or '',
     }
@@ -632,6 +622,7 @@ def _exchange_kakao_code(code, redirect_uri):
 class KakaoLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [KakaoLoginThrottle]
 
     def post(self, request):
         code = request.data.get('code')
@@ -678,8 +669,9 @@ class OnboardingView(APIView):
         if profile.consent_accepted_at is not None:
             return Response({'detail': 'already_onboarded'}, status=status.HTTP_409_CONFLICT)
         data = request.data
-        if data.get('consent_accepted') is not True:
-            return Response({'detail': 'consent_required'}, status=status.HTTP_400_BAD_REQUEST)
+        error = consent_error(data)
+        if error:
+            return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
         role = data.get('onboarding_role')
         if role not in VALID_ONBOARDING_ROLES:
             return Response({'detail': 'role_invalid'}, status=status.HTTP_400_BAD_REQUEST)
@@ -698,19 +690,20 @@ class OnboardingView(APIView):
                 {'detail': 'handle_invalid', 'message': msg},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        policy_version = data.get('consent_policy_version', '1.0')
-        if not isinstance(policy_version, str) or not policy_version or len(policy_version) > 10:
-            policy_version = '1.0'
-
-        profile.handle = validated
-        profile.display_name = validated
-        profile.affiliation = _clean_guest_optional_text(data.get('affiliation'), 100)
-        profile.onboarding_role = role
-        profile.consent_accepted_at = timezone.now()
-        profile.consent_policy_version = policy_version
         try:
             with transaction.atomic():
+                # Re-read under a lock: of two concurrent requests only one onboards.
+                profile = UserProfile.objects.select_for_update(no_key=True).get(pk=profile.pk)
+                if profile.consent_accepted_at is not None:
+                    return Response({'detail': 'already_onboarded'}, status=status.HTTP_409_CONFLICT)
+                profile.handle = validated
+                profile.display_name = validated
+                profile.affiliation = _clean_guest_optional_text(data.get('affiliation'), 100)
+                profile.onboarding_role = role
+                profile.consent_accepted_at = timezone.now()
+                profile.consent_policy_version = settings.CONSENT_POLICY_VERSION
                 profile.save()
+                record_consent(profile)
         except IntegrityError:
             return Response(
                 {'detail': 'handle_invalid', 'message': 'ID already taken.'},
@@ -725,43 +718,11 @@ class OnboardingView(APIView):
 class NaverLoginView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on login endpoints
+    throttle_classes = [NaverLoginThrottle]
 
     def post(self, request):
-        access_token = request.data.get('access_token')
-        if not access_token:
-            return Response({'detail': 'access_token required'}, status=status.HTTP_400_BAD_REQUEST)
-
-        resp = requests.get(
-            'https://openapi.naver.com/v1/nid/me',
-            headers={'Authorization': f'Bearer {access_token}'},
-            timeout=10,
-        )
-        if resp.status_code != 200:
-            return Response({'detail': 'Invalid Naver token'}, status=status.HTTP_401_UNAUTHORIZED)
-
-        info = resp.json().get('response', {})
-        if not info.get('id'):
-            return Response({'detail': 'Invalid Naver response'}, status=status.HTTP_401_UNAUTHORIZED)
-        # SECURITY: Naver's /nid/me API exposes no email-verified field.
-        # We conservatively treat ALL Naver emails as unverified (email_verified=False)
-        # so they never trigger account-linking.  The email is also not stored on
-        # the new account to prevent the reverse-takeover vector.
-        profile = _get_or_create_user(
-            provider='naver',
-            provider_id=info['id'],
-            email=info.get('email'),
-            display_name=info.get('name') or info.get('nickname'),
-            avatar_url=info.get('profile_image'),
-            email_verified=False,
-        )
-        # LOGIN-ONBOARD-1: social login no longer creates accounts.
-        if profile is None:
-            return Response(
-                {'detail': 'signup_required', 'reason': 'no_account'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
-        logger.info('Naver login: user=%s', profile.pk)
-        return Response(_make_token_response(profile))
+        """Naver sign-in is off: no page offers it."""
+        return Response(status=status.HTTP_404_NOT_FOUND)
 
 
 # -- Dev Login (automated testing only) ------------------------------------
@@ -1165,7 +1126,7 @@ class LinkEmailView(APIView):
             profile.save(update_fields=['email_verified_at', 'is_guest'])
 
         invalidate_user_cache(user.id)
-        logger.info('LinkEmailView: email linked profile=%s email=%s', profile.pk, email)
+        logger.info('LinkEmailView: email linked profile=%s', profile.pk)
         return Response(UserSerializer(profile).data, status=status.HTTP_200_OK)
 
 
@@ -1222,6 +1183,7 @@ class CheckHandleView(APIView):
 class TokenRefreshView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []  # Don't validate existing tokens on token refresh
+    throttle_classes = [TokenRefreshThrottle]
 
     def post(self, request):
         refresh_token = request.data.get('refresh')
@@ -1229,8 +1191,15 @@ class TokenRefreshView(APIView):
             return Response({'detail': 'refresh required'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             refresh = RefreshToken(refresh_token)
-            data = {'access': str(refresh.access_token)}
             user_id_from_refresh = refresh.get(api_settings.USER_ID_CLAIM)
+            # A deleted or deactivated user gets no new tokens. Asked before
+            # blacklist(), which would otherwise record the token again.
+            if user_id_from_refresh is None or not User.objects.filter(
+                **{api_settings.USER_ID_FIELD: user_id_from_refresh}, is_active=True,
+            ).exists():
+                return Response({'detail': 'Invalid or expired token'},
+                                status=status.HTTP_401_UNAUTHORIZED)
+            data = {'access': str(refresh.access_token)}
             if settings.SIMPLE_JWT.get('ROTATE_REFRESH_TOKENS'):
                 if settings.SIMPLE_JWT.get('BLACKLIST_AFTER_ROTATION'):
                     try:
@@ -1243,6 +1212,7 @@ class TokenRefreshView(APIView):
                 refresh.set_jti()
                 refresh.set_exp()
                 refresh.set_iat()
+                refresh.outstand()  # recorded, so that a password change ends it too
                 data['refresh'] = str(refresh)
             return Response(data)
         except TokenError:

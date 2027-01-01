@@ -365,39 +365,6 @@ class TestCacheEvictionOnReportGenerate:
         assert resp.status_code == 200, f'Expected 200, got {resp.status_code}: {resp.json()}'
         assert _cache_is_evicted(user_profile.id), '/projects/ cache must be evicted after persona report generate'
 
-    # -----------------------------------------------------------------------
-    # Fix-loop fix 1b: report image generate evicts /projects/ cache
-    # -----------------------------------------------------------------------
-    def test_cache_evicted_on_report_image_generate(self, auth_client, user_profile):
-        """POST report image generate → cache key deleted after project.save()."""
-        from unittest.mock import patch as _patch
-
-        project = Project.objects.create(
-            user=user_profile,
-            name='Image Cache Test',
-            filters={},
-            liked_ids=[{'id': 'B00001', 'intensity': 1.0}],
-            final_report='Existing persona report text',
-        )
-        _seed_projects_cache(user_profile.id)
-        assert not _cache_is_evicted(user_profile.id), 'Precondition: cache must be populated'
-
-        with _patch(
-            'apps.recommendation.views.reports.services.generate_persona_image',
-            return_value={
-                'image_data': 'base64encodeddata==',
-                'mime_type': 'image/png',
-                'prompt': 'fake prompt',
-            },
-        ):
-            resp = auth_client.post(
-                f'/api/v1/projects/{project.project_id}/report/generate-image/',
-                format='json',
-            )
-
-        assert resp.status_code == 200, f'Expected 200, got {resp.status_code}: {resp.json()}'
-        assert _cache_is_evicted(user_profile.id), '/projects/ cache must be evicted after report image generate'
-
 
 @pytest.mark.django_db
 class TestSessionInsertAtomicity:

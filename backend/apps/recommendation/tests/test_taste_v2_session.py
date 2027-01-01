@@ -1,15 +1,16 @@
 """Taste-start step 3-2: taste_v2 session create / resume.
 
-Postgres-backed (django_db): run with `make test-local`. The buildings DB is
-never touched -- matching.* and the engine lookups are mocked.
+The buildings DB is never touched -- matching.* and the engine lookups are mocked.
 """
 from unittest import mock
 
 import numpy as np
 import pytest
 
+import apps.recommendation.views  # noqa: F401 -- load views first (services<->views import order)
 from apps.recommendation import engine
 from apps.recommendation.models import AnalysisSession, Project
+from apps.recommendation.services import session_service
 from apps.recommendation.taste_start import matching, session_pool, session_selector
 from apps.recommendation.taste_start.recognizer import make_tag
 
@@ -128,6 +129,14 @@ class TestCreateV2:
         assert r2.json()['session_id'] == r1.json()['session_id']
         assert AnalysisSession.objects.count() == 1 and Project.objects.count() == 1
 
+    def test_used_session_not_returned_by_dedupe(self, auth_client, user_profile, env):
+        r1 = auth_client.post(URL, payload(), format='json')
+        old = AnalysisSession.objects.get(session_id=r1.json()['session_id'])
+        old.swipes.create(canonical_bld_id=old.initial_batch[0], action='dislike', idempotency_key='k')
+        r2 = auth_client.post(URL, payload(), format='json')
+        assert r2.status_code == 201
+        assert r2.json()['session_id'] != r1.json()['session_id']
+
     def test_different_start_ids_not_deduped(self, auth_client, user_profile, env):
         auth_client.post(URL, payload(), format='json')
         r2 = auth_client.post(URL, payload(start_ids=VALID[3:6]), format='json')
@@ -150,6 +159,17 @@ class TestCreateV2:
         assert proj.filters['style'] == 'Minimalist'            # legacy keys kept
         assert [t['axis'] for t in proj.filters['taste_tags']] == ['country', 'material']
         assert proj.name == 'Old board'
+
+    def test_exclude_ids_stored_on_session_but_not_in_start_event(
+            self, auth_client, user_profile, env):
+        with mock.patch.object(session_service.event_log, 'emit_event_batch') as emit:
+            resp = auth_client.post(URL, payload(exclude_ids=[VALID[13]]), format='json')
+        assert resp.status_code == 201
+        s = AnalysisSession.objects.get(session_id=resp.json()['session_id'])
+        assert s.original_filters['exclude_ids'] == [VALID[13]]
+        start = emit.call_args.args[0][0]
+        assert start['event_type'] == 'session_start'
+        assert start['filters'] == {'selector': 'taste_v2', 'taste_tags': TAG_DICTS}
 
     def test_existing_session_resumed_without_force_new(self, auth_client, user_profile, env):
         r1 = auth_client.post(URL, payload(), format='json')
@@ -225,16 +245,14 @@ class TestCreateV2:
         assert resp.status_code == 404
         assert Project.objects.count() == 0
 
-    def test_legacy_create_does_not_use_hyde_or_relaxation(self, auth_client, user_profile, env):
+    def test_legacy_create_does_not_use_relaxation(self, auth_client, user_profile, env):
         diverse = [card(b) for b in VALID[:3]]
         with mock.patch.object(engine, 'get_diverse_random', return_value=diverse), \
-                mock.patch.object(engine, 'create_pool_with_relaxation') as relax, \
-                mock.patch('apps.recommendation.services.embed_visual_description') as hyde:
+                mock.patch.object(engine, 'create_pool_with_relaxation') as relax:
             resp = auth_client.post(
                 URL, {'filters': {}, 'visual_description': 'a glass pavilion'}, format='json')
         assert resp.status_code == 201
         relax.assert_not_called()
-        hyde.assert_not_called()
 
 
 @pytest.mark.django_db

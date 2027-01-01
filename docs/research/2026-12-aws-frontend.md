@@ -3,7 +3,7 @@
 **Date** 2026-12-25 · **Branch** `feature/claude-aws-frontend` (local only), on top of `feature/claude-aws-image`
 
 Verdict: the site of `main` works behind a stand-in for CloudFront and S3 without a change. No commit touches
-`frontend/`, so `SITE_BRANCH` in `infra/aws/archi.sh` stays as it is. Nothing found here stops the switch. Six points
+`frontend/`, so `SITE_BRANCH` in `deploy/archi.sh` stays as it is. Nothing found here stops the switch. Six points
 need a person (table below), two of them before the switch.
 
 Everything ran on one PC with made-up data and made-up OpenAI/Gemini answers.

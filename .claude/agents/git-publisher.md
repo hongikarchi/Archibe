@@ -117,7 +117,7 @@ Operator runbook with preconditions, migration ordering and env ops:
    open, neither reset `develop` nor merge `main` into it on your own.
 5. **Local sync**: pull main + develop, `git fetch --prune`. Stash around
    checkouts if the tree is dirty. The merge deploys nothing: the operator runs
-   the release commands of the runbook (§3). You never run `infra/aws/archi.sh`.
+   the release commands of the runbook (§3). You never run `deploy/archi.sh`.
 6. **Migrations (report, never run)**: if
    `git diff <pre-deploy-main> origin/main --name-only -- 'backend/**/migrations/*.py'`
    is non-empty, list those files in your report, flag destructive ops

@@ -8,6 +8,8 @@ views.py -- apps/contests
   POST   /api/v1/contests/<id>/interest/       -- 201 new / 200 existing {interest_count, interested}
   DELETE /api/v1/contests/<id>/interest/       -- 204 (idempotent)
 
+  GET    /api/v1/contests/<id>/interested/     -- discoverable people interested (cap 50)
+
 Design record: docs/decisions/2026-10-09-contest-real-data.md (§4-2).
 """
 from django.db.models import BooleanField, Exists, OuterRef, Value
@@ -20,12 +22,14 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsVerifiedUser
+from apps.messaging.services import blocked_profile_ids
 
 from .models import Contest, ContestInterest
 from .serializers import ContestSerializer
 
 _LIST_CAP = 100
 _CLOSED_CAP = 50
+_INTERESTED_CAP = 50
 
 
 def _with_interested(qs, user):
@@ -110,3 +114,52 @@ class ContestInterestView(APIView):
         for interest in ContestInterest.objects.filter(user=profile, contest=contest):
             interest.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ContestInterestedThrottle(UserRateThrottle):
+    scope = 'contest_interested'
+    rate = '60/min'  # pinned here, not in DEFAULT_THROTTLE_RATES
+
+
+class ContestInterestedView(APIView):
+    """GET /api/v1/contests/<id>/interested/ -- who is interested (D10, §4-2).
+
+    Only people who left discovery on, have an active account and are not
+    blocked either way. Newest interest first. The requester is left out.
+    """
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ContestInterestedThrottle]
+
+    def get(self, request, pk):
+        profile = getattr(request.user, 'profile', None)
+        if profile is None:
+            return Response({'detail': 'Profile not found.'}, status=status.HTTP_403_FORBIDDEN)
+        contest = get_object_or_404(Contest, pk=pk, status=Contest.STATUS_PUBLISHED)
+        # A user with no PersonalityProfile drops out through the opt-in join.
+        rows = (
+            ContestInterest.objects
+            .filter(
+                contest=contest,
+                user__personality__discovery_opt_in=True,
+                user__user__is_active=True,
+            )
+            # Block set is read fresh on every request, never cached.
+            .exclude(user_id__in={profile.pk} | blocked_profile_ids(profile))
+            .order_by('-created_at', '-id')
+            .values(
+                'user__user_id', 'user__display_name', 'user__avatar_url',
+                'user__personality__type_code',
+                *(f'user__personality__axis_{i}' for i in range(1, 6)),
+            )[:_INTERESTED_CAP]
+        )
+        return Response({'results': [
+            {
+                'user_id': r['user__user_id'],
+                'display_name': r['user__display_name'],
+                'avatar_url': r['user__avatar_url'] or None,
+                'type_code': r['user__personality__type_code'],
+                'vector': [r[f'user__personality__axis_{i}'] for i in range(1, 6)],
+            }
+            for r in rows
+        ]})

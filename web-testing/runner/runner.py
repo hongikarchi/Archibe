@@ -585,12 +585,12 @@ def run_test(scenario, run_id: str, reports_dir: str) -> List[StepRecord]:
                     session_completed = True
                     break
 
-                # Check for action card (convergence). The "TASTE FOUND" stamp is the
+                # Check for action card (convergence). The marker is the
                 # same in both locales (ko/en message text differs).
                 try:
-                    action_card = page.locator('text=TASTE FOUND')
+                    action_card = page.locator('div[aria-hidden="false"] [data-stage-card]')
                     if action_card.first.is_visible(timeout=800):
-                        logger.info('Action card detected ("TASTE FOUND") after %d swipes', swipe_count)
+                        logger.info('Action card detected after %d swipes', swipe_count)
                         session_completed = True
 
                         step = collector.collect_step(page, f'07_swipe_{i+1:02d}_action_card', t0, {

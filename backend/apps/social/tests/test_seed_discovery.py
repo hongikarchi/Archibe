@@ -143,6 +143,39 @@ def test_rerun_same_n_creates_zero_new_users():
     assert 'skipped 4 existing' in output
 
 
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_every_board_has_a_persona_arch_with_known_parts():
+    from apps.recommendation.services import persona_arch
+
+    _run('--n', '20')
+    arches = list(Project.objects.filter(user__user__username__startswith='seed_')
+                  .values_list('persona_arch', flat=True))
+    assert len(arches) == 20
+    for arch in arches:
+        assert arch['body'] in (*persona_arch._MATERIALS, 'color')
+        assert (arch['color'] is not None) == (arch['body'] == 'color')
+        assert arch['side'] in (None, *persona_arch._PROP.values())
+        assert arch['v'] == 1
+
+
+@pytest.mark.django_db
+@override_settings(DEBUG=True)
+def test_rerun_fills_only_a_missing_persona_arch():
+    _run('--n', '2')
+    empty, kept = Project.objects.filter(user__user__username__startswith='seed_').order_by('created_at')
+    before = empty.persona_arch
+    own = {'body': 'wood', 'color': None, 'head': None, 'side': None, 'v': 1}
+    Project.objects.filter(pk=empty.pk).update(persona_arch=None)
+    Project.objects.filter(pk=kept.pk).update(persona_arch=own)
+
+    _run('--n', '2')
+    empty.refresh_from_db()
+    kept.refresh_from_db()
+    assert empty.persona_arch == before
+    assert kept.persona_arch == own
+
+
 # ---------------------------------------------------------------------------
 # 4. --clean
 # ---------------------------------------------------------------------------

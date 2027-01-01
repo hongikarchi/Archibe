@@ -20,6 +20,7 @@ import type { NotificationItem, TranslateFn } from '../../types/api.ts'
 import { useNavigate } from 'react-router-dom'
 import { listNotifications, markRead } from '../../api/notifications.ts'
 import { refreshUnreadNotifications } from '../../hooks/useUnreadNotifications.ts'
+import { useGoBack } from '../../hooks/useGoBack.ts'
 import { useTranslation } from '../../i18n/index.ts'
 import { formatTimeAgo } from '../../utils/timeAgo.ts'
 import { deadlineReminderCopy } from '../../utils/contestDeadline.ts'
@@ -104,21 +105,18 @@ function sentenceFor(n: NotificationItem, t: TranslateFn): string {
 function RowSkeleton() {
   return (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: 14 }}>
-      <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--color-surface-2)', flexShrink: 0 }} />
+      <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--accent-tint)', flexShrink: 0 }} />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 4 }}>
-        <div style={{ width: '80%', height: 14, borderRadius: 'var(--radius-sm)', background: 'var(--color-surface-2)' }} />
-        <div style={{ width: '40%', height: 11, borderRadius: 'var(--radius-sm)', background: 'var(--color-surface-2)' }} />
+        <div style={{ width: '80%', height: 14, borderRadius: 'var(--radius-xs)', background: 'var(--accent-tint)' }} />
+        <div style={{ width: '40%', height: 11, borderRadius: 'var(--radius-xs)', background: 'var(--accent-tint)' }} />
       </div>
     </div>
   )
 }
 
-interface ScreenProps {
-  onLogout?: () => void
-}
-
-export default function NotificationInboxScreen({ onLogout }: ScreenProps) {
+export default function NotificationInboxScreen() {
   const navigate = useNavigate()
+  const goBack = useGoBack('/user/me')
   const { t, language } = useTranslation()
 
   const [items, setItems] = useState<NotificationItem[]>([])
@@ -198,11 +196,11 @@ export default function NotificationInboxScreen({ onLogout }: ScreenProps) {
       width="narrow"
       chrome={<>
         <PageLogoHeader />
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} />} />
+        <PageTopControls leading={<PageBackButton inline onClick={goBack} />} />
       </>}
       contentStyle={{ padding: '8px 12px 24px' }}
     >
-      <PageTitle style={{ margin: '0 0 12px', padding: '0 14px' }}>{t('notifications.title')}</PageTitle>
+      <PageTitle style={{ margin: '16px 0 12px', padding: '0 14px' }}>{t('notifications.title')}</PageTitle>
 
         {loading && (
           <div>

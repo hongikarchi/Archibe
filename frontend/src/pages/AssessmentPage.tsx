@@ -11,6 +11,8 @@ import { physics } from '../lib/tinderCard.ts'
 import { useCardSize } from '../hooks/useCardSize.ts'
 import { QUESTIONS } from '../constants/assessmentQuestions.ts'
 import { TYPE_CODES } from '../constants/personalityTypes.ts'
+import { useGoBack } from '../hooks/useGoBack.ts'
+import { personalityVector, splitTypeName } from '../utils/pentagon.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { submitAssessment } from '../api/personality.ts'
 import PentagonChart from '../components/PentagonChart.tsx'
@@ -21,6 +23,7 @@ import { SWIPE_PREVENT_ALL } from '../components/swipeGestureConfig.ts'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
+import ProgressBar from '../components/ProgressBar.tsx'
 import {
   loadAssessmentDraft,
   saveAssessmentDraft,
@@ -36,8 +39,9 @@ const AnimatedDiv = animated.div
 const TOTAL = QUESTIONS.length
 
 
-export default function AssessmentPage({ onLogout }) {
+export default function AssessmentPage() {
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const { t } = useTranslation()
   const { width: CARD_WIDTH } = useCardSize()
 
@@ -76,10 +80,8 @@ export default function AssessmentPage({ onLogout }) {
   }))
 
   const isLast = currentQ === TOTAL - 1
-  // Progress tracks answers, not the visible index, so the bar advances the
-  // moment an option is tapped and eases (--motion-normal) while the card flies.
-  const answered = responses.filter(r => r !== null).length
-  const progress = (answered / TOTAL) * 100
+  // Same number as the "n / 20" label, so the first question already shows a bit of bar.
+  const progress = ((currentQ + 1) / TOTAL) * 100
 
   // Persist progress so refresh / back / a typed URL resumes where the user
   // left off. Mirrors App.jsx's `archithon_currentCard_${userId}_...` effect:
@@ -180,32 +182,24 @@ export default function AssessmentPage({ onLogout }) {
     doSubmit(responses)
   }
 
-  function vectorFrom(p) {
-    if (!p) return null
-    return [p.axis_1, p.axis_2, p.axis_3, p.axis_4, p.axis_5]
-  }
-
   // Result screen
   if (showResult && result) {
+    const { title, trait } = splitTypeName(TYPE_CODES.includes(result.type_code)
+      ? t(`personality.types.${result.type_code}`)
+      : t('personality.typeFallback'))
     return (
       <div className={styles.page}>
-        <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate('/user/me')} label={t('assessmentPage.goToProfile')} />} />
+        {/* The finished run's draft is gone: a remount would restart at question 1. */}
+        <PageTopControls refresh={false} leading={<PageBackButton inline onClick={() => navigate('/user/me')} label={t('assessmentPage.goToProfile')} />} />
         <PageLogoHeader padding="0 0 6px" marginBottom={8} />
 
         <div className={styles.resultBody}>
-          <p className={styles.typeCode}>{result.type_code}</p>
-          <p className={styles.typeLabel}>
-            {TYPE_CODES.includes(result.type_code)
-              ? t(`personality.types.${result.type_code}`)
-              : t('personality.typeFallback')}
-          </p>
-
-          <div className={styles.chartWrap}>
-            <PentagonChart
-              myVector={vectorFrom(result)}
-              size={200}
-            />
-          </div>
+          {/* Same look as the profile's pentagon sheet (DESIGN.md §8.14). */}
+          <section className={styles.resultCard}>
+            <h1 className={styles.typeTitle}>{title}</h1>
+            <p className={styles.typeSub}>{[trait, result.type_code].filter(Boolean).join(', ')}</p>
+            <PentagonChart vector={personalityVector(result)} />
+          </section>
 
           <button
             type="button"
@@ -230,33 +224,18 @@ export default function AssessmentPage({ onLogout }) {
   // Assessment screen
   return (
     <div className={styles.page}>
-      <PageTopControls onLogout={onLogout} leading={<PageBackButton inline onClick={() => navigate(-1)} label={t('assessmentPage.goBack')} />} />
+      <PageTopControls refreshDisabled={busy || submitting} leading={<PageBackButton inline onClick={goBack} label={t('assessmentPage.goBack')} />} />
 
       {/* Header — Arch|ibe logo + "Tuning taste"-style progress row, matching
-          SwipePage's top region (PageLogoHeader -> info row -> 4px track). */}
+          SwipePage's top region (PageLogoHeader -> ProgressBar). */}
       <div style={{ textAlign: 'center', width: '100%' }}>
-        <PageLogoHeader padding="0 0 6px" marginBottom={8} />
+        <PageLogoHeader padding="0 0 6px" marginBottom={16} />
         <div style={{ maxWidth: CARD_WIDTH, margin: '0 auto' }}>
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'baseline',
-            marginBottom: 5,
-          }}>
-            <span style={{
-              fontSize: 13, fontWeight: 600, color: 'var(--color-text)',
-              lineHeight: 1.2,
-            }}>
-              {t('assessmentPage.header')}
-            </span>
-            <span style={{
-              fontSize: 12, fontWeight: 500, color: 'var(--color-text-dim)',
-            }}>
-              {currentQ + 1} / {TOTAL}
-            </span>
-          </div>
-
-          <div className={styles.progressTrack} role="progressbar" aria-valuenow={answered} aria-valuemin={0} aria-valuemax={TOTAL}>
-            <div className={styles.progressFill} style={{ width: `${progress}%` }} />
-          </div>
+          <ProgressBar
+            label={t('assessmentPage.header')}
+            valueText={`${currentQ + 1} / ${TOTAL}`}
+            value={progress}
+          />
 
           {/* Resumed run — tells the user why they are not on question 1. */}
           {resumed && (

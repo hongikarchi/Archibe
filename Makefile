@@ -18,7 +18,7 @@ PYTHON := $(shell \
 	elif [ "$$(python3 -c 'print(42)' 2>/dev/null)" = "42" ]; then echo python3; \
 	else echo python; fi)
 
-.PHONY: setup dev backend frontend reset-db dashboard migrate-local test-local migrate-prod hyperparams
+.PHONY: setup dev backend frontend reset-db migrate-local migrate-prod hyperparams
 
 # ── Setup ────────────────────────────────────────────────────────────────────
 setup:
@@ -67,10 +67,6 @@ reset-db:
 hyperparams:
 	$(PYTHON) tools/gen-hyperparams.py
 
-# ── Dashboard (open committed project state view) ──────────────────────────
-dashboard:
-	@command -v open >/dev/null 2>&1 && open project/dashboard.html || echo "Open project/dashboard.html in a browser."
-
 # -- Local DB migrate (DDL via neondb_owner; prompts for pw, nothing persisted) --
 # Local runtime user make_web_app has no DDL (INFRA-DB-1). Applies pending migrations
 # to your LOCAL dev branch as neondb_owner, keeping DB_HOST/NAME from backend/.env so
@@ -91,26 +87,4 @@ migrate-local:
 
 # -- Prod DB migrate ------------------------------------------------------------
 migrate-prod:
-	@echo "Production is on AWS: infra/aws/archi.sh server migrate, see docs/runbooks/deploy.md"; exit 1
-
-# -- Local pytest (CI-shape Postgres run; test DB via neondb_owner CREATEDB) ----
-# Local runtime user make_web_app has no CREATEDB (INFRA-DB-1), so pytest-django
-# cannot create its test database -> "permission denied to create database". This
-# runs pytest as neondb_owner (which HAS CREATEDB), keeping DB_HOST/NAME from
-# backend/.env so the throwaway test_<DB_NAME> lands on your LOCAL dev branch,
-# NEVER prod. Password is prompted (read -s), never written to disk. Runtime .env
-# is untouched. This is a CI-shape run against real Postgres+pgvector -- the
-# conftest SQLite override is NOT load-bearing (see backend/conftest.py docstring).
-# Pass pytest args via ARGS, e.g.  make test-local ARGS="-x -k liked_buildings"
-# Procedure: docs/runbooks/local-setup.md §5 (INFRA-DB-1/DB-2).
-test-local:
-	@cd $(BACKEND_DIR); \
-	HOST=$$(grep -E '^DB_HOST=' .env | cut -d= -f2-); \
-	NAME=$$(grep -E '^DB_NAME=' .env | cut -d= -f2-); \
-	PORT=$$(grep -E '^DB_PORT=' .env | cut -d= -f2-); \
-	echo "LOCAL test DB target  ->  HOST=$$HOST  DB=test_$$NAME (created + dropped)  USER=neondb_owner"; \
-	echo "WARNING: creates a throwaway test DB as neondb_owner. Confirm HOST above is your LOCAL dev branch, NOT production."; \
-	read -p "Proceed? type 'yes': " ANS; \
-	if [ "$$ANS" != "yes" ]; then echo "aborted."; exit 1; fi; \
-	read -s -p "neondb_owner password: " PW; echo; \
-	DB_HOST="$$HOST" DB_NAME="$$NAME" DB_PORT="$$PORT" DB_USER=neondb_owner DB_PASSWORD="$$PW" $(PYTHON) -m pytest $(ARGS)
+	@echo "Production is on AWS: deploy/archi.sh server migrate, see docs/runbooks/deploy.md"; exit 1

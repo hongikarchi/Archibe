@@ -5,9 +5,10 @@ Pure functions: no engine.py edits. Imports engine helpers read-only.
 
 Architecture:
   - create_discovery_draft       — create a new per-session timestamped draft board
-  - get_discovery_draft          — look up a draft by id (ownership + prefix guard)
+  - get_discovery_draft          — look up a draft by id (ownership + draft guard)
   - is_discovery_draft_name      — predicate for draft-board name detection
-  - compute_discovery_tier       — 3-Tier logic (cold / single / multi)
+  - is_discovery_draft           — the same for a board, also after its report renamed it
+  - _tier_from_project_rows      — 3-Tier logic (cold / single / multi)
   - build_discovery_chunk        — Exclusion Zone + FPS split + micro-interleave
 
 Hard rules (also in CLAUDE.md):
@@ -39,6 +40,11 @@ RC = settings.RECOMMENDATION  # shorthand
 # These are normal visible boards — shown on the profile, not hidden.
 DISCOVERY_DRAFT_PREFIX = 'discovery_'
 
+# The persona report gives a draft its own name, so the prefix is gone after it.
+# The report then carries the origin: its generation_id starts with this mark
+# (views/reports.py). That id is opaque to clients and never shown to viewers.
+DISCOVERY_REPORT_MARK = 'discovery-'
+
 # A draft created within this window is reused by draft_id-less feedback calls
 # (de-dupes concurrent first likes into one board).
 DISCOVERY_DRAFT_REUSE_WINDOW_SECONDS = 5
@@ -60,6 +66,15 @@ def _liked_id_only(liked_ids):
 def is_discovery_draft_name(name):
     """Return True iff `name` looks like a discovery draft board name."""
     return bool(name) and name.startswith(DISCOVERY_DRAFT_PREFIX)
+
+
+def is_discovery_draft(project):
+    """True iff the board is a discovery draft, also after its report renamed it."""
+    if is_discovery_draft_name(project.name):
+        return True
+    report = project.final_report
+    generation_id = report.get('generation_id') if isinstance(report, dict) else None
+    return isinstance(generation_id, str) and generation_id.startswith(DISCOVERY_REPORT_MARK)
 
 
 # ── Draft Project helpers ─────────────────────────────────────────────────────
@@ -147,12 +162,12 @@ def get_or_create_recent_discovery_draft(profile, tz_offset_minutes=0, guest_boa
 
 def get_discovery_draft(profile, draft_id):
     """Return a draft Project by UUID iff it exists, is owned by profile,
-    and its name starts with DISCOVERY_DRAFT_PREFIX.
+    and is a discovery draft (is_discovery_draft).
 
     Returns None if:
       - project does not exist
       - project belongs to a different user
-      - project name does not start with DISCOVERY_DRAFT_PREFIX
+      - project is not a discovery draft
     """
     if not draft_id:
         return None
@@ -160,7 +175,7 @@ def get_discovery_draft(profile, draft_id):
         draft = Project.objects.get(project_id=draft_id, user=profile)
     except (Project.DoesNotExist, ValueError, ValidationError):
         return None
-    if not is_discovery_draft_name(draft.name):
+    if not is_discovery_draft(draft):
         return None
     return draft
 
@@ -229,27 +244,6 @@ def _tier_from_project_rows(rows):
         'cumulative_likes': cumulative_likes,
         'project_count': project_count,
     }
-
-
-def compute_discovery_tier(profile):
-    """Return tier dict: tier (1|2|3), n_local, n_global, cumulative_likes, project_count.
-
-    Thin wrapper: fetches the most-recent discovery_recent_boards_cap (default 10)
-    boards and delegates to _tier_from_project_rows().  Kept for backwards
-    compatibility with callers that do not pre-fetch rows themselves.
-
-    project_count: counts ALL boards including discovery draft boards.
-    cumulative_likes: from the capped board window only.
-
-    n_local + n_global = discovery_chunk_size (10).
-    """
-    cap = RC.get('discovery_recent_boards_cap', 10)
-    rows = list(
-        Project.objects.filter(user=profile)
-        .order_by('-created_at')[:cap]
-        .values('name', 'liked_ids')
-    )
-    return _tier_from_project_rows(rows)
 
 
 # ── Greedy FPS (mirrors engine.py lines 222-235) ──────────────────────────────
@@ -547,7 +541,7 @@ def build_discovery_chunk(
     # dislike aggregation — no additional DB query is issued.
     # When None, a fresh capped fetch is performed internally (backwards-compat).
     _project_rows=None,
-    # Pre-computed tier_info dict (from _tier_from_project_rows / compute_discovery_tier).
+    # Pre-computed tier_info dict (from _tier_from_project_rows).
     # When None, computed from _project_rows (or fetched internally).
     _tier_info=None,
 ):

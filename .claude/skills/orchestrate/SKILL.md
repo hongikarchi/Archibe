@@ -119,7 +119,7 @@ Dispatch the **`app-test` agent** (it runs *outside* the workflow — it is post
 - **Dev server not running** — app-test reports it; note it and proceed to Step 6 (drift check still applied).
 
 ### Step 6 — Audit (reporter-inline skill)
-Run the **`reporter-inline` skill** in the main session BEFORE publishing. It updates `Task.md` `## Done`, regenerates `project/state.js`, and conditionally syncs `docs/algorithm.md`, then commits the audit on the SAME feature branch (via `git-commit`) so it squashes together with the work — no separate reporter PR.
+Run the **`reporter-inline` skill** in the main session BEFORE publishing. It makes the PR close its issue, files deferred follow-ups as issues, and conditionally syncs `docs/algorithm.md`; a changed file is committed on the SAME feature branch (via `git-commit`) so it squashes together with the work — no separate reporter PR.
 
 ### Step 7 — Publish gate (BLOCKING by default)
 **Default: STOP after the audit commit. Do NOT run `git-publish`, do NOT dispatch `git-publisher`.**
@@ -139,9 +139,9 @@ Once open: run the **`git-publish` skill** (base=`develop` only). Escalate to th
 Summarize: what was implemented, the commit/PR, the app-test verdict, the workflow's `confirmedFindings` (if any shipped as medium/low), open follow-ups. STOP.
 
 ## Algorithm work — externally owned
-Per `CLAUDE.md` `## Rules`, algorithm-side work (`engine.py`, `services/embeddings.py`, `services/rerank.py`, `taste_start/`, Topic 01-12 in `docs/algorithm.md`, IMP-1/7/8, A2 hyperparameter optimization) is owned by a separate collaborator — this skill does NOT decompose algorithm tuning into the workflow. Surface the ownership boundary and decline.
+Per `CLAUDE.md` `## Rules`, algorithm-side work (`engine*.py`, `taste_start/`, Topic 01-12 in `docs/algorithm.md`, IMP-1/7/8, A2 hyperparameter optimization) is owned by a separate collaborator — this skill does NOT decompose algorithm tuning into the workflow. Surface the ownership boundary and decline.
 
-LLM-module work (`services/generation.py`, `services/_gemini.py`, persona report, `taste_start/jev_client.py` JEV tag recognition) stays in scope — decompose as a normal feature.
+LLM-module work (`services/report_text.py`, `services/board_name.py`, `services/_gemini.py`, persona report, `taste_start/jev_client.py` JEV tag recognition) stays in scope — decompose as a normal feature.
 
 ## Rules
 - **Never write source code yourself.** Launch the `feature` workflow. If `Workflow` appears unavailable, STOP and report — do not edit `backend/`/`frontend/` directly.
@@ -152,5 +152,5 @@ LLM-module work (`services/generation.py`, `services/_gemini.py`, persona report
 - If you notice a `CLAUDE.md` convention that needs updating, propose it in your final output — do not write it yourself.
 - Write new learnings (architectural decisions, patterns, gotchas) to memory immediately.
 - **Feature work** (touching `backend/apps/*`, `frontend/src/`) must go through this pipeline.
-- **Direct work is acceptable** for meta/infra (`tools/*.sh`, `hooks/*`, `.github/*`, `.claude/workflows/*`), cleanup/housekeeping (single-line fixes, sub-MINOR follow-ups), and docs (`CLAUDE.md`, `CONTRIBUTING.md`, `.claude/agents/*.md`, `.claude/skills/*`, `docs/*`, Task.md / state.js) — direct edit + `git-commit` skill. **Risky meta-infra override**: changes touching auth / token-handling / schema / a ≥4-file cross-cutting refactor still go through the `feature` workflow (or at least code-review + security-manager) before commit.
+- **Direct work is acceptable** for meta/infra (`tools/*.sh`, `deploy/*`, `.github/*`, `.claude/workflows/*`), cleanup/housekeeping (single-line fixes, sub-MINOR follow-ups), and docs (`CLAUDE.md`, `CONTRIBUTING.md`, `.claude/agents/*.md`, `.claude/skills/*`, `docs/*`, Task.md) — direct edit + `git-commit` skill. **Risky meta-infra override**: changes touching auth / token-handling / schema / a ≥4-file cross-cutting refactor still go through the `feature` workflow (or at least code-review + security-manager) before commit.
 - **Token-saving rules** — see `.claude/WORKFLOW.md` § Token-saving rules. Overrides: "지금 reporter 돌려" / "리뷰 돌려" / "지금 push".

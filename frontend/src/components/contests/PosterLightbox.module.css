@@ -61,9 +61,9 @@
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--tabbar-glass-border);
-  border-radius: var(--radius-md);
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--tabbar-fg) 24%, transparent);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--tabbar-fg);
   font-family: inherit;
@@ -75,7 +75,7 @@
 }
 
 .action:hover {
-  background: var(--tabbar-active-bg);
+  background: color-mix(in srgb, var(--tabbar-fg) 14%, transparent);
 }
 
 .action:focus-visible {

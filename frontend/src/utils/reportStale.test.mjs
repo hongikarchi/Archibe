@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { shouldRegenerateAfterSession, shouldFetchBoardBeforeReport, pickServerBoardName, countDistinctLiked, staleReason, regenClientLikedCount } from './reportStale.ts'
-// swipeSettle tests ride this file (package.json test script is an explicit file list)
+// swipeSettle and useSessionReport tests ride this file (package.json test script is an explicit file list)
 import './swipeSettle.test.mjs'
+import '../hooks/useSessionReport.test.mjs'
 
 test('shouldRegenerateAfterSession: only an existing report with new likes / server-stale', () => {
   assert.equal(shouldRegenerateAfterSession({ hadReport: false, newLikes: 3, reportStale: true }), false)
@@ -29,11 +30,22 @@ test('isReportKnownFresh: failed generation or failed fetch is never fresh', asy
 test('shouldFetchBoardBeforeReport: only a fresh temp board skips the fetch', () => {
   assert.equal(shouldFetchBoardBeforeReport({ isTemp: true }), false)
   assert.equal(shouldFetchBoardBeforeReport({ isTemp: true, finalReport: {} }), true)
-  assert.equal(shouldFetchBoardBeforeReport({ isTemp: true, reportImage: 'x' }), true)
   assert.equal(shouldFetchBoardBeforeReport({ isTemp: false }), true)
   assert.equal(shouldFetchBoardBeforeReport({}), true)
   assert.equal(shouldFetchBoardBeforeReport(null), false)
 })
+
+test('shouldFetchBoardBeforeReport: a resumed temp board is fetched', () => {
+  const started = { id: 'proj_1', backendId: 'b1', isTemp: true, likedBuildings: [{ image_id: 'a' }, { image_id: 'b' }] }
+  assert.equal(shouldFetchBoardBeforeReport({ ...started, likesSinceResume: 2 }), false)
+  assert.equal(shouldFetchBoardBeforeReport({ ...started, likedBuildings: [] }), false)
+  // opened from the server: its local id is the server's
+  assert.equal(shouldFetchBoardBeforeReport({ ...started, id: 'b1', likesSinceResume: 2 }), true)
+  // likes from before the counter was reset
+  assert.equal(shouldFetchBoardBeforeReport({ ...started, likesSinceResume: 0 }), true)
+  assert.equal(shouldFetchBoardBeforeReport({ ...started, likesSinceResume: 1 }), true)
+})
+
 test('pickServerBoardName: server name or null', () => {
   assert.equal(pickServerBoardName({ name: ' New ' }), 'New')
   assert.equal(pickServerBoardName({ name: '' }), null)

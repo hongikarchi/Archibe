@@ -1,18 +1,20 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import type { CSSProperties } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import styles from './UserProfilePage.module.css'
+import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { getUserProfile, getArchitectProfile } from '../api/client.ts'
 import { updateProject, deleteProject } from '../api/projects.ts'
-import { getMyWorks, getUserWorks } from '../api/works.ts'
+import { getMyWorks, getUserWorks, workStatus } from '../api/works.ts'
 import { purgeChatCache } from '../utils/appHelpers.ts'
 import { getUserSavedStudios } from '../api/architects.ts'
 import { getLikedBoards } from '../api/social.ts'
 import { getMyPersonality } from '../api/personality.ts'
 import WorkDetailModal from '../components/WorkDetailModal.tsx'
+import BusinessCardSheet from '../components/profile/BusinessCardSheet.tsx'
 import ProfileHero from './userProfile/ProfileHero.tsx'
 import BoardGrid from './userProfile/BoardGrid.tsx'
-import PentagonChart from '../components/PentagonChart.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageBackButton from '../components/PageBackButton.tsx'
@@ -22,7 +24,6 @@ import PhotoTile from '../components/PhotoTile.tsx'
 import SectionTitle from '../components/SectionTitle.tsx'
 import FloatingIconButton from '../components/FloatingIconButton.tsx'
 import Skeleton from '../components/Skeleton.tsx'
-import { useUnreadNotifications } from '../hooks/useUnreadNotifications.ts'
 import { useMessagingEnabled, useFollowEnabled } from '../hooks/useMessagingFeature.ts'
 import FollowCta from '../components/messaging/FollowCta.tsx'
 import UserActionsMenu from '../components/messaging/UserActionsMenu.tsx'
@@ -53,9 +54,23 @@ function formatBoardDate(iso) {
   }
 }
 
-export default function UserProfilePage({ onLogout }) {
+// Loading / error screens: top bar in place, message centred below it.
+const statePageStyle: CSSProperties = {
+  height: 'var(--page-height)',
+  background: 'var(--color-bg)',
+  display: 'flex', flexDirection: 'column',
+  paddingBottom: 'var(--tabbar-clearance)',
+}
+const stateBodyStyle: CSSProperties = {
+  flex: 1,
+  display: 'flex', alignItems: 'center', justifyContent: 'center',
+  color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)',
+}
+
+export default function UserProfilePage() {
   const { userId: routeUserId } = useParams()
   const navigate = useNavigate()
+  const goBack = useGoBack('/')
   const [searchParams] = useSearchParams()
   const location = useLocation()
   // TabBar profile tap while already here stamps location.state.profileRefresh;
@@ -116,19 +131,14 @@ export default function UserProfilePage({ onLogout }) {
   // | 'error' (any non-404 failure — unknown, NOT treated as "no assessment").
   const [myPersonalityState, setMyPersonalityState] = useState('loading')
 
-  // Own-profile only — bell + unread badge (NOTIF-INAPP-1). Count fetch is
-  // mount + visibilitychange only (no polling) per the hook's own contract.
-  // enabled=isMe so viewing someone else's profile never fires the request.
-  // Relocated from the retired ProfileHeader (Rules of Hooks — before the
-  // loading/error early returns below).
-  const { count: unreadCount } = useUnreadNotifications(isMe)
-  const unreadBadgeLabel = unreadCount > 9 ? '9+' : String(unreadCount)
-
   // FULL-MESSAGING-1: flag-gated messaging surfaces. `blockedPeer` hides the
   // contact CTA after the viewer blocks this user from the profile menu.
   const messagingEnabled = useMessagingEnabled()
   const followEnabled = useFollowEnabled()
   const blockedPeer = useBlockedUser(effectiveUserId)
+
+  const [avatarUploading, setAvatarUploading] = useState(false)
+  const [cardOpen, setCardOpen] = useState(false)
 
   // MINOR #1: inline error banner for failed board actions (optimistic revert feedback)
   const [boardActionError, setBoardActionError] = useState(null)
@@ -295,6 +305,7 @@ export default function UserProfilePage({ onLogout }) {
     // Close the work-detail overlay and drop every lazily loaded tab so a
     // profileRefresh really starts from a clean default profile.
     setSelectedWorkId(null)
+    setCardOpen(false)
     setWorksLoading(false)
     setStudiosLoading(false)
     setBuildingsMap({})
@@ -490,32 +501,63 @@ export default function UserProfilePage({ onLogout }) {
     exitSelectMode()
   }, [bulkPending, selectedBoards, boards, boardsTotalCount, exitSelectMode])
 
+  // Shared with the loading / error returns: logout lives behind Settings, so
+  // the top bar must be there even when the profile is not.
+  // Top bar left: own profile = [refresh][settings], others = [back][refresh].
+  const topBar = (
+    <>
+      <PageTopControls
+        refreshDisabled={bulkPending || avatarUploading}
+        leading={isMe ? undefined : <PageBackButton inline onClick={goBack} />}
+        trailing={isMe ? (
+          <FloatingIconButton
+            onClick={() => navigate('/settings')}
+            ariaLabel={t('profile.settings')}
+            title={t('profile.settings')}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"></path>
+            </svg>
+          </FloatingIconButton>
+        ) : undefined}
+        beforeBell={isMe && user && !loading && !error ? (
+          <FloatingIconButton
+            onClick={() => setCardOpen(true)}
+            ariaLabel={t('share.open')}
+            title={t('share.open')}
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 15V3.5M7.5 8 12 3.5 16.5 8" />
+              <path d="M5 12.5V18a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18v-5.5" />
+            </svg>
+          </FloatingIconButton>
+        ) : undefined}
+      />
+      <PageLogoHeader padding="20px 16px 0" />
+    </>
+  )
+
   if (loading) {
     return (
-      <div style={{
-        height: 'var(--page-height)',
-        background: 'var(--color-bg)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)',
-        paddingBottom: 'var(--tabbar-clearance)',
-      }}>
-        {t('profileB3.loadingProfile')}
+      <div style={statePageStyle}>
+        {topBar}
+        <div style={stateBodyStyle}>
+          {t('profileB3.loadingProfile')}
+        </div>
       </div>
     )
   }
 
   if (error || !user) {
     return (
-      <div style={{
-        height: 'var(--page-height)',
-        background: 'var(--color-bg)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--color-text-dim)', fontSize: 'var(--fs-body)',
-        paddingBottom: 'var(--tabbar-clearance)',
-      }}>
-        {error === 'load'
-          ? <EmptyState title={t('profile.loadError')} actionLabel={t('profile.retry')} onAction={() => setRetryKey(k => k + 1)} />
-          : t('profileB3.profileNotFound')}
+      <div style={statePageStyle}>
+        {topBar}
+        <div style={stateBodyStyle}>
+          {error === 'load'
+            ? <EmptyState title={t('profile.loadError')} actionLabel={t('profile.retry')} onAction={() => setRetryKey(k => k + 1)} />
+            : t('profileB3.profileNotFound')}
+        </div>
       </div>
     )
   }
@@ -527,64 +569,18 @@ export default function UserProfilePage({ onLogout }) {
       background: 'var(--color-bg)',
       paddingBottom: 'var(--tabbar-clearance)'
     }}>
-      {/* Top rail: theme pill left, 한/EN + logout right (same as other tab pages).
-          isMe: settings circle + bell circle (unread-notification badge,
-          -> /notifications) AFTER the theme pill via `trailing`; the fragment
-          keeps both as direct children of the left rail. !isMe: single back circle in `leading`. */}
-      <PageTopControls
-        onLogout={onLogout}
-        leading={isMe ? undefined : <PageBackButton inline onClick={() => navigate(-1)} />}
-        trailing={isMe ? (
-          <>
-          <FloatingIconButton
-            onClick={() => navigate('/settings')}
-            ariaLabel={t('profile.settings')}
-            title={t('profile.settings')}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"></path>
-            </svg>
-          </FloatingIconButton>
-          <FloatingIconButton
-            onClick={() => navigate('/notifications')}
-            ariaLabel={t('profile.notifications')}
-            title={t('profile.notifications')}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-            </svg>
-            {unreadCount > 0 && (
-              <span
-                aria-hidden="true"
-                style={{
-                  position: 'absolute', top: -3, right: -3,
-                  minWidth: 15, height: 15, padding: '0 4px',
-                  borderRadius: 999, background: 'var(--accent-1-fill)', color: '#fff',
-                  fontSize: 'var(--fs-caption)', fontWeight: 700, lineHeight: '15px', textAlign: 'center',
-                }}
-              >
-                {unreadBadgeLabel}
-              </span>
-            )}
-          </FloatingIconButton>
-          </>
-        ) : undefined}
-      />
-
-      <PageLogoHeader padding="20px 16px 0" />
+      {topBar}
 
       {/* Unified responsive container (max-width 1100) */}
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '32px 20px 40px' }}>
+      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '28px 20px 40px' }}>
 
         {/* FULL-MESSAGING-1: in-flow (NOT fixed) so it can never overlap the
-            fixed PageTopControls / isMe cluster; both render nothing while the
+            fixed PageTopControls rails; both render nothing while the
             messaging AND follow flags are OFF. !isMe -> block/report "..." menu
             (own-profile messaging lives on the /messages tab). Shown for either
             flag: block is the only defence against unwanted followers. */}
         {!isMe && (messagingEnabled || followEnabled) && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '-12px 0 12px', minHeight: 44, alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', position: 'absolute', top: 8, right: 16, zIndex: 1, minHeight: 44, alignItems: 'center' }}>
             <UserActionsMenu
               userId={effectiveUserId}
               name={userHandle(user) || t('messaging.unknownUser')}
@@ -602,149 +598,33 @@ export default function UserProfilePage({ onLogout }) {
             else setActiveTab('boards')
           }}
           isMe={isMe}
+          onUploadingChange={setAvatarUploading}
+          myPersonality={myPersonality}
+          myPersonalityState={myPersonalityState}
           onAvatarUpdated={(updatedUser) => setUser(prev => ({ ...prev, avatar_url: updatedUser.avatar_url }))}
         />
 
-        {/* ── Personality section ────────────────────────────────────────── */}
-        {(() => {
-          function vectorFrom(p) {
-            if (!p) return null
-            return [p.axis_1, p.axis_2, p.axis_3, p.axis_4, p.axis_5]
-          }
-
-          // isMe + no personality → CTA to assessment
-          if (isMe && !user.personality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', justifyContent: 'center' }}>
-                <button
-                  type="button"
-                  onClick={() => navigate('/assessment')}
-                  className={styles.personalityCtaSecondary}
-                >
-                  {t('profilePersonality.takeAssessment')}
-                </button>
-              </div>
-            )
-          }
-
-          // isMe + has personality → interactive pentagon (myVector only, no overlay)
-          if (isMe && user.personality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <PentagonChart
-                  myVector={vectorFrom(user.personality)}
-                  interactive={true}
-                  onAxisClick={() => navigate('/people')}
-                  size={180}
-                />
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)', margin: 0 }}>
-                  {t('profilePersonality.typeSuffix', { type: user.personality.type_code })}
-                </p>
-                {/* Retest. The backend already upserts (PersonalityProfile
-                    .update_or_create + profile-cache eviction), so this needs no
-                    API of its own — the only thing missing was a way back into
-                    the assessment once a profile existed.
-
-                    No confirm step on purpose: nothing is overwritten until the
-                    new run is submitted, so abandoning midway leaves the current
-                    result intact and there is nothing to protect against.
-
-                    Same styling as the `성향 진단 받기` CTA in the sibling branch
-                    above (isMe + no personality) so the two states read as one
-                    pair; placed under the type label to keep the chart primary. */}
-                <button
-                  type="button"
-                  onClick={() => navigate('/assessment')}
-                  style={{ marginTop: 4 }}
-                  className={styles.personalityCtaSecondary}
-                >
-                  {t('profilePersonality.retake')}
-                </button>
-              </div>
-            )
-          }
-
-          // !isMe + both have personality → overlay comparison
-          if (!isMe && user?.personality && myPersonality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <PentagonChart
-                  myVector={vectorFrom(myPersonality)}
-                  theirVector={vectorFrom(user.personality)}
-                  size={180}
-                />
-                <p style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)', margin: 0, fontStyle: 'italic' }}>
-                  {t('profilePersonality.legend')}
-                </p>
-                {/* Follow CTA — reflects users/<id>/follow/ (follow / follow
-                    back, following + message); renders nothing while the
-                    follow flag is OFF or the target is not followable. */}
-                <FollowCta
-                  userId={effectiveUserId}
-                  name={userHandle(user)}
-                  buttonClassName={styles.personalityCtaPrimary}
-                  hidden={blockedPeer}
-                />
-              </div>
-            )
-          }
-
-          // !isMe + they have personality, I don't → single graph + CTA
-          if (!isMe && user?.personality && !myPersonality) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <PentagonChart
-                  theirVector={vectorFrom(user.personality)}
-                  size={180}
-                />
-                {/* Only a confirmed 404 means "never assessed"; while loading or
-                    after a failed fetch, don't push assessed users to retake. */}
-                {myPersonalityState === 'ready' && (
-                  <button
-                    type="button"
-                    onClick={() => navigate('/assessment')}
-                    className={styles.personalityCtaPrimary}
-                  >
-                    {t('profilePersonality.checkMine')}
-                  </button>
-                )}
-                {/* Follow has no assessment prerequisite: rendered regardless of
-                    my own assessment state. */}
-                <FollowCta
-                  userId={effectiveUserId}
-                  name={userHandle(user)}
-                  buttonClassName={styles.personalityCtaPrimary}
-                  hidden={blockedPeer}
-                />
-              </div>
-            )
-          }
-
-          // !isMe + their personality is null/hidden (not assessed or opted
-          // out): FollowCta alone (it renders nothing for unfollowable targets;
-          // block vs opt-out is deliberately not revealed).
-          if (!isMe && !user?.personality && followEnabled) {
-            return (
-              <div style={{ padding: '16px 20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-                <FollowCta
-                  userId={effectiveUserId}
-                  name={userHandle(user)}
-                  buttonClassName={styles.personalityCtaPrimary}
-                  hidden={blockedPeer}
-                />
-              </div>
-            )
-          }
-
-          return null
-        })()}
-        {/* ── End personality section ────────────────────────────────────── */}
+        {/* Follow CTA — reflects users/<id>/follow/ (follow / follow back,
+            following + message); renders nothing while the follow flag is OFF
+            or the target is not followable (block vs opt-out is deliberately
+            not revealed). No assessment prerequisite. */}
+        {!isMe && (
+          <div className={styles.followArea}>
+            <FollowCta
+              userId={effectiveUserId}
+              name={userHandle(user)}
+              avatarUrl={user?.avatar_url}
+              buttonClassName={styles.followBtn}
+              hidden={blockedPeer}
+            />
+          </div>
+        )}
 
         {/* Tab bar — Boards | Studios | Created (all visible to any
             viewer, design-parity user-other.html; edit affordances inside
             each panel stay isMe-gated) */}
         <Tabs
-          style={{ marginTop: 8, marginBottom: 20 }}
+          style={{ marginBottom: 20 }}
           tabs={[
             { id: 'boards', label: t('profileB3.tabBoards') },
             { id: 'studios', label: t('profileB3.tabStudios') },
@@ -766,7 +646,7 @@ export default function UserProfilePage({ onLogout }) {
         {boardActionError && (
           <div aria-live="polite" style={{
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-            padding: '12px 16px', marginBottom: 12, borderRadius: 'var(--radius-md)',
+            padding: '12px 16px', marginBottom: 12, borderRadius: 'var(--radius-sm)',
             background: 'color-mix(in srgb, var(--color-destructive) 12%, transparent)',
             borderLeft: '3px solid var(--color-destructive)',
             color: 'var(--color-text)', fontSize: 'var(--fs-body)', fontWeight: 'var(--fw-medium)',
@@ -847,7 +727,7 @@ export default function UserProfilePage({ onLogout }) {
             padding: '10px 12px',
             background: 'color-mix(in srgb, var(--color-bg) 80%, transparent)',
             backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
-            borderRadius: 'var(--radius-lg)',
+            borderRadius: 'var(--radius-md)',
             border: '1px solid var(--color-border-soft)',
             boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
           }}>
@@ -1038,7 +918,7 @@ export default function UserProfilePage({ onLogout }) {
                 gap: 20,
               }}>
                 {Array.from({ length: 4 }).map((_, i) => (
-                  <Skeleton key={i} radius="var(--radius-lg)" style={{ height: 'auto', aspectRatio: '4 / 5' }} />
+                  <Skeleton key={i} radius="var(--radius-md)" style={{ height: 'auto', aspectRatio: '4 / 5' }} />
                 ))}
               </div>
             ) : !works || works.length === 0 ? (
@@ -1066,17 +946,17 @@ export default function UserProfilePage({ onLogout }) {
                       </span>
                     )}
                     onClick={isMe ? () => setSelectedWorkId(work.upload_id) : undefined}
-                    topRight={isMe && !work.is_publishable && (
+                    topRight={isMe && workStatus(work) !== 'published' && (
                       <span style={{
                         display: 'inline-block',
                         padding: '2px 8px',
-                        borderRadius: 'var(--radius-sm)',
+                        borderRadius: 'var(--radius-xs)',
                         background: 'color-mix(in srgb, var(--color-destructive) 12%, transparent)',
                         color: 'var(--color-destructive)',
                         fontSize: 'var(--fs-caption)',
                         fontWeight: 'var(--fw-semibold)',
                       }}>
-                        {work.gate_reason ? t('workDetail.status.rejected') : t('workDetail.status.processing')}
+                        {workStatus(work) === 'rejected' ? t('workDetail.status.rejected') : t('workDetail.status.processing')}
                       </span>
                     )}
                   />
@@ -1087,6 +967,10 @@ export default function UserProfilePage({ onLogout }) {
         )}
 
       </div>
+
+      {cardOpen && isMe && (
+        <BusinessCardSheet user={user} onClose={() => setCardOpen(false)} />
+      )}
 
       {/* Work detail modal */}
       {selectedWorkId && (

@@ -1,0 +1,111 @@
+/*
+ * ArchScene — sky, ground strip, shadow, arch (DESIGN.md §8.15).
+ * Scene colors are not themed (§1.5): this module is the one place they live.
+ */
+.palette,
+.scene {
+  --scene-sky: #9CC6FF;
+  --scene-ground: #6FB583;
+  --scene-shadow: #4C9464;
+  /* White label plate on the scene: ink text in every theme. */
+  --scene-plate: #FFFFFF;
+  --scene-ink: #0B0C0E;
+  --scene-muted: #535A64;
+  --scene-chip: #EDF1F6;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--scene-sky);
+  container-type: size;
+  isolation: isolate;
+}
+
+/* The sky above the ground; its own container so the arch never outgrows it. */
+.stage {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+
+.stand {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--ground) * -35cqh);
+  /* A head part above the crown (--head-rise) takes a smaller arch, so it stays in the sky. */
+  width: min(var(--arch), calc(92cqh / var(--head-rise, 1)));
+  transform: translateX(-50%);
+}
+
+/* Arch and shadow move left to make room for the thing beside the arch:
+ * 8% of the scene, what the approved mockup shows. */
+.beside .stand { left: 42%; }
+
+.shadow {
+  position: absolute;
+  left: -4%;
+  bottom: 0;
+  width: 108%;
+  aspect-ratio: 6 / 1;
+  border-radius: 50%;
+  background: var(--scene-shadow);
+  transform: translateY(50%);
+}
+
+.arch {
+  position: relative;
+  display: block;
+}
+
+.floor {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: max(calc(var(--ground) * 100cqh), var(--floor-min, 0px));
+  background: var(--scene-ground);
+}
+
+/* With a label plate: the arch stands on the ground above it. */
+.labelled .stand { bottom: -6px; }
+.labelled .floor { padding-top: 16px; }
+
+.plate {
+  margin: 0 8px 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--scene-plate);
+  color: var(--scene-ink);
+  text-align: left;
+}
+
+.plateTitle {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--scene-ink);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  line-height: 1.3;
+}
+
+.plateMeta {
+  overflow: hidden;
+  margin: 2px 0 0;
+  color: var(--scene-muted);
+  font-size: var(--fs-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

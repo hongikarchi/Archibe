@@ -1,77 +1,126 @@
 /*
- * Button.module.css — Shared reusable button style classes.
- * Import in any component that needs these styles:
+ * Button.module.css — shared button classes (DESIGN.md §8.1-§8.4). Flat:
+ * no gradient, shadow or lift.
  *
- *   import btnStyles from '../../components/Button.module.css'
- *   ...
- *   <button className={btnStyles.cta}>Save</button>
- *
- * All values reference tokens.css variables so theme changes apply automatically.
+ *   .cta          primary      .secondary    quiet fill
+ *   .strong       ink fill
+ *   .destructive  red fill: cannot be undone, or cuts a person off
+ *   .chip         selected with aria-pressed="true"
  */
 
-/*
- * .cta / .primaryGradient — Primary CTA button (DESIGN.md §8.1).
- *
- * NOTE: min-height is 48px per task spec. DESIGN.md §8.1 defines 44px.
- * This deliberate deviation is documented here and in the PR description.
- *
- * NOTE: the background is FLAT `var(--accent-1)` as of 2026-08-29 — DESIGN.md
- * §8.1 retired the gradient (every Claude Design board draws the CTA flat).
- * `.primaryGradient` is now a misnomer kept only as an alias; nothing
- * references it, so it can be deleted in a separate cleanup.
- */
 .cta,
-.primaryGradient {
+.strong,
+.secondary,
+.destructive,
+.chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 48px;
-  padding: 14px 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.cta,
+.strong,
+.secondary,
+.destructive {
+  min-height: 50px;
+  padding: 0 20px;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+}
+
+.cta {
   background: var(--accent-1-fill);
   color: #fff;
-  border: 0;
-  border-radius: var(--radius-md);
-  font-family: inherit;
-  /* Phase 1 token migration (2026-09-26): --fs-caption used to be 14px
-   * (mobile 13px) and read fine at CTA scale. The new 5-step scale makes
-   * --fs-caption 12px, which would visibly shrink this button's label —
-   * pinned to --fs-body (14px) instead so this PR causes no visual change. */
+}
+.cta:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-1-fill), #000 8%);
+}
+
+.strong {
+  background: var(--color-strong-fill);
+  color: var(--color-strong-text);
+}
+/* mixed with its own label color: black mixed into the ink fill would not show */
+.strong:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-strong-fill), var(--color-strong-text) 8%);
+}
+
+.secondary {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-surface-2), var(--color-text) 6%);
+}
+
+.destructive {
+  background: var(--color-destructive-fill);
+  color: var(--color-destructive-fill-text);
+}
+.destructive:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-destructive-fill), #000 8%);
+}
+
+.chip {
+  min-height: 36px;
+  padding: 0 16px;
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
   font-size: var(--fs-body);
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: none;
-  /* Transition: transform (normal) + box-shadow (slow, ease-out) per DESIGN.md §8.1 */
-  transition:
-    transform var(--motion-normal) var(--motion-ease),
-    box-shadow var(--motion-slow) var(--motion-ease-out);
+  font-weight: var(--fw-medium);
+}
+.chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-tint), var(--accent-tint-text) 8%);
+}
+.chip[aria-pressed='true'] {
+  background: var(--accent-1-fill);
+  color: #fff;
+}
+.chip[aria-pressed='true']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-1-fill), #000 8%);
 }
 
-.cta:hover,
-.primaryGradient:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--accent-1) 35%, transparent);
-}
-
-/* Click moment: glow appears instantly, fades out over slow duration */
-.cta:active,
-.primaryGradient:active {
-  transform: translateY(0);
-  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-1) 28%, transparent);
-  transition:
-    transform var(--motion-normal) var(--motion-ease),
-    box-shadow 0s;
+.cta:active:not(:disabled),
+.strong:active:not(:disabled),
+.secondary:active:not(:disabled),
+.destructive:active:not(:disabled),
+.chip:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .cta:focus-visible,
-.primaryGradient:focus-visible {
+.strong:focus-visible,
+.secondary:focus-visible,
+.destructive:focus-visible,
+.chip:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 3px;
 }
 
 .cta:disabled,
-.primaryGradient:disabled {
+.strong:disabled,
+.secondary:disabled,
+.destructive:disabled,
+.chip:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cta:active:not(:disabled),
+  .strong:active:not(:disabled),
+  .secondary:active:not(:disabled),
+  .destructive:active:not(:disabled),
+  .chip:active:not(:disabled) {
+    transform: none;
+  }
 }

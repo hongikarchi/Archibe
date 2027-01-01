@@ -1,0 +1,118 @@
+/* BoardLikers — the "who liked this" row and its sheet (#429). */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+.count { margin: 12px 0 0; color: var(--color-text); font-size: var(--fs-body); font-weight: var(--fw-semibold); }
+.stack { display: flex; flex-shrink: 0; padding: 2px; }
+.face {
+  display: flex;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--color-card);
+}
+.face + .face { margin-left: -10px; }
+/* Only the handle gives way; the words around it stay whole. */
+.sentence { display: flex; flex: 1; min-width: 0; }
+.words { flex-shrink: 0; white-space: pre; }
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chevron { flex-shrink: 0; padding-right: 2px; font-size: var(--fs-emphasis); }
+
+.scroller {
+  max-height: calc(85vh - 160px);
+  margin-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.list { margin: 0; padding: 0; list-style: none; }
+.item,
+.skeletonRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+}
+.person {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 60px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+  text-align: left;
+  cursor: pointer;
+}
+.handle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pill,
+.more {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+}
+.pill {
+  flex-shrink: 0;
+  min-width: 88px;
+  background: var(--accent-tint);
+  color: var(--accent-tint-text);
+}
+.pill.following,
+.more {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+.more { display: block; width: 100%; margin-top: 8px; }
+.pill:disabled,
+.more:disabled { opacity: 0.6; cursor: default; }
+.row:focus-visible,
+.person:focus-visible,
+.pill:focus-visible,
+.more:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: -2px;
+}
+.error {
+  margin: 0 0 8px;
+  text-align: right;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+}
+.empty {
+  margin: 16px 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+  text-align: center;
+}

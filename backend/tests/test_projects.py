@@ -2,7 +2,7 @@
 test_projects.py -- Project CRUD and building batch integration tests.
 
 Migrated from apps/recommendation/tests.py to use pytest fixtures
-from conftest.py (SQLite in-memory DB, JWT auth).
+from conftest.py (test database, JWT auth).
 """
 import pytest
 from unittest.mock import patch
@@ -98,6 +98,11 @@ class TestProjectDetailView:
     ):
         """Private project GET by non-owner returns 403 with body {'detail': 'Forbidden'}."""
         project = Project.objects.create(user=user_profile, name='Private', visibility='private')
+        from django.contrib.auth.models import User
+        from apps.accounts.models import UserProfile
+        viewer = User.objects.create_user(username='viewer')
+        UserProfile.objects.create(user=viewer, display_name='viewer')
+        api_client.force_authenticate(viewer)
         resp = api_client.get(f'/api/v1/projects/{project.project_id}/')
         assert resp.status_code == 403
         assert resp.json() == {'detail': 'Forbidden'}
@@ -365,10 +370,10 @@ class TestUserProjectsListView:
         assert data['page'] == 1
         assert data['has_more'] is False
 
-    # -- BACK-PRIVACY-1: report_image must never leak from this AllowAny endpoint ---
+    # -- BACK-PRIVACY-1: report_image must never leak from this endpoint ---
 
-    def test_report_image_absent_for_anonymous_caller(self, api_client, user_profile):
-        """Anonymous caller must not receive report_image/report_image_mime keys."""
+    def test_report_image_absent_for_non_owner_caller(self, api_client, user_profile):
+        """Non-owner caller must not receive report_image/report_image_mime keys."""
         Project.objects.create(
             user=user_profile,
             name='PublicBoard',
@@ -377,6 +382,11 @@ class TestUserProjectsListView:
             report_image='base64-image-data',
             report_image_mime='image/png',
         )
+        from django.contrib.auth.models import User
+        from apps.accounts.models import UserProfile
+        viewer = User.objects.create_user(username='viewer')
+        UserProfile.objects.create(user=viewer, display_name='viewer')
+        api_client.force_authenticate(viewer)
         resp = api_client.get(f'/api/v1/users/{user_profile.user.id}/projects/')
         assert resp.status_code == 200
         data = resp.json()
@@ -387,7 +397,7 @@ class TestUserProjectsListView:
 
     def test_report_image_absent_for_owner_caller_too(self, auth_client, user_profile):
         """Owner calling THIS endpoint (not GET /projects/) also gets no report_image —
-        the public list serializer applies regardless of caller identity."""
+        same response shape regardless of caller identity."""
         Project.objects.create(
             user=user_profile,
             name='OwnBoard',
@@ -402,13 +412,12 @@ class TestUserProjectsListView:
         assert 'report_image' not in result
         assert 'report_image_mime' not in result
 
-    def test_owner_projects_list_still_contains_report_image(self, auth_client, user_profile):
-        """Regression guard: GET /api/v1/projects/ (owner list) must keep shipping
-        report_image/report_image_mime — App.jsx:929 login project-sync depends on it.
+    def test_owner_projects_list_omits_report_image(self, auth_client, user_profile):
+        """GET /api/v1/projects/ (owner list) does not ship the stored image either.
 
         Explicit cache.clear() first: get_or_build_projects_list uses a
         process-wide LocMemCache keyed by profile_id (pk reused across tests
-        on the per-test SQLite DB), so a stale page-1 payload cached by an
+        on the test database), so a stale page-1 payload cached by an
         earlier test in this module could otherwise mask a regression here.
         """
         from django.core.cache import cache
@@ -423,8 +432,8 @@ class TestUserProjectsListView:
         resp = auth_client.get('/api/v1/projects/')
         assert resp.status_code == 200
         result = resp.json()['results'][0]
-        assert result.get('report_image') == 'base64-image-data'
-        assert result.get('report_image_mime') == 'image/png'
+        assert 'report_image' not in result
+        assert 'report_image_mime' not in result
 
 
 # -- Building Batch --------------------------------------------------------

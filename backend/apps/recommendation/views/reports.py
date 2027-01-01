@@ -10,13 +10,17 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import HasCurrentConsent, IsVerifiedUser
+
 from ..models import Project
 from .. import services
 from ..caches import evict_projects_list, evict_project_detail, evict_user_profile_detail
+from ..discovery_feed import DISCOVERY_REPORT_MARK, is_discovery_draft
 from ..report_name import followed_board_name
 from ..report_signature import liked_count, liked_signature
 from ..services.axis_scores import compute_axis_scores
-from ..throttles import ReportGenerateThrottle, ReportImageThrottle
+from ..services.persona_arch import persona_arch_for
+from ..throttles import ReportGenerateDayThrottle, ReportGenerateThrottle
 from ._shared import _get_profile, _liked_id_only
 
 logger = logging.getLogger('apps.recommendation')
@@ -25,9 +29,11 @@ RC = settings.RECOMMENDATION
 
 # ── Reports ───────────────────────────────────────────────────────────────────
 
-# Per-project report-generation lock (same scheme as the image lock below):
-# a duplicate concurrent POST waits for the leader and returns its stored
-# report instead of paying for a second LLM call. TTL is a crash fallback.
+# Per-project report-generation lock: a duplicate concurrent POST waits for the
+# leader and returns its stored report instead of paying for a second LLM call.
+# The lock value is a per-request token; release is compare-then-delete so a
+# leader whose TTL expired never deletes a later leader's lock. TTL is a crash
+# fallback.
 REPORT_LOCK_TTL = 120
 # Must stay below the client fetch timeout (frontend core.js FETCH_TIMEOUT_MS=15s)
 # so the follower's 202 actually reaches the browser.
@@ -45,8 +51,8 @@ def _generation_id(report):
 
 
 class ProjectReportGenerateView(APIView):
-    permission_classes = [IsAuthenticated]
-    throttle_classes   = [ReportGenerateThrottle]
+    permission_classes = [IsAuthenticated, IsVerifiedUser, HasCurrentConsent]
+    throttle_classes   = [ReportGenerateThrottle, ReportGenerateDayThrottle]
 
     def post(self, request, pk):
         profile = _get_profile(request)
@@ -63,7 +69,9 @@ class ProjectReportGenerateView(APIView):
             # legacy-format stored axis_scores is returned as-is (original
             # BACK-REPORT-CACHE-1 behaviour). It only upgrades to the new
             # embedding-projection shape via the generate/regenerate path below.
-            return Response({'final_report': project.final_report, 'axis_scores': project.axis_scores})
+            # cached: nothing was generated, so the board was not renamed either.
+            return Response({'final_report': project.final_report, 'axis_scores': project.axis_scores,
+                             'persona_arch': project.persona_arch, 'cached': True})
 
         prev_gen = _generation_id(project.final_report)
         fr = project.final_report
@@ -103,8 +111,8 @@ class ProjectReportGenerateView(APIView):
                 like_count_mismatch,
             )
         finally:
-            # Release only our own lock (get-then-delete race accepted, see
-            # IMAGE_LOCK_TTL note).
+            # Release only our own lock. get-then-delete is not atomic (Django's
+            # cache API has no compare-and-delete); the tiny race is accepted.
             if cache.get(lock_key) == lock_token:
                 cache.delete(lock_key)
 
@@ -146,7 +154,8 @@ class ProjectReportGenerateView(APIView):
             and isinstance(fr, dict)
             and fr.get('source_signature') == current_sig
         ):
-            return Response({'final_report': fr, 'axis_scores': project.axis_scores})
+            return Response({'final_report': fr, 'axis_scores': project.axis_scores,
+                             'persona_arch': project.persona_arch})
         return None
 
     @staticmethod
@@ -184,9 +193,9 @@ class ProjectReportGenerateView(APIView):
 
     @staticmethod
     def _stored_response(pk):
-        row = Project.objects.filter(project_id=pk).values('final_report', 'axis_scores').first()
+        row = Project.objects.filter(project_id=pk).values('final_report', 'axis_scores', 'persona_arch').first()
         if row and row['final_report']:
-            return Response({'final_report': row['final_report'], 'axis_scores': row['axis_scores']})
+            return Response(row)
         return None
 
     def _wait_for_leader(self, pk, lock_key, prev_sig, prev_gen=None, current_sig=None):
@@ -259,6 +268,13 @@ class ProjectReportGenerateView(APIView):
         # Empty sink (mocked/failed prefetch) -> None -> compute_axis_scores queries itself.
         axis_scores = compute_axis_scores(liked_id_strings, embeddings=embedding_sink or None)
 
+        # The arch is decoration: failing to decide it never fails the report.
+        try:
+            persona_arch = persona_arch_for(liked_id_strings, axis_scores)
+        except Exception:
+            logger.exception('Persona arch not decided (project=%s)', pk)
+            persona_arch = None
+
         # FULL-REPORT-UI-1: stamp which liked set this report was built from so
         # ProjectSerializer.report_stale can detect later liked-building changes.
         if isinstance(report, dict):
@@ -286,7 +302,8 @@ class ProjectReportGenerateView(APIView):
                 and stored.get('source_signature') == current_sig
                 and prev_sig != current_sig
             ):
-                return Response({'final_report': stored, 'axis_scores': locked.axis_scores})
+                return Response({'final_report': stored, 'axis_scores': locked.axis_scores,
+                                 'persona_arch': locked.persona_arch})
 
             # Board name follows the new persona name unless the user renamed it
             # (current name != OLD report's persona name). Decided from the
@@ -294,9 +311,15 @@ class ProjectReportGenerateView(APIView):
             # old report is the one actually being replaced.
             new_name = followed_board_name(locked.name, stored, report, language)
 
+            # The rename takes the draft's name prefix away: keep its origin in the
+            # report, so Discovery still finds the board by id.
+            if isinstance(report, dict) and is_discovery_draft(locked):
+                report['generation_id'] = DISCOVERY_REPORT_MARK + report['generation_id']
+
             locked.final_report = report
             locked.axis_scores = axis_scores
-            update_fields = ['final_report', 'axis_scores']
+            locked.persona_arch = persona_arch
+            update_fields = ['final_report', 'axis_scores', 'persona_arch']
             if new_name is not None:
                 locked.name = new_name
                 update_fields.append('name')
@@ -312,218 +335,27 @@ class ProjectReportGenerateView(APIView):
         evict_user_profile_detail(profile.user.id)
         # Diagnostic: re-read the board's CURRENT liked set (one small query) so a
         # like that landed during the LLM call shows as liked_now != liked_used.
-        liked_used = liked_count(liked_id_strings)
-        now_ids = Project.objects.filter(pk=project.pk).values_list('liked_ids', flat=True).first()
-        liked_now = liked_count(now_ids)
-        logger.info(
-            'Persona report generated: project=%s regenerate=%s liked_used=%d liked_now=%d '
-            'current_sig=%s prev_sig=%s now_sig=%s',
-            pk, bool(request.data.get('regenerate')), liked_used, liked_now,
-            current_sig, prev_sig, liked_signature(now_ids),
-        )
-        if liked_now != liked_used:
-            logger.warning(
-                'Report built from %d likes but board now has %d (project=%s)',
-                liked_used, liked_now, pk,
+        # The report is saved: a failure here must not answer 500, or the client
+        # asks (and pays) for another one.
+        try:
+            liked_used = liked_count(liked_id_strings)
+            now_ids = Project.objects.filter(pk=project.pk).values_list('liked_ids', flat=True).first()
+            liked_now = liked_count(now_ids)
+            logger.info(
+                'Persona report generated: project=%s regenerate=%s liked_used=%d liked_now=%d '
+                'current_sig=%s prev_sig=%s now_sig=%s',
+                pk, bool(request.data.get('regenerate')), liked_used, liked_now,
+                current_sig, prev_sig, liked_signature(now_ids),
             )
-        body = {'final_report': report, 'axis_scores': axis_scores}
+            if liked_now != liked_used:
+                logger.warning(
+                    'Report built from %d likes but board now has %d (project=%s)',
+                    liked_used, liked_now, pk,
+                )
+        except Exception:
+            logger.exception('Report saved, but its diagnostic re-read failed (project=%s)', pk)
+        body = {'final_report': report, 'axis_scores': axis_scores, 'persona_arch': persona_arch,
+                'cached': False}
         if like_count_mismatch:
             body['like_count_mismatch'] = True
         return Response(body)
-
-
-class ProjectReportImageFetchView(APIView):
-    """GET /api/v1/projects/<pk>/report-image/ — serve a board's persona image.
-
-    Split from the generating POST on purpose: board cards need to READ the
-    image, and Project.report_image is base64 TEXT (~200KB). Inlining it in the
-    profile's board list (page_size up to 50) would make one response megabytes
-    wide, so the list ships a pointer and each card fetches lazily. Mirrors the
-    /people feed's report-image endpoint.
-
-    Visibility mirrors the board LIST exactly (accounts/views/profile.py
-    `_build_boards_field`): the owner sees their own boards, everyone else only
-    `visibility='public'` ones. Without this the pointer would become a way to
-    read private boards' images.
-
-    404 when absent — callers treat that as "no image" and fall back, they do
-    not retry.
-    """
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request, pk):
-        project = (
-            Project.objects
-            .filter(project_id=pk)
-            .values('report_image', 'report_image_mime', 'visibility', 'user_id',
-                    'is_temp')
-            .first()
-        )
-        if not project:
-            return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        profile = _get_profile(request)
-        is_owner = profile is not None and profile.pk == project['user_id']
-        # is_temp: an unconfirmed in-progress board is never public to others,
-        # even though new boards default to visibility='public'.
-        if not is_owner and (project['visibility'] != 'public' or project['is_temp']):
-            # Same shape as "missing" so the endpoint never confirms that a
-            # private board exists.
-            return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        if not project['report_image']:
-            return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        return Response({
-            'image_data': project['report_image'],
-            'mime_type': project['report_image_mime'] or 'image/png',
-        })
-
-
-# FULL-REPORT-IMG-1: per-project in-flight lock for paid image generation.
-# The lock VALUE is a per-request uuid4 token; release is compare-then-delete so
-# a leader whose TTL expired never deletes a LATER leader's lock. (The
-# get-then-delete is not atomic -- the tiny window between the two calls is an
-# accepted race; Django's cache API has no compare-and-delete.)
-# TTL is a crash fallback AND must exceed the worst-case leader time: 45 s
-# per-call timeout x 1 retry x 1 model fallback = ~180 s.
-IMAGE_LOCK_TTL = 180
-# A duplicate request waits (polling the lock) at most this long before
-# answering 202 'in_progress' (client re-POSTs after retry_after) so it holds a
-# request thread for less time.
-IMAGE_WAIT_BUDGET = 25
-IMAGE_WAIT_POLL = 1.0
-
-
-def _image_lock_key(pk):
-    return f'report_image_lock:{pk}'
-
-
-class ProjectReportImageView(APIView):
-    """POST /api/v1/projects/<pk>/report/generate-image/
-
-    FULL-REPORT-IMG-1: works BEFORE the report exists, so the frontend fires it
-    in parallel with report/generate/ the moment swipes end.
-
-    Prompt source:
-      - project.final_report present -> report-based prompt (unchanged).
-      - absent -> deterministic Python taste facts of the project's liked /
-        disliked buildings (services.build_image_report_from_facts) -- no LLM.
-
-    Responses:
-      200 {image_data, mime_type, prompt}  stored image (prompt null) or fresh.
-      202 {status: 'in_progress', retry_after}  another request is generating
-          this project's image and did not finish within IMAGE_WAIT_BUDGET s;
-          NO second paid generation was started -- re-POST after retry_after.
-      400 no liked buildings (and no report) | 404 not found / no building data
-      500 generation failed (also returned to a waiter whose leader failed).
-
-    Dedupe: cache.add lock per project. A concurrent request waits for the
-    leader and returns the leader's stored image. Saves use update_fields, so
-    they never overwrite final_report/axis_scores written concurrently by
-    ProjectReportGenerateView (which likewise only writes its own columns).
-    """
-    permission_classes = [IsAuthenticated]
-    throttle_classes   = [ReportImageThrottle]
-
-    @staticmethod
-    def _stored_response(pk):
-        row = Project.objects.filter(project_id=pk).values('report_image', 'report_image_mime').first()
-        if row and row['report_image']:
-            return Response({
-                'image_data': row['report_image'],
-                'mime_type': row['report_image_mime'],
-                'prompt': None,
-            })
-        return None
-
-    def _wait_for_leader(self, pk, lock_key):
-        deadline = time.monotonic() + IMAGE_WAIT_BUDGET
-        while cache.get(lock_key) is not None:
-            if time.monotonic() >= deadline:
-                return Response(
-                    {'status': 'in_progress', 'detail': 'Image generation in progress.',
-                     'retry_after': 5},
-                    status=status.HTTP_202_ACCEPTED,
-                    headers={'Retry-After': '5'},
-                )
-            time.sleep(IMAGE_WAIT_POLL)
-        stored = self._stored_response(pk)
-        if stored is not None:
-            return stored
-        return Response({'detail': 'Image generation failed.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    def post(self, request, pk):
-        profile = _get_profile(request)
-        project = Project.objects.filter(project_id=pk, user=profile).first() if profile else None
-        if not project:
-            return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-
-        liked_id_strings = _liked_id_only(project.liked_ids)
-        if not project.final_report and not liked_id_strings:
-            return Response({'detail': 'No liked buildings yet'}, status=status.HTTP_400_BAD_REQUEST)
-
-        # BACK-REPORT-CACHE-1: short-circuit on stored image unless regenerate
-        # is explicitly requested (same rationale as ProjectReportGenerateView).
-        regenerate = bool(request.data.get('regenerate'))
-        if project.report_image and not regenerate:
-            return Response({
-                'image_data': project.report_image,
-                'mime_type': project.report_image_mime,
-                'prompt': None,
-            })
-
-        lock_key = _image_lock_key(pk)
-        lock_token = uuid.uuid4().hex
-        if not cache.add(lock_key, lock_token, IMAGE_LOCK_TTL):
-            return self._wait_for_leader(pk, lock_key)
-
-        try:
-            if not regenerate:
-                # A leader may have stored the image between our first read
-                # and acquiring the lock.
-                stored = self._stored_response(pk)
-                if stored is not None:
-                    return stored
-
-            if project.final_report:
-                image_source = project.final_report
-            else:
-                image_source = services.build_image_report_from_facts(
-                    liked_id_strings, list(project.disliked_ids or []),
-                )
-                if not image_source:
-                    return Response(
-                        {'detail': 'No building data found for image generation'},
-                        status=status.HTTP_404_NOT_FOUND,
-                    )
-
-            result = services.generate_persona_image(image_source)
-            if not result:
-                return Response(
-                    {'detail': 'Image generation failed.'},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                )
-
-            # update_fields: write ONLY the image columns so a report saved
-            # concurrently (final_report/axis_scores) is never clobbered by
-            # this request's stale in-memory Project.
-            project.report_image = result['image_data']
-            project.report_image_mime = result['mime_type']
-            project.save(update_fields=['report_image', 'report_image_mime'])
-            evict_projects_list(profile.id)
-            evict_project_detail(str(pk))
-            evict_user_profile_detail(profile.user.id)
-            logger.info(
-                'Persona image generated for project %s (%s)',
-                pk, 'report' if project.final_report else 'facts',
-            )
-            return Response({
-                'image_data': result['image_data'],
-                'mime_type': result['mime_type'],
-                'prompt': result['prompt'],
-            })
-        finally:
-            # Release only our own lock (see IMAGE_LOCK_TTL note on the race).
-            if cache.get(lock_key) == lock_token:
-                cache.delete(lock_key)

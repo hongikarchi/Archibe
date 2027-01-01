@@ -1,10 +1,8 @@
-"""Stands in for OpenAI (chat completions, also streamed) and Gemini (text and pictures).
+"""Stands in for OpenAI (chat completions, also streamed) and Gemini.
 
 A request whose text holds CASE-<name>-<run> follows SCRIPTS[<name>]: one (seconds to wait, answer) per attempt,
 the last one again when they run out, counted per run. Everything else is answered at once.
 """
-import base64
-import io
 import json
 import re
 import threading
@@ -12,10 +10,7 @@ import time
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from PIL import Image
-
 NEVER = (200, 'ok')
-FALLBACK = ('gemini-2.5-flash', 'gemini-2.5-flash-image')   # settings.py: GEMINI_*_MODEL_FALLBACK
 SCRIPTS = {
     # search and report text: 15 s per attempt, 2 attempts
     'normal': [(3, 'ok')],
@@ -23,19 +18,10 @@ SCRIPTS = {
     'retry': [NEVER, (14, 'ok')],
     'dead': [NEVER],
     'worst': [NEVER, (14.5, 404), NEVER, (14.5, 'ok')],       # attempts 3 and 4 go to the fallback model
-    # report picture: 45 s per attempt, 2 attempts
-    'pnormal': [(12, 'ok')],
-    'pslow': [(44, 'ok')],
-    'pretry': [NEVER, (44, 'ok')],
-    'pdead': [NEVER],
-    'pworst': [NEVER, (44, 'empty'), NEVER, (44, 'ok')],
     # search, streamed: an error before the first word starts the unstreamed call
     'error': [(4, 500)] * 3 + [NEVER, (14, 'ok')],
 }
 AXES = {'program': 'Museum', 'style': 'Brutalist', 'material': 'concrete', 'location_country': 'Japan'}
-buffer = io.BytesIO()
-Image.effect_noise((1344, 768), 90).convert('RGB').save(buffer, 'PNG')
-PICTURE = base64.b64encode(buffer.getvalue()).decode()
 attempts, lock = Counter(), threading.Lock()
 
 
@@ -53,7 +39,7 @@ def words(body, prompt):
             'filters': axes, 'filter_delta': {'set': dict.fromkeys(axes), 'remove': []}, 'image_focus': None,
             'filter_priority': ['style', 'program'], 'probe_needed': False, 'reply': '콘크리트 미술관을 찾았어요.',
             'probe_question': None, 'visual_description': 'A concrete museum.', 'confidence_score': .9, 'system_action': None})
-    block = {'persona_type': '콘크리트 산책자', 'one_liner': '한 줄', 'pattern_paragraph': '문단', 'description': '설명'}
+    block = {'persona_type': '콘크리트 산책자', 'pattern_paragraph': '문단', 'description': '설명'}
     return json.dumps({'ko': block, 'en': block, 'dominant_programs': ['Museum'], 'dominant_styles': ['Brutalist'],
                        'dominant_materials': ['concrete']}, ensure_ascii=False)
 
@@ -114,12 +100,7 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b'data: [DONE]\n\n')
             self.close_connection = True
             return
-        if answer == 'empty':
-            parts = []
-        elif 'IMAGE' in body.get('generationConfig', {}).get('responseModalities', []):
-            parts = [{'inlineData': {'mimeType': 'image/png', 'data': PICTURE}}]
-        else:
-            parts = [{'text': words(body, prompt)}]
+        parts = [{'text': words(body, prompt)}]
         self.send(200, {'candidates': [{'content': {'role': 'model', 'parts': parts}, 'finishReason': 'STOP', 'index': 0}],
                         'usageMetadata': {'promptTokenCount': 1, 'candidatesTokenCount': 1, 'totalTokenCount': 2}})
 

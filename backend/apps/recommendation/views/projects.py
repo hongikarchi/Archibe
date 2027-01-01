@@ -6,7 +6,7 @@ from django.db.models import IntegerField, OuterRef, Subquery
 from django.db.models.expressions import RawSQL
 from django.shortcuts import get_object_or_404
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,13 +16,10 @@ from ..serializers import (
     ProjectPatchResponseSerializer,
     ProjectSerializer,
     ProjectSelfUpdateSerializer,
-    PublicProjectListSerializer,
 )
 from ..caches import (
-    evict_taste,
     get_or_build_projects_list,
     evict_projects_list,
-    evict_discovery_feed,
     evict_user_profile_detail,
     evict_project_detail,
     get_project_detail_cache_key,
@@ -118,7 +115,8 @@ class ProjectListCreateView(APIView):
                         .select_related('user__user')
                         # PERF-1 change C: heavy LLM JSON not consumed by list view.
                         # BACK-LLM-2: conversation_history can be up to 64 KB — defer it too.
-                        .defer('analysis_report', 'conversation_history', 'axis_scores')
+                        .defer('analysis_report', 'conversation_history', 'axis_scores',
+                               'report_image', 'report_image_mime')
                         .annotate(
                             _latest_session_id=_latest_sid_sq,
                             _latest_like_count=_latest_lc_sq,
@@ -179,17 +177,18 @@ class ProjectListCreateView(APIView):
 class ProjectDetailView(APIView):
     """GET/PATCH/DELETE /api/v1/projects/{project_id}/ — BOARD1 Phase 13.
 
-    GET:   AllowAny — returns 200 for own or public; 403 for private non-owner.
+    Login required (401 without an account).
+    GET:   200 for own or public; 403 for private non-owner.
     PATCH: owner-only — name + visibility only (ProjectSelfUpdateSerializer).
     DELETE: owner-only — returns 404 for cross-user (not 403) to avoid leaking
             project existence to non-owners.
 
     Report fields: analysis_report is owner-only. final_report and axis_scores
-    are shown to non-owners/anonymous only on a public, confirmed board (this
+    are shown to non-owners only on a public, confirmed board (this
     detail GET passes share_report_with_viewers); report_stale is always False
     for non-owners.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, pk):
         from django.core.cache import cache as _cache
@@ -202,7 +201,10 @@ class ProjectDetailView(APIView):
         if cached is not None:
             return Response(cached)
 
-        project = get_object_or_404(Project.objects.select_related('user__user'), project_id=pk)
+        project = get_object_or_404(
+            Project.objects.select_related('user__user').defer('report_image', 'report_image_mime'),
+            project_id=pk,
+        )
         is_owner = profile and project.user_id == profile.pk
         if not is_owner and (project.visibility != 'public' or project.is_temp):
             return Response({'detail': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
@@ -248,7 +250,7 @@ class ProjectDetailView(APIView):
             # granted when the row belongs to the requesting user — a non-owner
             # request sees 404 without ever acquiring a row lock.
             # Defer the heavy blobs the PATCH never reads (report_image is
-            # ~270 KB base64); save() then writes only the loaded fields.
+            # ~270 KB base64 on older boards); save() then writes only the loaded fields.
             project = get_object_or_404(
                 Project.objects.select_for_update().filter(user=profile)
                 .defer('report_image', 'report_image_mime', 'analysis_report', 'conversation_history'),
@@ -292,9 +294,6 @@ class ProjectDetailView(APIView):
                             {'detail': 'verify_required', 'reason': 'board_limit_reached', 'limit': 3},
                             status=status.HTTP_403_FORBIDDEN,
                         )
-                if promoting:
-                    evict_taste(profile.id)
-                    evict_discovery_feed(profile.id)
 
             if remove_ids is not None:
                 remove_set = set(remove_ids)
@@ -315,8 +314,6 @@ class ProjectDetailView(APIView):
                     update_fields.append('final_report')
                 project.liked_ids = [item for item in project.liked_ids if _entry_id(item) not in remove_set]
                 project.save(update_fields=update_fields)
-                evict_taste(profile.id)
-                evict_discovery_feed(profile.id)
             if serializer is not None:
                 serializer.save()
 
@@ -348,9 +345,9 @@ class ProjectDetailView(APIView):
 class ProjectRecommendationsView(APIView):
     """GET /api/v1/projects/{project_id}/recommendations/ — FULL-REPORT-UI-1.
 
-    Owner, or anyone (incl. anonymous) when the board is public and not temp.
-    Otherwise: anonymous -> 404 (identical to unknown id), authenticated
-    non-owner -> 403 {'detail': 'Forbidden'}; unknown project 404. The access check runs
+    Login required. Owner, or anyone signed in when the board is public and not
+    temp. Otherwise 404, identical to an unknown id (no existence oracle). The
+    access check runs
     BEFORE the cache lookup, so the (requester-independent) cached payload is
     only served to permitted callers.
     Response: {'predicted_like_images': [card, ...]} — same cards and order as
@@ -358,7 +355,7 @@ class ProjectRecommendationsView(APIView):
     the board has no session / no like vectors. Cached per project (see
     get_project_recommendations_cache_key).
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
     throttle_classes = [ProjectRecommendationsThrottle]
 
     def get(self, request, pk):
@@ -366,14 +363,9 @@ class ProjectRecommendationsView(APIView):
 
         profile = _get_profile(request)
         project = Project.objects.only('project_id', 'user_id', 'visibility', 'is_temp').filter(project_id=pk).first()
-        if project is None:
+        is_owner = project and profile and project.user_id == profile.pk
+        if project is None or (not is_owner and (project.visibility != 'public' or project.is_temp)):
             return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-        is_owner = profile and project.user_id == profile.pk
-        if not is_owner and (project.visibility != 'public' or project.is_temp):
-            if not request.user.is_authenticated:
-                # Same 404 as an unknown id: no existence oracle for anonymous.
-                return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
-            return Response({'detail': 'Forbidden'}, status=status.HTTP_403_FORBIDDEN)
 
         cache_key = get_project_recommendations_cache_key(str(pk))
         cached = _cache.get(cache_key)
@@ -398,14 +390,15 @@ class ProjectRecommendationsView(APIView):
 class UserProjectsListView(APIView):
     """GET /api/v1/users/{user_id}/projects/ — BOARD1 Phase 13.
 
-    Non-owner: public projects only.
+    Login required. Non-owner: public projects only.
     Owner: public + private.
+    404 when the owner's account is deactivated.
     """
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request, user_id):
         from apps.accounts.models import UserProfile
-        target_profile = get_object_or_404(UserProfile, user__id=user_id)
+        target_profile = get_object_or_404(UserProfile, user__id=user_id, user__is_active=True)
         requester_profile = _get_profile(request)
         is_owner = requester_profile and requester_profile.pk == target_profile.pk
         try:
@@ -436,9 +429,7 @@ class UserProjectsListView(APIView):
             .select_related('user__user')
             # PERF-1 change C: heavy LLM JSON not consumed by list view.
             # BACK-LLM-2: conversation_history can be up to 64 KB — defer it too.
-            # BACK-PRIVACY-1: report_image (~200KB base64) deferred as well — safe
-            # only because THIS endpoint serializes with PublicProjectListSerializer
-            # for every caller, which never reads the field.
+            # report_image (~200KB base64) is never serialized: don't load it.
             .defer('analysis_report', 'conversation_history', 'axis_scores',
                    'report_image', 'report_image_mime')
             .annotate(
@@ -458,11 +449,7 @@ class UserProjectsListView(APIView):
         has_more = len(chunk_plus_one) > page_size
         chunk = chunk_plus_one[:page_size]
         return Response({
-            # BACK-PRIVACY-1: PublicProjectListSerializer (not ProjectListSerializer)
-            # — this endpoint is AllowAny; must not leak report_image/_mime base64
-            # blobs to anonymous callers. Owner GET /projects/ keeps the full
-            # ProjectListSerializer (App.jsx:929 login project-sync needs it).
-            'results':  PublicProjectListSerializer(chunk, many=True, context={'request': request}).data,
+            'results':  ProjectListSerializer(chunk, many=True, context={'request': request}).data,
             'total':    None,   # deprecated — frontend uses has_more
             'page':     page,
             'has_more': has_more,

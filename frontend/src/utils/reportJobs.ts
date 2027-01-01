@@ -1,6 +1,6 @@
 /**
  * utils/reportJobs.ts
- * Shared in-flight store for persona-report generation (sibling of reportImageJobs).
+ * Shared in-flight store for persona-report generation.
  *
  * Several independent triggers can generate the same board's report (swipe-end in
  * App, the results page repair, the board page auto-generate, the manual
@@ -11,19 +11,23 @@
  *  - regenerate(id) joins a running regeneration; if a FIRST generation is running
  *    it waits for it to settle (failure ignored) and then starts exactly one
  *    regeneration (the user's explicit regenerate intent is never swallowed).
+ *  - firstReport(id) generate() for a screen that shows no report yet, plus a check
+ *    of a stored report the server hands back instead (`cached`).
  * `afterSuccess` (regenerate leader only) runs once when the new report has
- * landed; it runs even if the caller unmounted. It must NOT be used to regenerate
- * the persona image: the image is regenerated only by the owner's refresh button.
+ * landed; it runs even if the caller unmounted.
  *
  * regenFailed(id) is true when the last regeneration failed (an older report is
  * still what the user sees) and stays so until a regeneration succeeds. A 'first'
  * run never clears it: with a report on the server it just returns the old one.
  */
+import { countDistinctLikedCards, regenClientLikedCount, shouldRegenerateAfterSession } from './reportStale.ts'
+
 type Kind = 'first' | 'regen'
 
 export function createReportJobs(generate: (id: string, opts: { regenerate: boolean, clientLikedCount?: number }) => Promise<any>) { // TODO(ts): response shape
   const inflight = new Map<string, { kind: Kind, p: Promise<any> }>()
   const waiting = new Map<string, Promise<any>>()   // regenerate() calls queued behind a first generation
+  const firsts = new Map<string, Promise<any>>()    // firstReport() calls, including their check
 
   const failed = new Set<string>()
   const listeners = new Set<() => void>()
@@ -85,6 +89,34 @@ export function createReportJobs(generate: (id: string, opts: { regenerate: bool
       }
       return start(id, 'regen', afterSuccess, clientLikedCount)
     },
+    /**
+     * First report of a board that shows none (swipe end, results page); concurrent
+     * calls share one run. `cached` means the answer to an earlier first report was
+     * lost: the board is read once and a report older than the likes is made again
+     * once. `maybeStale` on the result: that check or regeneration failed.
+     */
+    firstReport(id: string, { cards, extraLikes = 0, getBoard, getPendingLikes }: { cards?: any, extraLikes?: number, getBoard: (id: string) => Promise<any>, getPendingLikes: () => number }): Promise<any> {
+      const cur = firsts.get(id)
+      if (cur) return cur
+      const run = async () => {
+        const data = await api.generate(id, { clientLikedCount: countDistinctLikedCards(cards, extraLikes) })
+        if (!data?.cached || !data.final_report) return data
+        // Read before the board: a like committing in between must still count.
+        const pendingLikes = getPendingLikes()
+        try {
+          const board = await getBoard(id)
+          if (!shouldRegenerateAfterSession({ hadReport: true, reportStale: board.report_stale === true, pendingLikes })) return data
+          const renewed = await api.regenerate(id, { clientLikedCount: regenClientLikedCount({ cards, extraLikes, board, pendingLikes }) })
+          if (renewed?.final_report) return renewed
+        } catch (err) {
+          console.error(`[reportPath:firstReport.check] project=${id}`, err)
+        }
+        return { ...data, maybeStale: true }
+      }
+      const p = run().finally(() => { if (firsts.get(id) === p) firsts.delete(id) })
+      firsts.set(id, p)
+      return p
+    },
     /** True only while a REGENERATION is in flight (not a first generation). */
     isRegenerating(id: string) { return inflight.get(id)?.kind === 'regen' },
     regenFailed(id: string) { return failed.has(id) },
@@ -92,7 +124,7 @@ export function createReportJobs(generate: (id: string, opts: { regenerate: bool
       listeners.add(listener)
       return () => { listeners.delete(listener) }
     },
-    reset() { inflight.clear(); waiting.clear(); failed.clear(); notify() },
+    reset() { inflight.clear(); waiting.clear(); firsts.clear(); failed.clear(); notify() },
   }
   return api
 }

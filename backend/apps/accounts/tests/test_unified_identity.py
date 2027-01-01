@@ -159,7 +159,9 @@ def test_user_mini_serializer_has_handle():
 
 
 @pytest.mark.django_db
-def test_resync_identity_dry_run_then_apply():
+@pytest.mark.admin_dev_open
+def test_resync_identity_dry_run_then_apply(settings):
+    settings.DEBUG = True
     a = _profile('r1', handle=None, display_name='Nameless')
     b = _profile('r2', handle='good_id', display_name='Different')
     c = _profile('r3', handle='ok_id', display_name='ok_id')
@@ -182,12 +184,26 @@ def test_resync_identity_dry_run_then_apply():
 
 
 @pytest.mark.django_db
-def test_resync_identity_refuses_prod_host(settings):
-    settings.DATABASES['default'] = {
-        **settings.DATABASES['default'], 'HOST': 'ep-broad-hat-123.neon.tech',
-    }
-    with pytest.raises(CommandError):
-        call_command('resync_identity', '--apply', stdout=StringIO())
+@pytest.mark.parametrize('debug, host', [
+    (True, 'ep-broad-hat-123.neon.tech'),
+    (True, 'made-up-name.abc123.ap-northeast-2.rds.amazonaws.com'),
+    (False, ''),
+])
+@pytest.mark.admin_dev_open
+def test_resync_identity_refuses_production(settings, monkeypatch, debug, host):
+    p = _profile('r4', handle='good_id', display_name='Different')
+    settings.DEBUG = debug
+    monkeypatch.setitem(settings.DATABASES['default'], 'HOST', host)
+    for args in ([], ['--apply']):
+        with pytest.raises(CommandError):
+            call_command('resync_identity', *args, stdout=StringIO())
+    p.refresh_from_db()
+    assert p.display_name == 'Different'
+
+    call_command('resync_identity', '--apply', '--allow-prod',
+                 stdout=StringIO(), stderr=StringIO())
+    p.refresh_from_db()
+    assert p.display_name == 'good_id'
 
 
 @pytest.mark.django_db

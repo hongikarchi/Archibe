@@ -31,7 +31,6 @@ function _recordCall(entry: ApiCallRecord) {
   if (_callHistory.length > _CALL_HISTORY_SIZE) _callHistory.shift()
 }
 export function getLastCall() { return _callHistory[_callHistory.length - 1] || null }
-export function getCallHistory() { return _callHistory.slice() }
 
 // -- JWT token storage -----------------------------------------------------
 
@@ -62,6 +61,18 @@ export function _fetchWithTimeout(url: string, options?: RequestInit, timeoutMs:
     .finally(() => clearTimeout(timer))
 }
 
+// -- HTTP error ------------------------------------------------------------
+
+async function _httpError(res: Response) {
+  const err = await res.json().catch(() => ({}))
+  const retryAfter = Number(res.headers?.get?.('Retry-After'))
+  return Object.assign(new Error(err.detail || err.message || 'API error'), {
+    status: res.status,
+    data: err,
+    ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
+  })
+}
+
 // -- Token refresh (internal) ----------------------------------------------
 
 // Single-flight refresh: concurrent 401s share one refresh call.
@@ -69,6 +80,8 @@ export function _fetchWithTimeout(url: string, options?: RequestInit, timeoutMs:
 let _refreshPromise: Promise<boolean> | null = null
 let _sessionExpiredDispatched = false
 
+// false = the session is over. A 429 throws instead: the refresh token is still
+// good, so the person stays signed in and the call fails like any throttled one.
 async function _doRefresh(): Promise<boolean> {
   // Reset the once-guard at the start of each new refresh cycle
   _sessionExpiredDispatched = false
@@ -80,6 +93,7 @@ async function _doRefresh(): Promise<boolean> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh }),
     })
+    if (res.status === 429) throw await _httpError(res)
     if (!res.ok) return false
     const data = await res.json()
     localStorage.setItem('archithon_access', data.access)
@@ -87,7 +101,8 @@ async function _doRefresh(): Promise<boolean> {
       localStorage.setItem('archithon_refresh', data.refresh)
     }
     return true
-  } catch {
+  } catch (err: any) {
+    if (err?.status === 429) throw err
     return false
   }
 }
@@ -98,6 +113,48 @@ function _tryRefresh() {
   if (_refreshPromise) return _refreshPromise
   _refreshPromise = _doRefresh().finally(() => { _refreshPromise = null })
   return _refreshPromise
+}
+
+// -- Session expiry hold ---------------------------------------------------
+
+// While the account is being deleted, other requests (polls) start getting 401
+// before the delete call has answered. Those must not log the user out: the
+// expiry is remembered and only acted on if the account turns out to still exist.
+let _expiryHeld = false
+let _expirySwallowed = false
+
+function _expireSession() {
+  clearTokens()
+  // Notify App to log out -- avoids circular imports.
+  // Once-guard: all concurrent callers share the same _tryRefresh() result;
+  // dispatch session-expired exactly once per failed-refresh cycle.
+  if (!_sessionExpiredDispatched) {
+    _sessionExpiredDispatched = true
+    window.dispatchEvent(new CustomEvent('archithon:session-expired'))
+  }
+}
+
+/** Returns release(accountDeleted); call it exactly once. */
+export function holdSessionExpiry() {
+  _expiryHeld = true
+  _expirySwallowed = false
+  return (accountDeleted: boolean) => {
+    _expiryHeld = false
+    if (_expirySwallowed && !accountDeleted) _expireSession()
+    _expirySwallowed = false
+  }
+}
+
+// -- Anonymous GET ---------------------------------------------------------
+
+/**
+ * A GET with no Authorization header: a 401 is a plain error, never a token
+ * refresh or the session-expired event. For pages a logged-out person opens.
+ */
+export async function publicGet(path: string, timeoutMs: number = FETCH_TIMEOUT_MS): Promise<any> {
+  const res = await _fetchWithTimeout(`${BASE}${path}`, { method: 'GET' }, timeoutMs)
+  if (!res.ok) throw await _httpError(res)
+  return res.json()
 }
 
 // -- Core fetch helper -----------------------------------------------------
@@ -152,25 +209,19 @@ export async function callApi(method: string, path: string, body?: unknown, retr
   if (res.status === 401 && retry) {
     const refreshed = await _tryRefresh()
     if (refreshed) return callApi(method, path, body, false, timeoutMs)
-    clearTokens()
-    // Notify App to log out -- avoids circular imports.
-    // Once-guard: all concurrent callers share the same _tryRefresh() result;
-    // dispatch session-expired exactly once per failed-refresh cycle.
-    if (!_sessionExpiredDispatched) {
-      _sessionExpiredDispatched = true
-      window.dispatchEvent(new CustomEvent('archithon:session-expired'))
-    }
+    if (_expiryHeld) _expirySwallowed = true
+    else _expireSession()
     throw Object.assign(new Error('Session expired'), { status: 401 })
   }
 
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}))
-    const retryAfter = Number(res.headers?.get?.('Retry-After'))
-    throw Object.assign(new Error(err.detail || err.message || 'API error'), {
-      status: res.status,
-      data: err,
-      ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfter } : {}),
-    })
+    const err: any = await _httpError(res)
+    // AI endpoints refuse an account that has not agreed to the current terms;
+    // App sends the user to /consent. Never retried.
+    if (res.status === 403 && err.data?.detail === 'consent_required') {
+      window.dispatchEvent(new CustomEvent('archithon:consent-required'))
+    }
+    throw err
   }
   if (res.status === 204) return null
   return res.json()

@@ -9,10 +9,51 @@
 
 .avatarTrigger {
   position: relative;
-  display: inline-block;
+  display: block;
   cursor: pointer;
-  /* Remove default <label> browser styles */
-  margin-bottom: 18px;
+}
+
+.photo {
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Pentagon side before the assessment: a quiet circle. */
+.emptyShape {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--color-surface-2);
+}
+
+.name {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: var(--fw-regular);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.identity {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.statCount {
+  color: var(--color-text);
+  font-size: var(--fs-heading);
+  font-weight: var(--fw-bold);
+  line-height: 1.3;
 }
 
 /* Hidden file input — visually hidden but still focusable */
@@ -33,13 +74,13 @@
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.45);
+  background: var(--color-scrim-soft);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  color: #fff;
+  color: white;
   font-size: var(--fs-caption);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -51,18 +92,20 @@
   overflow: hidden;
 }
 
-/* Reveal on hover — CSS :hover per DESIGN.md §4 */
-.avatarTrigger:hover .avatarOverlay {
-  opacity: 1;
+/* Reveal on hover (not on touch, where hover sticks after a swipe) */
+@media (hover: hover) {
+  .avatarTrigger:hover .avatarOverlay {
+    opacity: 1;
+  }
 }
 
-/* Reveal on keyboard focus-within */
-.avatarTrigger:focus-within .avatarOverlay {
+/* Reveal on keyboard focus */
+.avatarTrigger:has(:focus-visible) .avatarOverlay {
   opacity: 1;
 }
 
 /* Accent focus ring on keyboard focus — themed (DESIGN.md §8.1 accent idiom) */
-.avatarTrigger:focus-within {
+.avatarTrigger:has(:focus-visible) {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-1) 55%, transparent);
   border-radius: 50%;
@@ -93,9 +136,9 @@
 /* ---- Inline upload error ---- */
 
 .uploadError {
-  margin-top: 8px;
-  color: var(--color-destructive, #D73A49);
-  font-size: 12px;
+  margin: 4px 0 8px;
+  color: var(--color-destructive);
+  font-size: var(--fs-caption);
   font-weight: 500;
   text-align: center;
   max-width: 200px;
@@ -107,14 +150,14 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 10px 14px;
+  padding: 0 16px;
   border-radius: var(--radius-pill);
   background: var(--color-surface-2);
-  border: 1px solid var(--color-border-soft);
+  border: 1px solid transparent;
   color: var(--color-text-2);
   text-decoration: none;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
   min-height: 44px;
   transition: transform var(--motion-fast) var(--motion-ease),
               border-color var(--motion-fast) var(--motion-ease),
@@ -124,7 +167,7 @@
 .linkPill:hover {
   transform: translateY(-1px);
   border-color: var(--accent-1);
-  color: var(--accent-1);
+  color: var(--accent-1-text);
 }
 
 .linkPill:focus-visible {
@@ -139,7 +182,7 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  padding: 6px 14px;
+  padding: 4px 22px;
   min-height: 44px;
   display: flex;
   flex-direction: column;
@@ -161,9 +204,8 @@
 }
 
 .statLabel {
-  color: var(--color-text-dim);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--color-text-muted);
+  font-size: var(--fs-body);
   transition: color var(--motion-fast) var(--motion-ease);
 }
 

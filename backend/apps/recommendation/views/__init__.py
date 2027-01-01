@@ -31,7 +31,6 @@ from .sessions import (
 from .swipe import (
     SwipeView,
     BuildingBatchView,
-    DiverseRandomView,
     # Private helpers accessed by tests
     _merge_buffer_into_exposed,
     _async_prefetch_thread,
@@ -40,12 +39,9 @@ from .discovery import (
     DiscoveryFeedView,
     DiscoveryFeedbackView,
     DiscoveryPromoteView,
-    BoardSurpriseView,
 )
 from .reports import (
     ProjectReportGenerateView,
-    ProjectReportImageView,
-    ProjectReportImageFetchView,
 )
 from .telemetry import (
     ImageLoadTelemetryView,
@@ -80,16 +76,12 @@ __all__ = [
     'SessionResultView',
     'SwipeView',
     'BuildingBatchView',
-    'DiverseRandomView',
     'TasteRecognizeView',
     'TasteCardsView',
     'DiscoveryFeedView',
     'DiscoveryFeedbackView',
     'DiscoveryPromoteView',
-    'BoardSurpriseView',
     'ProjectReportGenerateView',
-    'ProjectReportImageView',
-    'ProjectReportImageFetchView',
     'ImageLoadTelemetryView',
     'ImageLoadTelemetryThrottle',
     'RecommendedArchitectsView',

@@ -1,31 +1,13 @@
 /*
- * tokens.css — Design-system CSS variables.
+ * tokens.css — Design-system CSS variables (DESIGN.md §1-§3).
  *
- * Load order: tokens.css BEFORE index.css (see main.jsx).
+ * Load order: tokens.css BEFORE index.css (see main.tsx).
  *
- * Structure:
  *   :root          — invariant tokens (radius, motion, type, font, layout) + GitHub Light colors (default theme)
- *   [data-theme]   — color-only overrides for the 3 non-default themes
- *   [data-font]    — font-family override for noto-serif
+ *   [data-theme]   — color overrides for the 3 non-default themes
  *
- * Phase 1 (UI-consistency, 2026-09-26): type scale is now a single 5-step
- * scale with NO mobile media-query override (was desktop/mobile split).
- *
- * Derived-token math (for the ~16 "spirit" tokens):
- *   nav-bg      = bg at ~0.97 alpha over itself  → rgba(R,G,B, 0.97)
- *   header-bg   = bg at ~0.90 alpha
- *   ai-bubble   = surface at ~0.80 alpha
- *   user-bubble = surface-3 (solid)
- *   input-bg    = surface at ~0.95 alpha
- *   panel-bg    = surface at ~0.97 alpha
- *   progress-track = surface-3 (solid)
- *   tag-bg      = dark-on-light: rgba(0,0,0,0.07) / light-on-dark: rgba(255,255,255,0.18)
- *   tag-border  = dark-on-light: rgba(0,0,0,0.15) / light-on-dark: rgba(255,255,255,0.28)
- *   tag-label   = dark-on-light: rgba(0,0,0,0.40) / light-on-dark: rgba(255,255,255,0.50)
- *   nav-inactive = muted text
- *   nav-disabled = surface-3
- *   ai-bubble-border = border
- *   user-bubble-text = text
+ * Derived tokens: nav/header/input/panel/ai-bubble are the theme's bg or surface
+ * at high alpha; user-bubble = surface-3; progress-track = accent-tint.
  */
 
 /* ── Invariant tokens + GitHub Light default ────────────────────────────── */
@@ -35,22 +17,12 @@
  * [data-theme="..."] blocks below already override on top of this one via
  * normal CSS cascade/specificity, so this addition is additive-only. */
 :root, [data-theme="github-light"] {
-  /* -- Border radius ---------------------------------------------------------
-   * Roles (DESIGN.md §3.1) — pick by what the element IS, not by feel:
-   *   lg   (20)  — photo cards / swipe cards / tiles
-   *   md   (12)  — panels, surface cards, buttons incl. primary CTA, inputs
-   *   sm   (8)   — small inner elements (badges, skeleton lines)
-   *   xl   (24)  — bottom-sheet top corners
-   *   pill (999) — chips / tags / segments only
-   * Off-scale hardcoded values are retired — migrate on touch: 10px, 14px → md;
-   * 16px → lg; 4px, 6px → sm. (Migration itself is Phase 2/3, not this
-   * token-definition PR.)
-   */
-  --radius-sm:   8px;
-  --radius-md:   12px;
-  --radius-lg:   20px;
-  --radius-xl:   24px;
-  --radius-pill: 999px;
+  /* -- Border radius — pick by role (DESIGN.md §3.1) ------------------------ */
+  --radius-xs:   8px;    /* skeleton lines, small inner elements */
+  --radius-sm:   16px;   /* textareas, chat bubbles, small thumbnails, rows */
+  --radius-md:   24px;   /* photo cards, tiles, panels */
+  --radius-lg:   36px;   /* large cards, modal and bottom-sheet corners */
+  --radius-pill: 999px;  /* buttons, one-line inputs, chips, tags, tab bar */
 
   /* -- Motion --------------------------------------------------------------- */
   --motion-fast:     180ms;
@@ -60,8 +32,10 @@
   --motion-ease:     cubic-bezier(0.4, 0, 0.2, 1);
   --motion-ease-out: cubic-bezier(0, 0, 0.2, 1);
 
-  /* -- Type scale: single 5-step scale, no mobile override (Phase 1, 2026-09-26) */
-  --fs-title:    24px;  /* page title */
+  /* -- Type scale (DESIGN.md §2.2), same on every viewport ------------------ */
+  --fs-hero:     44px;  /* search first screen title */
+  --fs-display:  30px;  /* page title, report name, sheet title */
+  --fs-title:    24px;  /* smaller title */
   --fs-heading:  20px;  /* section / modal title */
   --fs-emphasis: 16px;  /* card title, emphasized text */
   --fs-body:     14px;  /* body */
@@ -75,113 +49,72 @@
   --fw-bold:     700;
 
   /* -- Safe-area ------------------------------------------------------------ */
-  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 
   /* -- Layout / control ------------------------------------------------------
-   * Phase 2c (UI-CONSISTENCY-B, 2026-09-26): TabBar becomes a FLOATING GLASS
-   * CAPSULE (plan decision 5b) — detached from the screen edges, not a
-   * full-width band. Consequence: `--page-height` is no longer "viewport
-   * minus tabbar" (that band no longer exists) — it is the FULL viewport, and
-   * every page instead reserves `--tabbar-clearance` of bottom padding so its
-   * last content / stage clears the floating capsule. `--tabbar-height` is
-   * now the CAPSULE's own height (60px, up from the old 56px icon-only bar —
-   * a capsule reads visually smaller than a full-width band at the same
-   * height, so it is bumped slightly). DESIGN.md §3.3 (56px / `calc(100vh -
-   * tabbar-height - safe-area)`) and §8.11 (`toast-bottom-offset:
-   * calc(tabbar-height + 16px)`) are now stale — syncing them is outside
-   * front-maker's write scope (DESIGN.md is admin-owned) — flagged in the PR
-   * description. */
+   * The TabBar floats over the page, so --page-height is the full viewport and
+   * every page reserves --tabbar-clearance of bottom padding (DESIGN.md §3.3). */
   --tabbar-height: 64px;
   /* Expanded capsule max-width; shared by TabBar.jsx and the bottom
    * "Finish & View Report" CTA (DESIGN §11 E9) so the two stay aligned. */
   --tabbar-max-width: 420px;
   --tabbar-max-width-compact: 280px;
   --page-height: 100vh;
-  /* Capsule height + bottom gap + safe-area + breathing room — every page
-   * that scrolls or centers content adds this as bottom clearance so its
-   * last item / stage never sits under the floating capsule. Mirrors the
-   * capsule's own position math below (TabBar.jsx: bottom = safe-area + 10px). */
+  /* capsule + bottom gap + safe-area + breathing room */
   --tabbar-clearance: calc(var(--tabbar-height) + 10px + env(safe-area-inset-bottom, 0px) + 12px);
   --icon-btn-size: 28px;  /* visual size of floating circle buttons */
   --icon-btn-hit:  44px;  /* min touch target — invisible expanded hit area */
   --icon-size:     16px;  /* icon inside floating circle buttons, stroke 2 */
 
-  /* -- TabBar glass capsule (Phase 2c; retuned Phase 2d for real glassmorphism)
-   * Light themes: dark-on-light glass, subtle dark active pill. Dark themes:
-   * light-on-dark glass, subtle light active pill. Values below are the
-   * GitHub Light defaults; each theme block overrides all four.
-   *
-   * Phase 2d (2026-09-27): the 0.70-0.72 alpha shipped in Phase 2c read as
-   * nearly opaque over content — raised translucency so the page behind
-   * genuinely shows through, tinted + blurred (TabBar.jsx pairs this with
-   * `blur(24px) saturate(180%)`, up from 20px/160% — DESIGN.md §3.3 documents
-   * the old figures; syncing that doc is outside front-maker's write scope,
-   * flagged in the PR). Border strengthened + an inset top highlight added so
-   * the capsule edge stays legible over bright/white content underneath.
-   * `--tabbar-active-bg` is unchanged in this pass — see PR notes for the
-   * inactive-icon contrast tradeoff this alpha increase does NOT address. */
-  --tabbar-glass-bg:     rgba(0,0,0,0.35);
-  --tabbar-glass-border: rgba(255,255,255,0.08);
-  --tabbar-glass-shadow: 0 8px 28px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.06);
-  --tabbar-active-bg:    rgba(255,255,255,0.14);
+  /* -- TabBar capsule ------------------------------------------------------- */
   --tabbar-fg:           #ffffff;
-  --tabbar-fg-inactive:  rgba(255,255,255,0.85);
+  --tabbar-fg-inactive:  rgba(255,255,255,0.72);
   --tabbar-height-compact: 48px;
 
-  /* -- Font family (default: IBM Plex Sans KR) ----------------------------- */
+  /* -- Fonts (DESIGN.md §2.1) ------------------------------------------------ */
   --font-family: "IBM Plex Sans KR", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-family-title: "Jua", "IBM Plex Sans KR", sans-serif;
 
   /* ── GitHub Light — COLOR TOKENS (default) ─────────────────────────────── */
 
   /* Surface & text (§1.1 exact) */
   --color-bg:         #FFFFFF;
   --color-surface:    #F6F8FA;
-  --color-surface-2:  #EFF2F5;
+  --color-surface-2:  #EDF1F6;
   --color-surface-3:  #E1E4E8;
-  --color-text:       #1F2328;
+  --color-text:       #0B0C0E;
   --color-text-2:     #24292F;
-  --color-text-muted: #59616A;
+  --color-text-muted: #535A64;
   --color-text-dim:   #636C76;
   --color-border:     rgba(0,0,0,0.08);
   --color-border-soft: rgba(0,0,0,0.12);
 
   /* Additional text hierarchy */
-  --color-text-dimmer:  #B1BAC4;
   --color-text-dimmest: #D0D7DE;
 
   /* Accent (§1.2 exact) */
-  --accent-1: #0969DA;
-  --accent-1-fill: #0969DA;  /* button/bubble fill under a white label (>=4.5:1); text/ring uses --accent-1 */
-  --accent-1-text: #0860C7;  /* small accent text on a light accent tint (badges) */
+  --accent-1: #1B6FE8;
+  --accent-1-fill: #1B6FE8;
+  --accent-1-text: #1459BD;  /* small accent text on quiet fills and accent mixes */
   --accent-2: #8250DF;
   --accent-3: #953800;
 
   /* Destructive (§1.3 exact) */
   --color-destructive: #D73A49;
+  --color-destructive-fill: #D73A49;
+  --color-destructive-fill-text: #FFFFFF;
 
   /* Derived spirit tokens — light-mode alpha-on-bg math */
-  --color-nav-bg:           rgba(255,255,255,0.97);
-  --color-nav-inactive:     #636C76;
-  --color-nav-disabled:     #D0D7DE;
   --color-header-bg:        rgba(255,255,255,0.92);
-  --color-ai-bubble:        rgba(246,248,250,0.95);
-  --color-ai-bubble-border: rgba(0,0,0,0.08);
-  --color-user-bubble:      #E1E4E8;
-  --color-user-bubble-text: #1F2328;
-  --color-input-bg:         rgba(255,255,255,0.98);
-  --color-panel-bg:         rgba(255,255,255,0.98);
-  --color-progress-track:   #E1E4E8;
+  --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(0,0,0,0.07);
   --color-tag-border:       rgba(0,0,0,0.15);
   --color-tag-label:        rgba(0,0,0,0.40);
-  --color-cta-neutral:      #3D444D;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — photo overlay / white-text-on-photo gradients (NOT modal
    * backdrops → use --color-scrim-modal below) */
   --color-scrim-strong: rgba(0,0,0,0.93);
   --color-scrim:        rgba(0,0,0,0.65);
   --color-scrim-soft:   rgba(0,0,0,0.55);
-  --color-scrim-faint:  rgba(0,0,0,0.12);
 
   /* --color-scrim-modal — Phase 1 (2026-09-26): dedicated flat backdrop for
    * modal / bottom-sheet overlays (DESIGN.md §8.10 sheet-backdrop), distinct
@@ -190,6 +123,15 @@
    * token stays a flat 0.4 across neutral themes; only the purple-tinted theme
    * shifts its hue (see that theme's block below). */
   --color-scrim-modal: rgba(0,0,0,0.4);
+
+  --accent-tint: #D5E6FF;
+  --color-tint-page: var(--accent-tint);  /* page of result cards and report */
+  --color-card: var(--color-bg);          /* white card on that page */
+  --accent-tint-text: #0C3F8C;
+  --color-strong-fill: #0B0C0E;
+  --color-strong-text: #FFFFFF;
+  --color-toast-bg: #0B0C0E;
+  --tabbar-bg: #0B0C0E;
 }
 
 /* `--page-height: 100dvh` upgrade — 100dvh excludes mobile browser chrome
@@ -211,65 +153,51 @@
 
 /* ── GitHub Dark ────────────────────────────────────────────────────────── */
 [data-theme="github-dark"] {
-  --color-bg:         #0d1117;
-  --color-surface:    #161b22;
-  --color-surface-2:  #1c2128;
+  --color-bg:         #0B0C0E;
+  --color-surface:    #1C1F24;
+  --color-surface-2:  #25282D;
   --color-surface-3:  #2d333b;
-  --color-text:       #e6edf3;
+  --color-text:       #F2F4F7;
   --color-text-2:     #cdd9e5;
-  --color-text-muted: #8B98A5;
-  --color-text-dim:   #7F8C99;
-  --color-text-dimmer:  #444c56;
+  --color-text-muted: #B4BCC7;
+  --color-text-dim:   #8E9BA8;
   --color-text-dimmest: #2d333b;
   --color-border:     rgba(255,255,255,0.10);
   --color-border-soft: rgba(255,255,255,0.15);
 
-  --accent-1: #4493f8;
-  --accent-1-fill: #1f6feb;  /* white label 4.63:1 (accent-1 gives 3.75) */
-  --accent-1-text: #4493f8;  /* small accent text on a light accent tint (badges) */
+  --accent-1: #5C9DFF;
+  --accent-1-fill: #1B6FE8;
+  --accent-1-text: #5C9DFF;
   --accent-2: #a371f7;
   --accent-3: #e3b341;
 
   --color-destructive: #F85149;
+  --color-destructive-fill: #F85149;
+  --color-destructive-fill-text: #0B0C0E;
 
-  --color-nav-bg:           rgba(13,17,23,0.97);
-  --color-nav-inactive:     #7F8C99;
-  --color-nav-disabled:     #2d333b;
-  --color-header-bg:        rgba(13,17,23,0.92);
-  --color-ai-bubble:        rgba(22,27,34,0.88);
-  --color-ai-bubble-border: rgba(255,255,255,0.08);
-  --color-user-bubble:      #2d333b;
-  --color-user-bubble-text: #e6edf3;
-  --color-input-bg:         rgba(22,27,34,0.97);
-  --color-panel-bg:         rgba(22,27,34,0.97);
-  --color-progress-track:   #2d333b;
+  --color-header-bg:        rgba(11,12,14,0.92);
+  --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(255,255,255,0.10);
   --color-tag-border:       rgba(255,255,255,0.18);
   --color-tag-label:        rgba(255,255,255,0.50);
-  --color-cta-neutral:      #545D68;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — alpha raised vs. light baseline: a black veil over an already-dark
    * ground (#0d1117) needs more opacity to still read as "deepening further" */
   --color-scrim-strong: rgba(0,0,0,0.94);
   --color-scrim:        rgba(0,0,0,0.78);
   --color-scrim-soft:   rgba(0,0,0,0.68);
-  --color-scrim-faint:  rgba(0,0,0,0.18);
 
   /* --color-scrim-modal — flat modal/sheet backdrop (see :root comment) */
   --color-scrim-modal: rgba(0,0,0,0.4);
 
-  /* TabBar glass capsule — light-on-dark: lighter glass than the dark ground,
-   * light active-pill tint (dark themes invert the light-theme pairing).
-   * Phase 2d: alpha lowered 0.70 → 0.50 for real translucency (see :root
-   * comment); inset uses a faint white top highlight (dark themes don't need
-   * as strong a rim as light themes since the ground itself is already dark). */
-  --tabbar-glass-bg:     rgba(0,0,0,0.35);
-  --tabbar-glass-border: rgba(255,255,255,0.08);
-  --tabbar-glass-shadow: 0 8px 28px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.06);
-  --tabbar-active-bg:    rgba(255,255,255,0.14);
-  --tabbar-fg:           #ffffff;
-  --tabbar-fg-inactive:  rgba(255,255,255,0.85);
-  --tabbar-height-compact: 48px;
+  --accent-tint: #17335C;
+  --color-tint-page: color-mix(in srgb, var(--accent-tint) 40%, var(--color-bg));
+  --color-card: var(--color-surface);
+  --accent-tint-text: #CFE2FF;
+  --color-strong-fill: #FFFFFF;
+  --color-strong-text: #0B0C0E;
+  --color-toast-bg: var(--color-surface-2);
+  --tabbar-bg: var(--color-surface);
 }
 
 /* ── Ayu Light ──────────────────────────────────────────────────────────── */
@@ -283,7 +211,6 @@
   --color-text-2:     #5C6166;
   --color-text-muted: #5F666F;
   --color-text-dim:   #656C75;
-  --color-text-dimmer:  #C8CDD4;
   --color-text-dimmest: #DDE1E6;
   --color-border:     rgba(0,0,0,0.07);
   --color-border-soft: rgba(0,0,0,0.11);
@@ -296,44 +223,32 @@
   --accent-3: #E6BA7E;
 
   --color-destructive: #E5524B;
+  --color-destructive-fill: #C93A33;
+  --color-destructive-fill-text: #FFFFFF;
 
-  --color-nav-bg:           rgba(252,252,252,0.97);
-  --color-nav-inactive:     #656C75;
-  --color-nav-disabled:     #DDE1E6;
   --color-header-bg:        rgba(252,252,252,0.92);
-  --color-ai-bubble:        rgba(248,249,240,0.95);
-  --color-ai-bubble-border: rgba(0,0,0,0.07);
-  --color-user-bubble:      #E6E8DC;
-  --color-user-bubble-text: #3D4047;
-  --color-input-bg:         rgba(252,252,252,0.98);
-  --color-panel-bg:         rgba(252,252,252,0.98);
-  --color-progress-track:   #E6E8DC;
+  --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(0,0,0,0.06);
   --color-tag-border:       rgba(0,0,0,0.12);
   --color-tag-label:        rgba(0,0,0,0.38);
-  --color-cta-neutral:      #3D444D;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — photo overlay / white-text-on-photo gradients (NOT modal
    * backdrops → use --color-scrim-modal below) */
   --color-scrim-strong: rgba(0,0,0,0.93);
   --color-scrim:        rgba(0,0,0,0.65);
   --color-scrim-soft:   rgba(0,0,0,0.55);
-  --color-scrim-faint:  rgba(0,0,0,0.12);
 
   /* --color-scrim-modal — flat modal/sheet backdrop (see :root comment) */
   --color-scrim-modal: rgba(0,0,0,0.4);
 
-  /* TabBar glass capsule — dark-on-light, matching this theme's own warm
-   * off-white ground (#FCFCFC) rather than neutral white.
-   * Phase 2d: alpha lowered 0.72 → 0.55, border strengthened, inset top
-   * highlight added — same rationale as GitHub Light (see :root comment). */
-  --tabbar-glass-bg:     rgba(0,0,0,0.35);
-  --tabbar-glass-border: rgba(255,255,255,0.08);
-  --tabbar-glass-shadow: 0 8px 28px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.06);
-  --tabbar-active-bg:    rgba(255,255,255,0.14);
-  --tabbar-fg:           #ffffff;
-  --tabbar-fg-inactive:  rgba(255,255,255,0.85);
-  --tabbar-height-compact: 48px;
+  --accent-tint: #FFE3CC;
+  --color-tint-page: var(--accent-tint);  /* page of result cards and report */
+  --color-card: var(--color-bg);          /* white card on that page */
+  --accent-tint-text: #8A3B03;
+  --color-strong-fill: #0B0C0E;
+  --color-strong-text: #FFFFFF;
+  --color-toast-bg: #0B0C0E;
+  --tabbar-bg: #0B0C0E;
 }
 
 /* ── SynthWave '84 ──────────────────────────────────────────────────────── */
@@ -347,7 +262,6 @@
   --color-text-2:     #e3e1ea;
   --color-text-muted: #a599c5;
   --color-text-dim:   #9A94D0;
-  --color-text-dimmer:  #574f8a;
   --color-text-dimmest: #3d3263;
   --color-border:     rgba(255,255,255,0.08);
   --color-border-soft: rgba(255,255,255,0.13);
@@ -360,22 +274,14 @@
   --accent-3: #FDE24F;
 
   --color-destructive: #FF6188;
+  --color-destructive-fill: #FF6188;
+  --color-destructive-fill-text: #0B0C0E;
 
-  --color-nav-bg:           rgba(38,35,53,0.97);
-  --color-nav-inactive:     #9A94D0;
-  --color-nav-disabled:     #3d3263;
   --color-header-bg:        rgba(38,35,53,0.92);
-  --color-ai-bubble:        rgba(42,33,57,0.88);
-  --color-ai-bubble-border: rgba(255,255,255,0.08);
-  --color-user-bubble:      #3d3263;
-  --color-user-bubble-text: #f0eff1;
-  --color-input-bg:         rgba(42,33,57,0.97);
-  --color-panel-bg:         rgba(42,33,57,0.97);
-  --color-progress-track:   #3d3263;
+  --color-progress-track:   var(--accent-tint);
   --color-tag-bg:           rgba(255,255,255,0.10);
   --color-tag-border:       rgba(255,255,255,0.20);
   --color-tag-label:        rgba(255,255,255,0.55);
-  --color-cta-neutral:      #545D68;  /* neutral CTA / send button fill; text+icon always #fff */
 
   /* Scrim — tinted toward the theme's own purple-navy ground (rgb 26,22,37,
    * darker than --color-bg #262335, same B>R>G channel order) instead of
@@ -385,27 +291,17 @@
   --color-scrim-strong: rgba(26,22,37,0.95);
   --color-scrim:        rgba(26,22,37,0.80);
   --color-scrim-soft:   rgba(26,22,37,0.70);
-  --color-scrim-faint:  rgba(26,22,37,0.20);
 
   /* --color-scrim-modal — flat modal/sheet backdrop, tinted like the rest of
    * this theme's scrim family (see :root comment for the general policy). */
   --color-scrim-modal: rgba(26,22,37,0.40);
 
-  /* TabBar glass capsule — light-on-dark, tinted toward this theme's own
-   * purple-navy ground (same rgb(38,35,53) as --color-bg #262335) instead of
-   * neutral black/white, matching the scrim family's tinting rationale above.
-   * Phase 2d: alpha lowered 0.70 → 0.50, border bumped, faint inset top
-   * highlight — same rationale as GitHub Dark (see that block's comment). */
-  --tabbar-glass-bg:     rgba(0,0,0,0.35);
-  --tabbar-glass-border: rgba(255,255,255,0.08);
-  --tabbar-glass-shadow: 0 8px 28px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.06);
-  --tabbar-active-bg:    rgba(255,255,255,0.14);
-  --tabbar-fg:           #ffffff;
-  --tabbar-fg-inactive:  rgba(255,255,255,0.85);
-  --tabbar-height-compact: 48px;
-}
-
-/* ── Font override: Noto Serif KR ───────────────────────────────────────── */
-[data-font="noto-serif"] {
-  --font-family: "Noto Serif KR", "본명조", "Nanum Myeongjo", "나눔명조", "AppleMyungjo", "Batang", "바탕", Georgia, serif;
+  --accent-tint: #552C5C;
+  --color-tint-page: color-mix(in srgb, var(--accent-tint) 40%, var(--color-bg));
+  --color-card: var(--color-surface);
+  --accent-tint-text: #FFD0F1;
+  --color-strong-fill: #FFFFFF;
+  --color-strong-text: #0B0C0E;
+  --color-toast-bg: var(--color-surface-2);
+  --tabbar-bg: var(--color-surface-2);  /* surface is too close to bg here */
 }

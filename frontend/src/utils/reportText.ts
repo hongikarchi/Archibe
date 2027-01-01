@@ -3,7 +3,7 @@
  *
  * FULL-REPORT-BILINGUAL — the persona report's Gemini call now returns both
  * ko and en text (final_report.i18n = { ko: {...}, en: {...} }) alongside the
- * legacy flat top-level fields (persona_type / one_liner / pattern_paragraph
+ * legacy flat top-level fields (persona_type / pattern_paragraph
  * / description), which stay populated for backward compatibility with old
  * consumers (SaveBoardModal default name, share text, etc.) and old reports
  * that never had an i18n block at all.
@@ -14,11 +14,11 @@
  * top-level field when that particular field (or the whole block) is absent.
  */
 
-// The 4 human-readable text fields that vary by language. dominant_programs /
+// The 3 human-readable text fields that vary by language. dominant_programs /
 // dominant_styles / dominant_materials are intentionally excluded — those
 // stay single-language English arrays per the backend contract and must not
 // be touched here.
-const TEXT_FIELDS = ['persona_type', 'one_liner', 'pattern_paragraph', 'description']
+const TEXT_FIELDS = ['persona_type', 'pattern_paragraph', 'description']
 
 /**
  * localizeReport(report: any, language: string)

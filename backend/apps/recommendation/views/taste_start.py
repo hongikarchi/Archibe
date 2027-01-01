@@ -12,6 +12,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
+from apps.accounts.permissions import HasCurrentConsent, IsVerifiedUser
+
 from .. import engine
 from ..taste_start import matching, recognize_tags, tag_io
 from ..throttles import LLMSearchThrottle, TasteRecognizeDailyThrottle
@@ -74,7 +76,7 @@ def _build_cards(tags, exclude_ids):
 
 
 class TasteRecognizeView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsVerifiedUser, HasCurrentConsent]
     throttle_classes = [LLMSearchThrottle, TasteRecognizeDailyThrottle]
 
     def post(self, request):

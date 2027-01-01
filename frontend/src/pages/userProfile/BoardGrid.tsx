@@ -27,12 +27,12 @@ export default function BoardGrid({
   const { t } = useTranslation()
   return (
     <>
-      {/* Boards grid — responsive auto-fill, one tall tile per row on phones */}
+      {/* Boards grid (DESIGN.md §8.7): two columns on phones, more when there is room */}
       {boards.length > 0 ? (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-          gap: 20,
+          gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, calc(50% - 7px)), 1fr))',
+          gap: 14,
         }}>
           {boards.map(board => (
             <BoardCard

@@ -136,3 +136,18 @@ def test_real_api_response_carries_header(api_client):
     resp = api_client.get('/api/v1/analysis/sessions/00000000-0000-0000-0000-000000000000/result/')
     assert resp.status_code in (401, 403, 404)
     assert _HEADER_RE.match(resp['Server-Timing'])
+
+
+@pytest.mark.django_db
+def test_cross_origin_429_exposes_retry_after(auth_client):
+    from django.conf import settings
+    from apps.recommendation.throttles import ProjectRecommendationsThrottle
+    with patch.object(ProjectRecommendationsThrottle, 'allow_request', return_value=False), \
+            patch.object(ProjectRecommendationsThrottle, 'wait', return_value=30):
+        resp = auth_client.get(
+            '/api/v1/projects/00000000-0000-0000-0000-000000000000/recommendations/',
+            HTTP_ORIGIN=settings.CORS_ALLOWED_ORIGINS[0],
+        )
+    assert resp.status_code == 429
+    assert resp['Retry-After'] == '30'
+    assert 'retry-after' in resp['Access-Control-Expose-Headers'].lower()

@@ -13,7 +13,7 @@ class Project(models.Model):
     project_id      = models.UUIDField(primary_key=True, default=uuid.uuid4)
     user            = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='projects')
     name            = models.CharField(max_length=200)
-    liked_ids       = models.JSONField(default=list)   # list[{id: str, intensity: float}] — Like 1.0, Love 1.8 (Sprint 3 A-1)
+    liked_ids       = models.JSONField(default=list)   # list[{id, intensity}]; intensity written as 1.0, never read, key kept for shape (#360)
     disliked_ids    = models.JSONField(default=list)   # list[str] — building_ids only, no intensity
     saved_ids       = models.JSONField(default=list)   # DEPRECATED/UNUSED: bookmark feature removed; column kept until DB cleanup (issue #463)
     filters         = models.JSONField(default=dict)

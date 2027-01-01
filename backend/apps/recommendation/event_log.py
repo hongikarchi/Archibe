@@ -112,7 +112,7 @@ def emit_event_batch(events):
         return []
 
 
-def emit_swipe_event(session, user, direction, card_id, intensity, rank_in_pool,
+def emit_swipe_event(session, user, direction, card_id, rank_in_pool,
                      timing_breakdown, idempotency_key=None,
                      cache_hit=None, cache_source=None, cache_partial_miss_count=None,
                      prefetch_strategy=None, db_call_count=None,
@@ -134,7 +134,6 @@ def emit_swipe_event(session, user, direction, card_id, intensity, rank_in_pool,
         user=user,
         direction=direction,
         card_id=card_id,
-        intensity=intensity,
         rank_in_pool=rank_in_pool,
         timing_breakdown=timing_breakdown,
         idempotency_key=idempotency_key,

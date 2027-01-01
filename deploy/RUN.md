@@ -132,8 +132,6 @@ What runs on the server is the last **commit** on this PC, not the files as they
 
 ## 7. From a Mac
 
-Not yet tried on a real Mac (2026-12-28): the flow tests pass with a Mac's old bash and BSD tools, but sign-in and site build there are still to be seen (#576).
-
 `archi.sh` needs nothing from Homebrew. These have to be there: git (`xcode-select --install`), Node.js 22 with npm,
 and a current AWS CLI 2, one that knows `aws login`. `raw_upload.py`, which no release needs, also wants [uv](https://docs.astral.sh/uv/).
 

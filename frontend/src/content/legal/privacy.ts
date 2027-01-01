@@ -38,7 +38,7 @@ const ko = (): LegalDoc => ({
     },
     {
       title: '2. 다른 이용자에게 보이는 정보',
-      body: ['아이디, 프로필, 팔로우 관계, 공개 작업은 다른 이용자가 볼 수 있습니다. 보드는 처음에 공개로 저장되며 보드에서 비공개로 바꿀 수 있습니다. 성향 검사를 하면 다른 이용자 추천에 나타날 수 있으며 설정 > 계정에서 끌 수 있습니다. 로그인하지 않은 사람도 프로필 주소나 명함의 QR 코드로 아이디, 프로필 사진, 역할과 소속, 성향 유형, 공개한 보드를 볼 수 있습니다. 설정 > 계정에서 "발견 피드 노출"을 끄면 성향 유형은 보이지 않습니다.'],
+      body: ['아이디, 프로필, 팔로우 관계, 공개 작업은 다른 이용자가 볼 수 있습니다. 보드는 처음에 공개로 저장되며 보드에서 비공개로 바꿀 수 있습니다. 공개 보드에 누른 좋아요는 다른 이용자에게 아이디와 함께 보입니다. 성향 검사를 하면 다른 이용자 추천에 나타날 수 있으며 설정 > 계정에서 끌 수 있습니다. 로그인하지 않은 사람도 프로필 주소나 명함의 QR 코드로 아이디, 프로필 사진, 역할과 소속, 성향 유형, 공개한 보드를 볼 수 있습니다. 설정 > 계정에서 "발견 피드 노출"을 끄면 성향 유형은 보이지 않습니다.'],
     },
     {
       title: '3. 보관 기간과 삭제',
@@ -77,7 +77,7 @@ const ko = (): LegalDoc => ({
         head: ['받는 곳', '국가', '보내는 때와 정보', '목적과 보관 기간', '연락처'],
         rows: [
           ['Google LLC (Gemini API)', '미국 등 Google 데이터센터가 있는 국가', '리포트를 만들 때: 고른 건축물의 특징. 작업을 올릴 때: 대표 사진 1장', '글 만들기, 건축 사진 확인. Google이 부정 이용 확인에 필요한 기간 동안 보관', 'policies.google.com/privacy'],
-          ['TypeSafe AI', operatorText('tagServiceCountry', 'ko'), '취향을 문장으로 검색할 때: 검색 문장', '취향 단어 찾기. 요청을 처리하는 동안', 'typesafe.ai'],
+          ['TypeSafe AI', operatorText('tagServiceCountry', 'ko'), '취향을 문장으로 검색할 때: 검색 문장', '취향 단어 찾기. TypeSafe가 서비스 제공에 필요한 기간 동안 보관', 'typesafe.ai/privacy'],
         ],
       },
       list: [
@@ -159,7 +159,7 @@ const en = (): LegalDoc => ({
     },
     {
       title: '2. What other users can see',
-      body: ['Other users can see your ID, profile, follows and published work. Boards are saved as public at first; you can make each one private. If you take the personality assessment, you can appear in suggestions to other users; you can turn this off in Settings > Account. People who are not logged in can also see your ID, photo, role and affiliation, personality type and public boards through your profile address or business card QR code. The type is hidden when you turn off "Show me in discovery" in Settings > Account.'],
+      body: ['Other users can see your ID, profile, follows and published work. Boards are saved as public at first; you can make each one private. A like you give to a public board is shown to other users with your ID. If you take the personality assessment, you can appear in suggestions to other users; you can turn this off in Settings > Account. People who are not logged in can also see your ID, photo, role and affiliation, personality type and public boards through your profile address or business card QR code. The type is hidden when you turn off "Show me in discovery" in Settings > Account.'],
     },
     {
       title: '3. How long we keep it',
@@ -194,7 +194,7 @@ const en = (): LegalDoc => ({
         head: ['Recipient', 'Country', 'When and what', 'Purpose and period', 'Contact'],
         rows: [
           ['Google LLC (Gemini API)', 'United States and other countries with Google data centres', 'When a report is made: features of the buildings you chose. When you upload work: its cover photo', 'Making text, checking for architecture. Kept by Google as long as needed to detect abuse', 'policies.google.com/privacy'],
-          ['TypeSafe AI', operatorText('tagServiceCountry', 'en'), 'When you search with a sentence: the search text', 'Finding taste words. While the request is processed', 'typesafe.ai'],
+          ['TypeSafe AI', operatorText('tagServiceCountry', 'en'), 'When you search with a sentence: the search text', 'Finding taste words. Kept by TypeSafe as long as needed to provide its service', 'typesafe.ai/privacy'],
         ],
       },
       list: [

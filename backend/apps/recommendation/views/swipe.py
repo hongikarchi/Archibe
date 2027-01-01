@@ -393,7 +393,7 @@ class SwipeView(APIView):
             # the SwipeEvent savepoint, before any session/project write, and returns
             # the same 'duplicate' payload.
             result = handle_swipe_normal(
-                request, profile, session, session_id,
+                profile, session, session_id,
                 canonical_bld_id, action, idempotency_key, client_buffer_ids,
                 session_locked=True,
             )
@@ -428,7 +428,7 @@ class SwipeView(APIView):
         # Keeps ~4 Neon DB round-trips (~1200ms) off the response path.
         _swipe_telem, _confidence_telem, confidence, _timing_breakdown, _cache_misses = (
             build_swipe_telemetry(
-                request, session, profile,
+                session, profile,
                 action, canonical_bld_id, idempotency_key,
                 _embedding_stats, _pool_escalation_fired, _timing_marks, prefetch_strategy,
                 saved_recent_actions,

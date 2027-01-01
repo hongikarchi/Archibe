@@ -317,21 +317,14 @@ def _record_swipe_event(session, canonical_bld_id, action, idempotency_key):
     return None
 
 
-def _apply_to_taste_lists(request, profile, session, project,
+def _apply_to_taste_lists(profile, session, project,
                           canonical_bld_id, action, embedding):
     """Step 3 (real cards only)."""
     if action == 'like':
         existing_ids = _liked_id_only(project.liked_ids)
         if canonical_bld_id not in existing_ids:
-            try:
-                raw_intensity = request.data.get('intensity', 1.0)
-                intensity = float(raw_intensity) if raw_intensity is not None else 1.0
-            except (TypeError, ValueError):
-                intensity = 1.0
-            intensity = max(0.0, min(2.0, intensity))
-            project.liked_ids = project.liked_ids + [
-                {'id': canonical_bld_id, 'intensity': intensity}
-            ]
+            # 'intensity' is always 1.0; the key is kept for the stored liked_ids shape.
+            project.liked_ids = project.liked_ids + [{'id': canonical_bld_id, 'intensity': 1.0}]
         if embedding:
             # New shape: store only {id, round} — no 384-float payload in the
             # session row.  Populate the embedding cache immediately while we
@@ -605,7 +598,7 @@ def _build_swipe_result(
 
 
 def handle_swipe_normal(
-    request, profile, session, session_id,
+    profile, session, session_id,
     canonical_bld_id, action, idempotency_key, client_buffer_ids,
     session_locked=False,
 ):
@@ -672,7 +665,7 @@ def handle_swipe_normal(
         # Action-card swipe must never pollute liked_ids / disliked_ids / like_vectors.
         if not _is_action_card:
             _apply_to_taste_lists(
-                request, profile, session, project, canonical_bld_id, action, embedding)
+                profile, session, project, canonical_bld_id, action, embedding)
 
         # 4. Increment round (action-card swipe does NOT count as a real round)
         if not _is_action_card:
@@ -721,7 +714,7 @@ def handle_swipe_normal(
 
 
 def build_swipe_telemetry(
-    request, session, profile, action, canonical_bld_id, idempotency_key,
+    session, profile, action, canonical_bld_id, idempotency_key,
     _embedding_stats, _pool_escalation_fired, _timing_marks, prefetch_strategy,
     saved_recent_actions,
 ):
@@ -737,15 +730,6 @@ def build_swipe_telemetry(
         'prefetch_ms': max(0, _timing_marks.get('prefetch_done', 0) - _timing_marks.get('select_done', 0)),
         'total_ms':    max(0, _timing_marks.get('total', 0)),
     }
-    # intensity was computed inside the action=='like' branch; initialize to None for dislike
-    _intensity = None
-    if action == 'like':
-        try:
-            raw_intensity = request.data.get('intensity', 1.0)
-            _intensity = float(raw_intensity) if raw_intensity is not None else 1.0
-            _intensity = max(0.0, min(2.0, _intensity))
-        except (TypeError, ValueError):
-            _intensity = 1.0
     _rank_in_pool = None
     try:
         _rank_in_pool = session.pool_ids.index(canonical_bld_id)
@@ -771,7 +755,7 @@ def build_swipe_telemetry(
 
     _swipe_telem = dict(
         session=session, user=profile, direction=action, card_id=canonical_bld_id,
-        intensity=_intensity, rank_in_pool=_rank_in_pool,
+        rank_in_pool=_rank_in_pool,
         timing_breakdown=_timing_breakdown, idempotency_key=idempotency_key,
         cache_hit=_cache_misses == 0,
         cache_source='precompute' if _cache_misses == 0 else 'fresh',

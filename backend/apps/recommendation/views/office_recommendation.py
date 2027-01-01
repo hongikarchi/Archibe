@@ -43,6 +43,7 @@ def _extract_ids_from_project(project):
     """Return a flat list of unique canonical_bld_id strings from liked_ids.
 
     liked_ids shape: list[{id: str, intensity: float}] or legacy list[str]
+    (intensity is written as 1.0 and never read).
     """
     liked = _liked_id_only(project.liked_ids)
     seen = set()

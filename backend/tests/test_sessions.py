@@ -9,7 +9,7 @@ import pytest
 import numpy as np
 from unittest.mock import patch
 from django.conf import settings
-from apps.recommendation.models import Project, AnalysisSession, SwipeEvent
+from apps.recommendation.models import Project, AnalysisSession, SwipeEvent, SessionEvent
 
 
 # -- Helpers -----------------------------------------------------------------
@@ -921,9 +921,9 @@ class TestProjectSchemaA3:
         assert len(project.liked_ids) == 1
         assert project.liked_ids[0] == {'id': 'B00001', 'intensity': 1.0}
 
-    def test_like_with_explicit_intensity(self, auth_client, user_profile):
-        """Forward-compat: request can carry `intensity` to override 1.0 (Sprint 3 A-1 prep)."""
-        project = Project.objects.create(user=user_profile, name='A3 Explicit Intensity Test')
+    def test_like_ignores_request_intensity(self, auth_client, user_profile):
+        """A client-sent `intensity` is ignored: stored as 1.0, absent from the event payload."""
+        project = Project.objects.create(user=user_profile, name='A3 Ignored Intensity Test')
         session_id = self._create_session(auth_client, user_profile, project)
 
         patchers = _apply_patches()
@@ -933,7 +933,7 @@ class TestProjectSchemaA3:
                 {
                     'building_id': 'B00001',
                     'action': 'like',
-                    'idempotency_key': 'a3_explicit_intensity_1',
+                    'idempotency_key': 'a3_ignored_intensity_1',
                     'intensity': 1.8,
                 },
                 format='json',
@@ -943,56 +943,9 @@ class TestProjectSchemaA3:
 
         assert resp.status_code == 200
         project.refresh_from_db()
-        assert len(project.liked_ids) == 1
-        assert project.liked_ids[0]['intensity'] == 1.8
-
-    def test_intensity_clamped(self, auth_client, user_profile):
-        """Out-of-range intensity is clamped to [0, 2], not rejected."""
-        project = Project.objects.create(user=user_profile, name='A3 Clamp Test')
-        session_id = self._create_session(auth_client, user_profile, project)
-
-        # Test upper clamp: intensity=5.0 -> 2.0
-        patchers = _apply_patches()
-        try:
-            resp = auth_client.post(
-                f'/api/v1/analysis/sessions/{session_id}/swipes/',
-                {
-                    'building_id': 'B00001',
-                    'action': 'like',
-                    'idempotency_key': 'a3_clamp_high',
-                    'intensity': 5.0,
-                },
-                format='json',
-            )
-        finally:
-            _stop_patches(patchers)
-
-        assert resp.status_code == 200
-        project.refresh_from_db()
-        assert project.liked_ids[0]['intensity'] == 2.0
-
-        # Test lower clamp: intensity=-1.0 -> 0.0
-        # Use a different building_id to avoid duplicate-like guard
-        patchers = _apply_patches()
-        try:
-            resp2 = auth_client.post(
-                f'/api/v1/analysis/sessions/{session_id}/swipes/',
-                {
-                    'building_id': 'B00002',
-                    'action': 'like',
-                    'idempotency_key': 'a3_clamp_low',
-                    'intensity': -1.0,
-                },
-                format='json',
-            )
-        finally:
-            _stop_patches(patchers)
-
-        assert resp2.status_code == 200
-        project.refresh_from_db()
-        low_entry = next((e for e in project.liked_ids if e['id'] == 'B00002'), None)
-        assert low_entry is not None
-        assert low_entry['intensity'] == 0.0
+        assert project.liked_ids == [{'id': 'B00001', 'intensity': 1.0}]
+        event = SessionEvent.objects.get(session__session_id=session_id, event_type='swipe')
+        assert 'intensity' not in event.payload
 
     def test_liked_id_only_helper_handles_both_shapes(self):
         """Helper extracts ID strings from both legacy list[str] and new list[dict]."""

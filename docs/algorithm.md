@@ -12,7 +12,7 @@
 > Implementation sessions only append dated `_(Updated YYYY-MM-DD <sha>: …)_`
 > one-liners under the section whose behaviour they changed, and bump the line below.
 
-**Last verified against code:** 2026-12-30 (#545 F2 experiment removal). Phase notes carry
+**Last verified against code:** 2027-01-01 (#360 Love intensity removal). Phase notes carry
 their own dates; the newest note in a section is the current behaviour.
 
 Production LLM providers (2026-08-05 decision): query parsing + board naming run on
@@ -157,6 +157,8 @@ _(Updated 2026-05-26: convergence_threshold 0.08→0.13 + `convergence_min_recen
 - Dislike: +dislike_weight (-1.0) added to preference vector, L2-normalized
 
 _(Updated 2026-04-25 190c830: Like writes now carry an `intensity` field (default 1.0; future Sprint 3 A-1 Love sets 1.8). Backend stores `liked_ids` as list[{id, intensity}]; intensity is clamped [0, 2] at write time. The recency-weighted preference vector update is unchanged in formula; intensity will modulate `like_weight` once Sprint 3 A-1 wires the up-swipe gesture.)_
+
+_(Updated 2027-01-01 #360: Love was never built and is dropped. The swipe request's `intensity` is ignored, every like is stored as `{id, intensity: 1.0}` (key kept for the stored shape), the swipe event no longer records it, and no formula reads it.)_
 
 ---
 

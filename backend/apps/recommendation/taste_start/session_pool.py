@@ -25,6 +25,9 @@ from .tag_io import rebuild_tag
 
 logger = logging.getLogger('apps.recommendation')
 
+# Candidates asked per wanted card when exclude tags will throw some away.
+_OVERSAMPLE = 4
+
 SELECTOR_KEY = 'selector'
 SELECTOR_V2 = 'taste_v2'
 
@@ -70,12 +73,17 @@ def _unique(ids):
     return out
 
 
-def _diverse_ids(exclude_ids, limit):
+def _oversampled(tags, limit):
+    return limit * _OVERSAMPLE if any(t.polarity == 'exclude' for t in tags) else limit
+
+
+def _diverse_ids(tags, exclude_ids, limit):
     """Random-pool helper (same one create_pool_with_relaxation tier 3 uses),
-    minus excluded ids, in sorted (deterministic) order."""
+    minus excluded ids and exclude-tag buildings, in sorted (deterministic) order."""
     excl = set(exclude_ids)
-    raw = engine._random_pool(limit + len(excl))
-    return sorted(i for i in raw if i not in excl)[:limit]
+    raw = engine._random_pool(_oversampled(tags, limit) + len(excl))
+    ids = matching.drop_excluded(tags, [i for i in raw if i not in excl])
+    return sorted(ids[:limit])
 
 
 def _scores_for(tags, ids):
@@ -97,8 +105,8 @@ def build_pool(tags, start_ids, exclude_ids, head_ids=None):
         rest = [r['canonical_bld_id'] for r in ranked]
         scores = {r['canonical_bld_id']: float(r['score']) for r in ranked}
     else:
-        # No want tags (or nothing matched): diverse pool, exclude penalties still apply.
-        rest = _diverse_ids(excl, target)
+        # No want tags (or nothing matched): diverse pool, exclude tags still filter it.
+        rest = _diverse_ids(tags, excl, target)
         scores = _scores_for(tags, rest)
 
     scores.update(_scores_for(tags, _unique(start_ids + head_ids)))
@@ -228,10 +236,11 @@ def refresh_if_low(session, like_vectors, *, force=False):
             except Exception:   # noqa: BLE001 -- fall back to the diverse pool
                 logger.exception('taste_v2 off-tag centroid failed')
         if centroid is not None and np.all(np.isfinite(np.asarray(centroid, dtype=float))):
-            cards = engine.taste_ranked_page(centroid, used, target, 0)
-            cand = [c['canonical_bld_id'] for c in cards if c and c.get('canonical_bld_id')]
+            cards = engine.taste_ranked_page(centroid, used, _oversampled(tags, target), 0)
+            cand = matching.drop_excluded(tags, [
+                c['canonical_bld_id'] for c in cards if c and c.get('canonical_bld_id')])
         if not cand:
-            cand = _diverse_ids(used, target)
+            cand = _diverse_ids(tags, used, target)
         for bid in cand:
             if bid not in used_set and bid not in new_scores:
                 new_ids.append(bid)

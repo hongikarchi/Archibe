@@ -94,7 +94,7 @@ TYPOLOGY = _build({
 STYLE = _build({
     'Contemporary': '현대 건축, 동시대 / contemporary',
     'Minimalist': '미니멀, 절제된 / minimalist',
-    'Vernacular': '토속적, 전통 재료·지역 건축 / vernacular, traditional local',
+    'Vernacular': '토속적, 전통적인, 전통 재료·지역 건축 / vernacular, traditional local',
     'Industrial': '공장 같은, 인더스트리얼 / industrial',
     'Organic': '유기적, 곡선, 자연 형태 / organic, curvy',
     'Modernist': '모더니즘, 모던 / modernist, modern',
@@ -116,7 +116,7 @@ ATMOSPHERE = _build({
     'Playful': '재미있는, 경쾌한 / playful',
     'Rustic': '소박한, 시골풍 / rustic',
     'Industrial': '거친 공장 분위기 / industrial mood',
-    'Monumental': '웅장한, 압도적인 / monumental, grand',
+    'Monumental': '웅장한, 압도적인, 상징적인, 기념비적인 / monumental, grand, iconic',
     'Raw': '날것의, 거친 / raw',
     'Futuristic': '미래적인 / futuristic',
 })
@@ -131,6 +131,25 @@ COLOR = _build({
     'Cool': '차가운 색감, 푸른 / cool colors',
     'Monochrome': '흑백, 단색 / monochrome',
 })
+
+# Specific type -> the broad uses JEV or the dictionary may also answer for it.
+TYPOLOGY_PROGRAMS = {
+    'House': ('Housing',), 'Apartment': ('Housing',), 'Housing': ('Housing',),
+    'Student Housing': ('Housing',), 'Care Home': ('Housing', 'Healthcare'),
+    'Office': ('Office',), 'Bank': ('Office',),
+    'Museum': ('Museum', 'Public'), 'Gallery': ('Museum', 'Public'),
+    'Library': ('Public', 'Education'), 'School': ('Education',),
+    'Kindergarten': ('Education',), 'University': ('Education',), 'Hospital': ('Healthcare',),
+    'Hotel': ('Hospitality',), 'Restaurant': ('Hospitality',), 'Civic Building': ('Public',),
+    'Religious Building': ('Religion',), 'Memorial': ('Public', 'Museum'),
+    'Theatre': ('Public', 'Museum'), 'Concert Hall': ('Public', 'Museum'),
+    'Pavilion': ('Public', 'Museum'), 'Park': ('Landscape', 'Public'),
+    'Sports Centre': ('Sports',), 'Stadium': ('Sports',),
+    'Train Station': ('Transport', 'Infrastructure'), 'Airport': ('Transport', 'Infrastructure'),
+    'Bridge': ('Infrastructure', 'Transport'), 'Car Park': ('Infrastructure', 'Transport'),
+    'Industrial': ('Infrastructure',), 'Warehouse': ('Infrastructure',),
+    'Winery': ('Infrastructure',), 'Mixed Use': ('Mixed Use',),
+}
 
 # -- country: canonical English name -> Korean names (first = display label) --
 # Raw DB spellings of the same country live in normalization.COUNTRY_ALIASES.
@@ -185,6 +204,57 @@ _COUNTRY_KO = {
 }
 COUNTRY = _build(_COUNTRY_KO)
 
+# -- world regions -> COUNTRY keys (a country may sit in several) -------------
+REGION = _build({
+    'Asia': '아시아 / asia',
+    'Europe': '유럽 / europe',
+    'North America': '북미, 북아메리카 / north america',
+    'Latin America': '중남미, 남미, 라틴 아메리카, 라틴아메리카 / latin america, south america',
+    'Africa': '아프리카 / africa',
+    'Middle East': '중동 / middle east',
+    'Oceania': '오세아니아 / oceania',
+})
+
+REGION_COUNTRIES = {
+    'Asia': [
+        'China', 'Japan', 'India', 'South Korea', 'North Korea', 'Thailand', 'Vietnam', 'Taiwan',
+        'Hong Kong', 'Macao', 'Mongolia', 'Indonesia', 'Malaysia', 'Singapore', 'Philippines',
+        'Cambodia', 'Laos', 'Myanmar', 'Bangladesh', 'Pakistan', 'Afghanistan', 'Nepal', 'Bhutan',
+        'Sri Lanka', 'Maldives', 'Kazakhstan', 'Uzbekistan', 'Tajikistan', 'Russia', 'Georgia',
+        'Armenia', 'Azerbaijan', 'Cyprus', 'Turkey', 'Iran', 'Israel', 'United Arab Emirates',
+        'Saudi Arabia', 'Qatar', 'Kuwait', 'Lebanon', 'Jordan', 'Bahrain', 'Iraq', 'Palestine',
+    ],
+    'Europe': [
+        'Italy', 'Spain', 'France', 'Portugal', 'Germany', 'United Kingdom', 'Switzerland',
+        'Belgium', 'Netherlands', 'Austria', 'Sweden', 'Greece', 'Denmark', 'Poland', 'Norway',
+        'Russia', 'Czechia', 'Ukraine', 'Slovenia', 'Hungary', 'Turkey', 'Ireland', 'Finland',
+        'Croatia', 'Lithuania', 'Slovakia', 'Georgia', 'Romania', 'Iceland', 'Luxembourg',
+        'Latvia', 'Serbia', 'Bulgaria', 'Cyprus', 'Albania', 'Estonia', 'Moldova', 'Belarus',
+        'Malta', 'Armenia', 'Montenegro', 'Liechtenstein', 'North Macedonia',
+        'Bosnia and Herzegovina', 'Andorra', 'Azerbaijan', 'Monaco', 'San Marino', 'Gibraltar',
+        'Kosovo', 'Vatican City',
+    ],
+    'North America': ['United States', 'Canada', 'Mexico', 'Greenland'],
+    'Latin America': [
+        'Mexico', 'Brazil', 'Argentina', 'Chile', 'Ecuador', 'Costa Rica', 'Colombia', 'Peru',
+        'Uruguay', 'Paraguay', 'Cuba', 'Panama', 'Bolivia', 'Guatemala', 'Dominican Republic',
+        'Venezuela', 'El Salvador', 'Puerto Rico', 'Haiti', 'Bahamas', 'Nicaragua',
+        'Antigua and Barbuda', 'Martinique',
+    ],
+    'Africa': [
+        'South Africa', 'Morocco', 'Senegal', 'Burkina Faso', 'Kenya', 'Ghana', 'Rwanda', 'Mali',
+        'Angola', 'Madagascar', 'Cabo Verde', 'Tanzania', 'Egypt', 'Uganda', 'Algeria',
+        "Côte d'Ivoire", 'Tunisia', 'Ethiopia', 'Nigeria', 'Mozambique', 'Burundi', 'Niger',
+        'Cameroon', 'Sudan', 'Zambia', 'Mauritania', 'Somalia', 'Chad', 'DR Congo',
+        'Sierra Leone', 'Djibouti', 'Botswana', 'Réunion',
+    ],
+    'Middle East': [
+        'Iran', 'Israel', 'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Kuwait', 'Lebanon',
+        'Jordan', 'Bahrain', 'Iraq', 'Palestine', 'Turkey', 'Egypt',
+    ],
+    'Oceania': ['Australia', 'New Zealand', 'New Caledonia'],
+}
+
 # -- material groups / architectural elements --------------------------------
 # 'other' is a valid group value (normalization.py) but is never asked about.
 MATERIAL = _build({
@@ -207,7 +277,7 @@ ELEMENT = _build({
     'Roof': '지붕 / roof',
     'Entrance': '입구, 출입구 / entrance',
     'Garden': '정원 / garden',
-    'Courtyard': '중정, 안뜰 / courtyard',
+    'Courtyard': '중정, 안뜰, 마당 / courtyard, yard',
     'Corridor': '복도 / corridor',
     'Fireplace': '벽난로 / fireplace',
     'Atrium': '아트리움 / atrium',
@@ -235,7 +305,7 @@ BUILT = _build({
 # tag axis -> vocab dict for axes that map 1:1 onto a single vocab ('use' spans two).
 AXIS_VOCAB = {
     'style': STYLE, 'atmosphere': ATMOSPHERE, 'color': COLOR, 'country': COUNTRY,
-    'material': MATERIAL, 'element': ELEMENT, 'era': ERA, 'built': BUILT,
+    'region': REGION, 'material': MATERIAL, 'element': ELEMENT, 'era': ERA, 'built': BUILT,
 }
 
 

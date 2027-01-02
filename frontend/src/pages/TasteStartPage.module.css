@@ -96,6 +96,11 @@
   font-size: var(--fs-body);
   font-weight: var(--fw-semibold);
 }
+/* Excluded condition: neutral chip; the text itself also says it is excluded. */
+.tagExcluded {
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+}
 .srOnly {
   position: absolute;
   width: 1px;

@@ -1,9 +1,10 @@
 """
 questions.py -- Build the JEV `questions` + `state` payload for one user message.
 
-One choice question per tag axis (program, typology, style, atmosphere,
-color_tone, country, era, built), one per material group (`mat_<group>`), one
-per architectural element (`el_<element>`).
+Choice questions for what is WANTED (program, typology, country) and what is
+ruled out (`*_out`), plus `built`. Every other axis asks one three-way question
+(wanted / excluded / not_mentioned) per value: `mat_<group>`, `el_<element>`,
+`style_<Value>`, `mood_<Value>`, `color_<Value>`, `era_<value>`, `region_<Value>`.
 
 Prompt text is the validated spike prompt. STRICT is load-bearing: without it
 accuracy collapsed (Korean text tagged country=South Korea, concrete tagged
@@ -18,26 +19,35 @@ STRICT = (
     ' written in (Korean, English) says nothing about the country.'
     ' If not explicitly named, answer none.'
 )
+NOT_RULED_OUT = ' An item the user rules out (빼고, 말고, 제외) is not an answer.'
 
-TYPOLOGY_INSTRUCTION = (
-    'Which SPECIFIC building type does the user ask for? Answer only for a specific type that is named'
+STRICT_THREE_WAY = (
+    ' Judge only the newest message. Count it only if the message names it or a close synonym;'
+    ' do not infer it from other words. The language of the message says nothing about the country.'
+)
+STRICT_ITEM = (
+    ' Only THIS exact item (or a direct synonym) counts. Related items do NOT count:'
+    ' courtyard (중정) is not garden (정원) is not atrium (아트리움); 중정 = Courtyard only,'
+    ' 마당 = Courtyard only, 정원 = Garden only, 아트리움 = Atrium only. Do not infer the item'
+    ' from the building type.'
+)
+STYLE_NOTE = (
+    ' 모던, modern, 모더니즘 mean Modernist only; 현대, 현대적인, contemporary mean Contemporary only.'
+)
+ERA_NOTE = (
+    ' Style words such as 모던, modern, modernist, 모더니즘, 현대적인, contemporary are STYLE,'
+    ' not a period: answer not_mentioned for them. Numbers are handled elsewhere.'
+)
+
+PROGRAM_INSTRUCTION = 'Which building use (program) does the user want to see?'
+TYPOLOGY_GENERIC = (
+    ' Answer only for a specific type that is named'
     ' (e.g. 단독주택=House, 아파트=Apartment, 도서관=Library, 와이너리=Winery,'
     ' 유치원=Kindergarten, 기차역=Train Station). Generic words are NOT specific types and must be'
     ' answered none here (they belong to the broad-use question): 주거, 주거 건물, plain 주택,'
     ' 집합/공동 주거, housing, residential, 건물, 건축.'
 )
-ERA_INSTRUCTION = (
-    'Which period of construction does the user ask for? Answer ONLY when the message contains an explicit'
-    ' time-period word (근대, 20세기, 옛날, 고건축, 오래된, 최근, 요즘, 신축, 21세기).'
-    ' Style words such as 모던, modern, modernist, 모더니즘, 현대적인, contemporary are STYLE,'
-    ' not a period: answer none for them. Numbers are handled elsewhere.'
-)
-STRICT_ITEM = (
-    ' Answer wanted/excluded only if THIS exact item (or a direct synonym) is named in the newest message.'
-    ' Related items do NOT count: courtyard (중정) is not garden (정원) is not atrium (아트리움);'
-    ' 중정 = Courtyard only, 정원 = Garden only, 아트리움 = Atrium only. Do not infer the item'
-    ' from the building type or from other words. Otherwise answer not_mentioned.'
-)
+RULE_OUT = ' does the user rule out (빼고, 말고, 제외, not, without)?'
 
 NONE = 'none'
 NOT_MENTIONED = 'not_mentioned'
@@ -50,18 +60,46 @@ def _choice(instructions, options):
     return {'type': 'choice', 'instructions': instructions + STRICT, 'criteria': criteria}
 
 
+def _three_way(what, hint, extra=''):
+    return {
+        'type': 'choice',
+        'instructions': f'What does the user say about this {what}: {hint}?' + STRICT_THREE_WAY + extra,
+        'criteria': {
+            'wanted': f'The user wants this {what}',
+            'excluded': f'The user does NOT want this {what}'
+                        ' (빼고, 말고, 제외한, 아닌, 하지 않은, not, without)',
+            NOT_MENTIONED: 'Not mentioned in the newest message',
+        },
+    }
+
+
+# (question id prefix, vocab, noun used in the prompt, extra instruction)
+THREE_WAY = (
+    ('mat_', vocab.MATERIAL, 'material', STRICT_ITEM),
+    ('el_', vocab.ELEMENT, 'architectural element', STRICT_ITEM),
+    ('style_', vocab.STYLE, 'architectural style', STYLE_NOTE),
+    ('mood_', vocab.ATMOSPHERE, 'atmosphere or mood', ''),
+    ('color_', vocab.COLOR, 'colour palette', ''),
+    ('era_', vocab.ERA, 'period of construction', ERA_NOTE),
+    ('region_', vocab.REGION, 'world region', ''),
+)
+
+
+def question_id(prefix, value):
+    return prefix + (value.lower() if prefix == 'el_' else value)
+
+
 def build_questions():
     """Return the JEV questions dict for one message."""
     q = {
-        'program': _choice('Which building use (program) does the user want to see?', vocab.PROGRAM),
-        'style': _choice('Which architectural style does the user ask for?', vocab.STYLE),
-        'atmosphere': _choice('Which spatial atmosphere or mood does the user ask for?',
-                              vocab.ATMOSPHERE),
-        'color_tone': _choice('Which colour palette does the user ask for? '
-                              'Only answer if they talk about colour.', vocab.COLOR),
-        'country': _choice('Which country should the buildings be in?', vocab.COUNTRY),
-        'typology': _choice(TYPOLOGY_INSTRUCTION, vocab.TYPOLOGY),
-        'era': _choice(ERA_INSTRUCTION, vocab.ERA),
+        'program': _choice(PROGRAM_INSTRUCTION + NOT_RULED_OUT, vocab.PROGRAM),
+        'program_out': _choice('Which building use (program)' + RULE_OUT, vocab.PROGRAM),
+        'typology': _choice('Which SPECIFIC building type does the user ask for?' + TYPOLOGY_GENERIC
+                            + NOT_RULED_OUT, vocab.TYPOLOGY),
+        'typology_out': _choice('Which SPECIFIC building type' + RULE_OUT + TYPOLOGY_GENERIC,
+                                vocab.TYPOLOGY),
+        'country': _choice('Which country should the buildings be in?' + NOT_RULED_OUT, vocab.COUNTRY),
+        'country_out': _choice('Which country' + RULE_OUT, vocab.COUNTRY),
         'built': {
             'type': 'choice',
             'instructions': 'Does the newest message say whether the buildings must be already built?'
@@ -71,28 +109,9 @@ def build_questions():
                              **{NOT_MENTIONED: 'Nothing said about built vs unbuilt'}),
         },
     }
-    for group, entry in vocab.MATERIAL.items():
-        q[f'mat_{group}'] = {
-            'type': 'choice',
-            'instructions': f'What does the user say about this material: {entry.hint}?' + STRICT_ITEM,
-            'criteria': {
-                'wanted': 'The user wants buildings with this material',
-                'excluded': 'The user says they do NOT want this material '
-                            '(e.g. "벽돌은 아니고", "not brick")',
-                NOT_MENTIONED: 'The material is not mentioned in the newest message',
-            },
-        }
-    for name, entry in vocab.ELEMENT.items():
-        q[f'el_{name.lower()}'] = {
-            'type': 'choice',
-            'instructions': f'What does the user say about this architectural element: {entry.hint}?'
-                            + STRICT_ITEM,
-            'criteria': {
-                'wanted': 'The user wants buildings that have this element',
-                'excluded': 'The user says they do NOT want this element (e.g. "not a courtyard")',
-                NOT_MENTIONED: 'The element is not mentioned in the newest message',
-            },
-        }
+    for prefix, options, what, extra in THREE_WAY:
+        for value, entry in options.items():
+            q[question_id(prefix, value)] = _three_way(what, entry.hint, extra)
     return q
 
 

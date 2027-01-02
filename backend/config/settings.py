@@ -588,7 +588,7 @@ MESSAGING_ENABLED = os.getenv('MESSAGING_ENABLED', 'false').lower() == 'true'
 FOLLOW_ENABLED = os.getenv('FOLLOW_ENABLED', 'false').lower() == 'true'
 
 # VISIT-SOURCES-669: default OFF, POST /visits/ answers 404 and nothing is counted. Turn on
-# only after the changed privacy policy has been announced and is in force.
+# only once the changed privacy policy is on the site.
 VISIT_COUNTS_ENABLED = os.getenv('VISIT_COUNTS_ENABLED', 'false').lower() == 'true'
 
 # Whether account deletion and purge_personal_data delete stored objects. ON in

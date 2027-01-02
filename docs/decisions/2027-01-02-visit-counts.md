@@ -1,6 +1,6 @@
 # 어느 SNS에서 왔는지 합계로 세기
 
-**작성** 2027-01-02 · **Status:** 구현, 세기는 꺼 둠(`VISIT_COUNTS_ENABLED`). 방침 문구와 시행일은 사용자 결정 대기 · **이슈** hongikarchi/Archibe#669
+**작성** 2027-01-02 · **Status:** 구현, 세기는 꺼 둠(`VISIT_COUNTS_ENABLED`). 방침 문구는 사용자가 2027-01-02에 확정, 다음 release에서 켠다(4절) · **이슈** hongikarchi/Archibe#669
 **코드** 세는 곳 `backend/apps/visits/`, 보내는 곳 `frontend/src/api/visits.ts`, 보는 곳 `frontend/src/pages/admin/VisitsSection.tsx`
 
 ## 1. 무엇을 남기나
@@ -28,6 +28,10 @@
 - **하루 한두 명뿐인 날에는 합계 1도 누구인지 짐작될 수 있다.** 관리자만 볼 수 있게 하고, 시각은 남기지 않는다.
 
 ## 4. 켜는 순서
-1. 바뀐 방침의 문구와 시행일을 사용자가 정하고, 시행 7일 전부터 앱에서 알린다. 방침 문구는 세기를 켰는지와 상관없이 사이트를 올리는 순간 보이므로, 이 결정 전에는 이 변경이 든 release를 하지 않는다.
-2. 표를 만드는 migration을 API보다 먼저 적용한다 (`docs/runbooks/deploy.md` 4절).
-3. 시행일이 지나면 서버 설정에 `VISIT_COUNTS_ENABLED=true`를 넣고 API를 다시 올린다 (같은 문서 7절). 그 전에는 아무것도 남지 않는다.
+**결정 (사용자, 2027-01-02):** 바뀐 방침 문구는 그대로 쓴다. 앱에서 따로 알리거나 7일을 기다리지 않는다. 아직 실제 이용자가 없어 알릴 사람이 없기 때문이다. 이번 변경에만 해당하고, 방침의 "시행 7일 전부터 알린다"는 약속은 그대로다.
+
+한 번의 release 안에서 이 순서로 한다 (`docs/runbooks/deploy.md` 3절, 4절, 7절).
+1. release할 커밋에서 `frontend/src/content/legal/operator.ts`의 `effectiveDate`를 release하는 날로 바꾼다. 이용약관도 이 날짜를 함께 쓴다.
+2. 표를 만드는 migration을 API보다 먼저 적용한다.
+3. API와 사이트를 올린다. 이때 바뀐 방침이 사이트에 보인다.
+4. 서버 설정에 `VISIT_COUNTS_ENABLED=true`를 넣고 API를 다시 올린다. 바뀐 방침이 사이트에 보이기 전에는 켜지 않는다.

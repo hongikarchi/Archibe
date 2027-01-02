@@ -652,6 +652,8 @@ label-meta:    "--fs-caption, muted: 공개, 건물 10개"
   gray blocks).
 - **Buttons / short actions** → **inline spinner** (replace the button label
   with a spinner, disabled).
+- The own profile paints from the last response kept in memory and refreshes behind it;
+  a first visit shows a skeleton of the page, never a line of text.
 - No shimmer animation (performance cost + unrelated to the Vibe keywords).
 
 ```yaml

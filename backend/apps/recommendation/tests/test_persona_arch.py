@@ -140,7 +140,7 @@ def _no_model_calls():
 
 
 @pytest.mark.django_db
-@pytest.mark.usefixtures('_no_model_calls')
+@pytest.mark.usefixtures('_no_model_calls', 'mocked_report_keeps_its_name')
 class TestGenerate:
     def test_stores_returns_and_regenerate_changes_it(self, auth_client, user_profile):
         board = _board(user_profile)

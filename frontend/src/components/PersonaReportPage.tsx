@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode, RefObject } from 'react'
 import type { ReportArchitect, ReportBuildingCard, ReportMeta, FinalReport, AxisScoresMap } from '../types/api.ts'
 import { useTranslation } from '../i18n/index.ts'
-import { localizeReport } from '../utils/reportText.ts'
+import { isAiName, localizeReport } from '../utils/reportText.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
 import TasteSpectrum from './TasteSpectrum.tsx'
 import Arch from './Arch.tsx'
@@ -383,7 +383,7 @@ export function PersonaReportBody({
         {metaSlot || <MetaRow meta={meta} />}
         {titleSlot || (
           <div data-rv className={`${s.rv} ${s.nameRow}`} style={delay(0.1)}>
-            <h1 className={s.personaName}>{report.persona_type}</h1> <AiLabel short />
+            <h1 className={s.personaName}>{report.persona_type}</h1>{isAiName(report) && <> <AiLabel short /></>}
           </div>
         )}
         {archSentence && <p data-rv className={`${s.rv} ${s.archLine}`} style={delay(0.2)}>{archSentence}</p>}
@@ -399,6 +399,7 @@ export function PersonaReportBody({
       {/* Pattern analysis */}
       <section className={`${s.section} ${s.accent}`}>
         <h2 data-rv className={`${s.rv} ${s.h2}`}>{t('persona.patternTitle')}</h2>
+        <p data-rv className={`${s.rv} ${s.aiLine}`} style={delay(0.05)}><AiLabel /></p>
         <p data-rv className={`${s.rv} ${s.pattern}`} style={delay(0.1)}>
           {report.pattern_paragraph || t('persona.patternEmpty')}
         </p>

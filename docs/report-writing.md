@@ -10,13 +10,15 @@
 | 문장 구조 · 문체 · 예시 · 금지 표현 | `backend/apps/recommendation/services/_report_prompts.py` |
 | 사실 채택 기준값 (최소 장수, 배수, 비율 등) | `backend/config/settings.py` → `RECOMMENDATION['report_*']` |
 | 사실 계산 로직 | `backend/apps/recommendation/services/taste_facts.py` |
+| 리포트 이름 규칙과 단어 | `backend/apps/recommendation/services/persona_name.py` |
 | 이 설명 | `docs/report-writing.md` (이 파일) |
 
 ## 리포트 구성
 
 | 필드 | 내용 | 언어 |
 |---|---|---|
-| `persona_type` | 1~2단어 건축 경향 이름 (예: 미니멀리스트). 추상 표현 금지. 보드 이름 기본값으로도 쓰임 | 사용자 언어 |
+| `persona_type` | 리포트 이름. 보드 이름 기본값으로도 쓰임. AI가 아니라 서버가 좋아한 건물의 태그로 지음: 분위기(정원이 많으면 "정원이 있는") + 재료 + 장소 (예: 고요한 나무집). 재료는 페르소나 아치의 몸통과 같음 | 사용자 언어 |
+| `name_source` | `tags` = 위 규칙으로 지은 이름. 없으면 예전에 AI가 지은 이름이라 이름 옆에 AI 표시가 붙음 | — |
 | `pattern_paragraph` | ① 스와이프 패턴 사실 문단 | 사용자 언어 |
 | `description` | ② 취향 해석 문단 | 사용자 언어 |
 | `dominant_programs` / `styles` / `materials` | 태그 칩 | **항상 영어** |

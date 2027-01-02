@@ -1,5 +1,5 @@
 import { useTranslation } from '../i18n/index.ts'
-import { localizeReport } from '../utils/reportText.ts'
+import { isAiName, localizeReport } from '../utils/reportText.ts'
 import s from './ReportReentryBanner.module.css'
 import btn from './Button.module.css'
 import AiLabel from './AiLabel.tsx'
@@ -29,7 +29,7 @@ export default function ReportReentryBanner({ project, onSave, onDelete }: Repor
         <div className={s.text}>
           <p className={s.title}>{t('modalB3.reportBanner.body')}</p>
           {/* A report without a name must not start with the comma. */}
-          <p className={s.sub}>{t('modalB3.reportBanner.sub', { name }).replace(/^, /, '')} <AiLabel short /></p>
+          <p className={s.sub}>{t('modalB3.reportBanner.sub', { name }).replace(/^, /, '')}{isAiName(project?.finalReport) && <> <AiLabel short /></>}</p>
         </div>
       </div>
       <div className={s.actions}>

@@ -68,12 +68,10 @@ Return ONLY valid JSON (no markdown fences, no preamble) with exactly this
 shape:
 {{
   "ko": {{
-    "persona_type": "1-2 word CONCRETE architectural-tendency name, in Korean",
     "pattern_paragraph": "see rules below -- NEVER empty, in Korean",
     "description": "see rules below -- interpretive, in Korean"
   }},
   "en": {{
-    "persona_type": "the SAME persona as ko.persona_type, in English",
     "pattern_paragraph": "the SAME facts as ko.pattern_paragraph, in English",
     "description": "the SAME interpretation as ko.description, in English"
   }},
@@ -88,13 +86,6 @@ independently-generated or differently-emphasised analysis. Reason about the
 facts ONCE, then express that single conclusion in both languages. A reader
 switching the UI language must recognise the exact same taste profile, just
 worded in a different language.
-
-## persona_type
-1-2 words naming a CONCRETE architectural tendency (e.g. "미니멀리스트" /
-"The Minimalist", "브루탈리스트" / "The Brutalist"). NEVER an abstract or
-poetic phrase ("빛의 시인" style names are forbidden) -- it must name an actual
-tendency a reader would recognise. Applies to both `ko.persona_type` and
-`en.persona_type` -- the same tendency, named in each language.
 
 ## pattern_paragraph  (ALWAYS present -- never an empty string)
 The input has a `pattern_mode` field: "facts", "composition" or "interpretive".
@@ -201,14 +192,14 @@ interpretation.
   apologise for a small sample.
 
 ## Terminology (per language)
-### Korean (`ko.persona_type`, `ko.pattern_paragraph`, `ko.description`)
+### Korean (`ko.pattern_paragraph`, `ko.description`)
 Write in 해요체 (polite conversational -- "~해요", "~한 편이에요"), never
 반말 or formal 문어체. Architecture jargon uses Hangul phonetic
 transliteration (e.g. 캔틸레버, 브루탈리즘, 파사드), country names in Korean
 (e.g. 일본, 스위스), but architect names stay in their ORIGINAL Latin/English
 spelling (e.g. "Tadao Ando", never transliterated to 안도 타다오).
 
-### English (`en.persona_type`, `en.pattern_paragraph`, `en.description`)
+### English (`en.pattern_paragraph`, `en.description`)
 Write in a warm conversational tone (equivalent register to Korean 해요체 --
 polite, not clinical, not poetic). Standard English architecture vocabulary;
 architect names in their original spelling.

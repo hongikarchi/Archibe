@@ -20,6 +20,7 @@ from ..report_name import followed_board_name
 from ..report_signature import liked_count, liked_signature
 from ..services.axis_scores import compute_axis_scores
 from ..services.persona_arch import persona_arch_for
+from ..services.persona_name import apply_persona_name, persona_name_for
 from ..throttles import ReportGenerateDayThrottle, ReportGenerateThrottle
 from ._shared import _get_profile, _liked_id_only
 
@@ -281,6 +282,8 @@ class ProjectReportGenerateView(APIView):
             report['source_signature'] = current_sig
             report['source_count'] = liked_count(liked_id_strings)
             report['generation_id'] = uuid.uuid4().hex
+            # Named from tags, not by the model; set before the board name follows it.
+            apply_persona_name(report, persona_name_for(liked_id_strings, persona_arch), language)
 
         # Final writes are mutually exclusive with ProjectDetailView.patch (which
         # also row-locks and may re-save final_report): take the same row lock so

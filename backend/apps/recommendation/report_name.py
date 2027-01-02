@@ -1,6 +1,6 @@
 """Board-name-follows-persona rule (FULL-REPORT-UI-1). Pure, no DB.
 
-A board's default name is a copy of the LLM persona name made at save time.
+A board's default name is a copy of the persona name made at save time.
 When the report is regenerated the board name follows the new persona name
 UNLESS the user renamed it. "Not renamed" == the current name still equals the
 OLD report's persona name in any form (flat / i18n.ko / i18n.en).

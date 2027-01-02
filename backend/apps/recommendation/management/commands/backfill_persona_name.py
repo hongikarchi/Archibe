@@ -61,7 +61,7 @@ class Command(BaseCommand):
                 persona_name.apply_persona_name(
                     report, persona_name.decide_persona_name(found, row['persona_arch']), language,
                 )
-                # A draft's name prefix marks its origin for Discovery: keep it.
+                # A draft's default name marks its origin for Discovery: keep it.
                 new_name = None
                 if not is_discovery_draft_name(row['name']):
                     new_name = followed_board_name(row['name'], row['final_report'], report, language)

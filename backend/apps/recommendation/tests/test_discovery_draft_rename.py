@@ -10,8 +10,9 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.recommendation.discovery_feed import (
-    DISCOVERY_DRAFT_PREFIX, create_discovery_draft, get_discovery_draft,
+    create_discovery_draft, get_discovery_draft,
 )
+from apps.recommendation.draft_name import is_discovery_draft_name
 from apps.recommendation.models import Project
 
 FIRST = {'persona_type': 'First Name'}
@@ -101,7 +102,7 @@ class TestOtherBoardsStayClosed:
         assert _liked(board) == before
         new = Project.objects.get(project_id=answer['draft_id'])
         assert new.user == profile
-        assert new.name.startswith(DISCOVERY_DRAFT_PREFIX)
+        assert is_discovery_draft_name(new.name)
 
     def test_renamed_draft_of_someone_else(self, auth_client, user_profile, other_profile):
         other = APIClient()

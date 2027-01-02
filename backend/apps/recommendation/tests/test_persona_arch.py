@@ -15,6 +15,8 @@ from django.db import connection
 
 from apps.recommendation.models import Project
 from apps.recommendation.services import persona_arch as pa
+from apps.recommendation.services.persona_name import decide_persona_name
+from apps.recommendation.services.persona_place import choose_place
 
 FETCH = 'apps.recommendation.services.persona_arch.fetch_arch_rows'
 COMMAND = 'apps.recommendation.management.commands.backfill_persona_arch'
@@ -48,7 +50,10 @@ def _fetch(rows=ROWS):
 
 # -- rules --------------------------------------------------------------------
 
-def test_cases_match_the_mockup():
+def test_body_colour_and_head_match_the_mockup():
+    # The mockup's 300 cases. Its rule for the thing beside the arch is replaced
+    # (persona_place.py), so `prop` is given here and only has to pass through,
+    # except on a basic arch, which has none.
     assert len(CASES) == 300
     wrong = [
         (case['in'], got, case['out']) for case in CASES
@@ -70,13 +75,13 @@ def test_tag_group(tag, group):
 
 
 def test_one_building_counts_once_per_group():
-    rows = {'A': (['oak', 'pine', 'garden', 'trees'], 'Museum'), 'B': (None, None), 'C': ([], '')}
+    rows = {'A': (['oak', 'pine', 'garden', 'trees'], 'Museum'), 'B': (None, 'Museum'), 'C': ([], None)}
     with patch.object(pa, 'decide_persona_arch', side_effect=lambda facts: facts):
         facts = pa.arch_from_rows(['A', 'B', 'C'], None, rows)
     assert facts['n'] == 3
     assert facts['materials'] == {'wood': 1}
     assert facts['garden'] == 1
-    assert facts['uses'] == {'Museum': 1}
+    assert facts['prop'] == 'easel'
 
 
 @pytest.mark.parametrize('axis_scores', [
@@ -115,7 +120,7 @@ def test_query_reads_publishable_rows_only():
     with connection.cursor() as cur:
         cur.execute(
             'CREATE TABLE canonical_v2_buildings (canonical_bld_id text PRIMARY KEY,'
-            ' material_visual text[], program text, is_publishable boolean)'
+            ' material_visual text[], typology_primary text, is_publishable boolean)'
         )
         cur.execute(
             "INSERT INTO canonical_v2_buildings VALUES"
@@ -123,6 +128,27 @@ def test_query_reads_publishable_rows_only():
         )
     with patch.object(pa, 'connections', {'buildings': connection}):
         assert pa.fetch_arch_rows(['A', 'B', 'C']) == {'A': (['oak', 'glass'], 'Museum')}
+
+
+@pytest.mark.parametrize('typology, liked, of, place', [
+    ('Office', 2, 10, None), ('Office', 3, 10, '사무실'),
+    ('Office', 3, 15, None), ('Office', 4, 15, '사무실'),
+    ('House', 4, 10, None), ('House', 5, 10, '집'),
+    (None, 0, 0, None),
+])
+def test_choose_place(typology, liked, of, place):
+    row = choose_place([typology] * liked + [None] * (of - liked))
+    assert (row[0] if row else None) == place
+
+
+@pytest.mark.parametrize('offices, ending, side', [(3, '사무실', 'lamp'), (2, '건물', None)])
+def test_name_and_arch_agree(offices, ending, side):
+    rows = [(['oak'], 'Office')] * offices + [(['oak'], None)] * (10 - offices)
+    ids = [f'B{i}' for i in range(10)]
+    arch = pa.arch_from_rows(ids, None, dict(zip(ids, rows)))
+    name = decide_persona_name([('Serene', typology, tags) for tags, typology in rows], arch)
+    assert name['ko'].endswith(ending)
+    assert arch['side'] == side
 
 
 # -- report generate ----------------------------------------------------------

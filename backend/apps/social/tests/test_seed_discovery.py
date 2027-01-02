@@ -146,7 +146,7 @@ def test_rerun_same_n_creates_zero_new_users():
 @pytest.mark.django_db
 @override_settings(DEBUG=True)
 def test_every_board_has_a_persona_arch_with_known_parts():
-    from apps.recommendation.services import persona_arch
+    from apps.recommendation.services import persona_arch, persona_place
 
     _run('--n', '20')
     arches = list(Project.objects.filter(user__user__username__startswith='seed_')
@@ -155,7 +155,7 @@ def test_every_board_has_a_persona_arch_with_known_parts():
     for arch in arches:
         assert arch['body'] in (*persona_arch._MATERIALS, 'color')
         assert (arch['color'] is not None) == (arch['body'] == 'color')
-        assert arch['side'] in (None, *persona_arch._PROP.values())
+        assert arch['side'] in (None, *(row[4] for row in persona_place.PLACES))
         assert arch['v'] == 1
 
 

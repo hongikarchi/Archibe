@@ -8,6 +8,7 @@ No cache eviction: project lists, details and profile cards expire within 60 s.
 
 Usage:
     python manage.py backfill_persona_name            # boards not yet named from tags
+    python manage.py backfill_persona_name --all      # also name tag-named ones again
     python manage.py backfill_persona_name --dry-run  # show the names, write nothing
 """
 import copy
@@ -31,12 +32,16 @@ class Command(BaseCommand):
     help = 'Name older persona reports, and the boards that follow them, from tags.'
 
     def add_arguments(self, parser):
+        parser.add_argument('--all', dest='redo', action='store_true',
+                            help='Also name boards already named from tags.')
         parser.add_argument('--dry-run', action='store_true', help='Write nothing.')
 
-    def handle(self, *args, dry_run=False, **options):
-        boards = Project.objects.filter(_HAS_REPORT).filter(
-            Q(final_report__name_source__isnull=True) | ~Q(final_report__name_source='tags')
-        )
+    def handle(self, *args, redo=False, dry_run=False, **options):
+        boards = Project.objects.filter(_HAS_REPORT)
+        if not redo:
+            boards = boards.filter(
+                Q(final_report__name_source__isnull=True) | ~Q(final_report__name_source='tags')
+            )
         pks = list(boards.order_by('pk').values_list('pk', flat=True))
 
         renamed = kept = no_buildings = changed_meanwhile = 0

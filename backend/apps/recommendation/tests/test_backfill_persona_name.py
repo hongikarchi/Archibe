@@ -95,6 +95,16 @@ def test_left_alone(user_profile, kwargs, line):
     assert _state(board) == before
 
 
+def test_all_names_tag_named_boards_again(user_profile):
+    stale = {**OLD, 'persona_type': 'Old Tag Name', 'name_source': 'tags', 'i18n': {}}
+    board = _board(user_profile, name='Old Tag Name', report=stale)
+    _run()
+    assert _state(board)['name'] == 'Old Tag Name'
+    assert 'board names changed: 1' in _run('--all')
+    assert _state(board)['name'] == KO
+    assert _state(board)['final_report']['persona_type'] == KO
+
+
 def test_query_failure_aborts_and_writes_nothing(user_profile):
     board = _board(user_profile)
     before = _state(board)

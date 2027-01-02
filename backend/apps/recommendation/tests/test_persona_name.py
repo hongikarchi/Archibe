@@ -63,8 +63,8 @@ def test_a_factory_is_not_factory_like():
 
 
 def test_mixed_places_take_the_second_pass():
-    # No place has 40%: the library (20%, many times the usual share) beats the houses.
-    typologies = ['House'] * 3 + ['Library'] * 2 + ['Mixed Use'] * 5
+    # No place has 40% and the houses are under half: the library (30%) is left.
+    typologies = ['House'] * 4 + ['Library'] * 3 + ['Mixed Use'] * 3
     rows = [('Serene', typology, []) for typology in typologies]
     assert pn.decide_persona_name(rows, None)['ko'] == '고요한 도서관'
 

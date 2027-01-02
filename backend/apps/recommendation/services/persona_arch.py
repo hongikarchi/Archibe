@@ -14,6 +14,7 @@ import re
 from django.db import connections
 
 from ..report_signature import liked_ids_of
+from .persona_place import choose_place
 
 LIMITS = {
     'share': 0.4,          # share of liked buildings for a clear material
@@ -23,8 +24,6 @@ LIMITS = {
     'garden_little': 0.2,
     'garden_lot': 0.35,
     'extra': 0.3,          # axis score that puts something on the head
-    'use': 0.4,            # share of liked buildings for a thing beside the arch
-    'home': 0.7,           # the same for Housing
 }
 _TOLERANCE = 1e-9
 
@@ -38,18 +37,6 @@ _USUAL_MATERIAL = {
     'metal': 0.2885, 'concrete': 0.2965, 'glass': 0.4274, 'brick': 0.1011,
     'earth': 0.0401, 'wood': 0.3752, 'stone': 0.2518, 'plaster': 0.1242,
 }
-_USUAL_USE = {
-    'Housing': 0.402, 'Museum': 0.058, 'Hospitality': 0.076, 'Education': 0.068,
-    'Office': 0.077, 'Public': 0.093, 'Sports': 0.021, 'Religion': 0.019,
-    'Transport': 0.012, 'Infrastructure': 0.012, 'Landscape': 0.034, 'Mixed Use': 0.046,
-}
-# program -> thing beside the arch; the order settles ties.
-_PROP = {
-    'Housing': 'mailbox', 'Museum': 'easel', 'Hospitality': 'suitcase', 'Education': 'books',
-    'Office': 'lamp', 'Public': 'bench', 'Sports': 'ball', 'Religion': 'bell',
-    'Transport': 'cone', 'Infrastructure': 'cone', 'Landscape': 'plant', 'Mixed Use': 'streetlamp',
-}
-
 # A material tag belongs to the first group that matches it.
 _TAG_PATTERNS = tuple(
     (group, re.compile(rf'\b(?:{pattern})\b'))
@@ -89,7 +76,7 @@ def _arch(body, color=None, head=None, side=None):
 def decide_persona_arch(facts):
     """The arch for `facts`:
     {n, materials: {name: buildings}, garden, materiality, scale, energy,
-    tradition (score -1..1 or None), uses: {program: buildings}}.
+    tradition (score -1..1 or None), prop: thing beside the arch or None}.
     """
     n = facts['n']
     if n < 3:
@@ -141,16 +128,7 @@ def decide_persona_arch(facts):
             or strongest((('castle', scale), ('pinwheel', energy), ('bird', -energy)))
         )
 
-    # Beside the arch: the building use picked clearly more than usual.
-    side, best = None, 0.0
-    uses = facts.get('uses') or {}
-    for program, prop in _PROP.items():
-        count = uses.get(program, 0)
-        share = count / n
-        times = share / _USUAL_USE[program]
-        limit = LIMITS['home'] if program == 'Housing' else LIMITS['use']
-        if count >= 2 and _at_least(share, limit) and _at_least(times, LIMITS['times']) and times > best:
-            side, best = prop, times
+    side = facts.get('prop')
 
     if body is not None:
         return _arch(body, head=head, side=side)
@@ -174,36 +152,36 @@ def _axis_score(axis_scores, axis):
 
 
 def fetch_arch_rows(building_ids):
-    """{canonical_bld_id: (material_visual, program)} of the publishable ones, one query."""
+    """{canonical_bld_id: (material_visual, typology_primary)} of the publishable ones, one query."""
     if not building_ids:
         return {}
     with connections['buildings'].cursor() as cur:
         cur.execute(
             """
-            SELECT canonical_bld_id, material_visual, program
+            SELECT canonical_bld_id, material_visual, typology_primary
             FROM canonical_v2_buildings
             WHERE canonical_bld_id = ANY(%s)
               AND is_publishable = true
             """,
             [list(building_ids)],
         )
-        return {bld_id: (materials, program) for bld_id, materials, program in cur.fetchall()}
+        return {bld_id: (materials, typology) for bld_id, materials, typology in cur.fetchall()}
 
 
 def arch_from_rows(liked_ids, axis_scores, rows):
     """The arch of one board, from rows already fetched by `fetch_arch_rows`."""
     found = [rows[b] for b in dict.fromkeys(liked_ids_of(liked_ids)) if b in rows]
-    materials, uses, garden = {}, {}, 0
-    for tags, program in found:
+    materials, garden = {}, 0
+    for tags, _ in found:
         groups = {tag_group(tag) for tag in (tags or [])} - {None}
         if 'garden' in groups:
             garden += 1
             groups.discard('garden')
         for group in groups:
             materials[group] = materials.get(group, 0) + 1
-        if program:
-            uses[program] = uses.get(program, 0) + 1
-    facts = {'n': len(found), 'materials': materials, 'garden': garden, 'uses': uses}
+    place = choose_place([typology for _, typology in found])
+    prop = place[4] if place else None  # the place the persona name uses
+    facts = {'n': len(found), 'materials': materials, 'garden': garden, 'prop': prop}
     facts.update({axis: _axis_score(axis_scores, axis) for axis in _SCORE_AXES})
     return decide_persona_arch(facts)
 

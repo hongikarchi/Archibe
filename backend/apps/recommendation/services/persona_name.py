@@ -2,7 +2,8 @@
 
 [mood or garden] + [material] + [place], e.g. "고요한 나무집". No model call:
 the same liked buildings and arch always give the same name. The material and
-the garden come from the persona arch, so the name matches the drawing.
+the garden come from the persona arch, and the place from persona_place.py (as
+does the thing beside the arch), so the name matches the drawing.
 
 It is stored as the report's `persona_type`, which a board also takes as its
 default name.
@@ -14,6 +15,7 @@ from django.db import connections
 
 from ..report_signature import liked_ids_of
 from .persona_arch import LIMITS, tag_group
+from .persona_place import choose_place, pick
 
 logger = logging.getLogger('apps.recommendation')
 
@@ -36,37 +38,7 @@ _MOODS = (
     ('Raw', '거친', 'Raw', 0.0262),
     ('Futuristic', '미래에서 온', 'Futuristic', 0.019),
 )
-# (ko, en, usual share of its typologies together, typology_primary values)
-_PLACES = (
-    ('집', 'House', 0.4088, ('House', 'Housing', 'Apartment', 'Student Housing')),
-    ('전시관', 'Gallery', 0.0586, ('Museum', 'Gallery')),
-    ('학교', 'School', 0.043, ('School', 'University')),
-    ('유치원', 'Kindergarten', 0.0079, ('Kindergarten',)),
-    ('도서관', 'Library', 0.0132, ('Library',)),
-    ('사무실', 'Office', 0.0802, ('Office',)),
-    ('예배당', 'Chapel', 0.0191, ('Religious Building',)),
-    ('공원', 'Park', 0.0354, ('Park',)),
-    ('극장', 'Theater', 0.0161, ('Theatre', 'Concert Hall')),
-    ('호텔', 'Hotel', 0.0251, ('Hotel',)),
-    ('식당', 'Restaurant', 0.0349, ('Restaurant',)),
-    ('가게', 'Shop', 0.0394, ('Retail', 'Shopping Centre')),
-    ('체육관', 'Gym', 0.0319, ('Sports Centre', 'Stadium')),
-    ('기차역', 'Train Station', 0.0034, ('Train Station',)),
-    ('쉼터', 'Pavilion', 0.0211, ('Pavilion',)),
-    ('와이너리', 'Winery', 0.004, ('Winery',)),
-    ('공공건물', 'Civic Building', 0.0337, ('Civic Building',)),
-    ('공장', 'Factory', 0.0213, ('Industrial',)),
-    ('병원', 'Hospital', 0.0104, ('Hospital',)),
-    ('요양원', 'Care Home', 0.0036, ('Care Home',)),
-    ('다리', 'Bridge', 0.006, ('Bridge',)),
-    ('주차장', 'Car Park', 0.003, ('Car Park',)),
-    ('창고', 'Warehouse', 0.0025, ('Warehouse',)),
-    ('추모관', 'Memorial', 0.0024, ('Memorial',)),
-    ('공항', 'Airport', 0.0021, ('Airport',)),
-    ('은행', 'Bank', 0.0004, ('Bank',)),
-)
 _NO_PLACE = ('건물', 'Building')
-_PLACE_OF = {typology: ko for ko, _, _, typologies in _PLACES for typology in typologies}
 
 # arch body -> (ko, en). 'color', 'basic' and None name no material.
 _MATERIALS = {
@@ -82,23 +54,6 @@ _MATERIALS = {
 _ONE_WORD_HOMES = ('나무', '돌', '벽돌', '흙')  # 나무집, not 나무 집
 
 
-def _pick(counts, table, usual_at, n, share, times, by_count=False):
-    """The row of `table` (_MOODS or _PLACES) that passes both limits with the
-    most times its usual share, ties to the higher count (`by_count`: with the
-    most buildings). Full ties go to table order.
-    """
-    passing = []
-    for row in table:
-        key, usual = row[0], row[usual_at]
-        count = counts.get(key, 0)
-        if count < (2 if n >= 3 else 1):
-            continue
-        ratio = count / n / usual
-        if count / n >= share - _TOLERANCE and ratio >= times - _TOLERANCE:
-            passing.append((count if by_count else (ratio, count), row))
-    return max(passing, key=lambda item: item[0])[1] if passing else None  # first of equals
-
-
 def decide_persona_name(facts_rows, arch):
     """{'ko', 'en'} for the liked buildings' (atmosphere, typology_primary,
     material_visual) rows and their persona arch (or None).
@@ -107,17 +62,15 @@ def decide_persona_name(facts_rows, arch):
     n = len(rows)
     arch = arch or {}
 
-    places = Counter(_PLACE_OF[typology] for _, typology, _ in rows if typology in _PLACE_OF)
-    place = (_pick(places, _PLACES, 2, n, 0.4, 1.2, by_count=True)
-             or _pick(places, _PLACES, 2, n, 0.15, 1.0))
+    place = choose_place([typology for _, typology, _ in rows])
     place_ko, place_en = place[:2] if place else _NO_PLACE
 
     moods = Counter(mood for mood, _, _ in rows)
     if place_ko == '공장':
         del moods['Industrial']  # no "공장 같은 공장"
     mood = (
-        _pick(moods, _MOODS, 3, n, 0.25, 1.3)
-        or _pick(moods, _MOODS, 3, n, 0.15, 1.0)
+        pick(moods, _MOODS, 3, n, 0.25, 1.3)
+        or pick(moods, _MOODS, 3, n, 0.15, 1.0)
         or max((row for row in _MOODS if moods[row[0]]), key=lambda row: moods[row[0]], default=None)
     )
 

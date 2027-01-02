@@ -152,7 +152,7 @@ One exception: the four circle colors behind an initial in the message list (§8
 arch-body:    "#0B0C0E"
 arch-window:  "#2F80F5"
 arch-eyes:    "#FFFFFF"
-arch-body-on-dark: "#D9DDE3"   # ONLY the search first screen and the chat result, dark themes
+arch-body-on-dark: "#D9DDE3"   # ONLY the search first screen, the chat result, login and the people empty state, dark themes
 arch-body-white:   "#FFFFFF"   # ONLY on an accent stage card (§8.15) and peeking over a report sheet
 scene-sky:    "#9CC6FF"
 scene-ground: "#6FB583"
@@ -269,7 +269,8 @@ arrows, modal close, photo-hero buttons) — decided 2026-09-26:
   (new conversation / exit). Archibe wordmark centre, bell right; on the own profile a
   share button stands left of the bell and opens the business card (§8.17). Theme and language are
   changed in Settings > Appearance and logout is in Settings; only login and
-  onboarding, where Settings is not reachable, keep the theme and language pills.
+  onboarding, where Settings is not reachable, keep the theme and language pills:
+  44px high, same surface, no border, selected option on `--color-strong-fill`.
 
 ### 3.3 TabBar Height (conditional)
 ```yaml
@@ -812,6 +813,8 @@ is 16px; titles and running text sit 22px from the edge.
 
 | Screen | Layout |
 |---|---|
+| **Login** | No card (2027-01-02). Arch (116px) and the tagline (`--fs-display`) centred in the free space; Google as a secondary button, the old ID login as a quiet text button and the legal links at the bottom |
+| **Create profile, consent** | Page background `--color-tint-page`, one white card (`--color-card`, no shadow, no border) with the title, fields, role chips and the accent button (2027-01-02). Top bar pills on `--color-card` |
 | **Search, first screen** | Left-aligned title (`--fs-hero`), one 16px muted line, the arch walking along the top of the input. Input: accent pill at the bottom, white text, black round send button |
 | **Chat result** | User bubble in the accent, right. Recognised words as chips, then an underlined "word is wrong" link. The arch leans in with a short speech bubble (`--color-surface-2`). Three photo cards, then the strong button |
 | **Swipe** | Progress bar under the top bar, photo card deck (§8.6), swipe pill (§8.18) |
@@ -821,6 +824,7 @@ is 16px; titles and running text sit 22px from the edge.
 | **Report sheets** | Wrong word and wrong card open the same kind of bottom sheet; the user picks what is wrong and sends it. On a wrong card the tags stand in two labelled rows, "이 건물에 있다고 나온 태그" and "없다고 나온 태그", without ✓ or ✕ (2026-12-31); an empty row is hidden |
 | **Discovery** | Photo card deck; stage cards for ten likes, limit, analysing, failed |
 | **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list. Competitions: accent-tint cards with a status pill and a large Jua "D-11"; closed ones on surface-2 |
+| **Social, before the assessment** | Arch, title, one line, one button (§8.9). No banner and no filter chips (2027-01-02) |
 | **Messages, empty** | Scene in a `--radius-lg` card: a small arch carries a notebook and wanders slowly (15s loop). Title, one line, button "소셜에서 사람 찾기" to `/people` |
 | **Messages** | One rounded card per conversation: unread on `--accent-tint` with a count, read on a quiet surface. Without a photo the circle shows a white initial on one of four fixed colors |
 | **Profile** | Scene band with the special arch (200px, `--radius-lg`) that opens the type sheet (§8.14); the arch walks in place and blinks, photo circle 96px, name (`--fs-title`), counts, then board cards in two columns |

@@ -6,7 +6,6 @@
  */
 
 import { useGoogleLogin } from '@react-oauth/google'
-import type { CSSProperties } from 'react'
 import type { UseGoogleLoginOptionsAuthCodeFlow } from '@react-oauth/google'
 import { useTranslation } from '../i18n/index.ts'
 import { inAppBrowser } from '../utils/inAppBrowser.ts'
@@ -44,9 +43,8 @@ function GoogleIcon() {
  *   onNonOAuthError (err) => void      — called on popup-close / popup-failed
  *   disabled   bool
  *   loading    bool                    — shows spinner when true
- *   style      object                  — merged into button style
  *   label      string                  — button label text (default 'Continue with Google')
- *   className  string                  — extra class(es) applied to button element
+ *   className  string                  — button look (the shared Button.module.css class)
  */
 interface GoogleLoginButtonProps {
   onSuccess?: UseGoogleLoginOptionsAuthCodeFlow['onSuccess']
@@ -54,12 +52,11 @@ interface GoogleLoginButtonProps {
   onNonOAuthError?: UseGoogleLoginOptionsAuthCodeFlow['onNonOAuthError']
   disabled?: boolean
   loading?: boolean
-  style?: CSSProperties
   label?: string
   className?: string
 }
 
-export default function GoogleLoginButton({ onSuccess, onError, onNonOAuthError, disabled, loading, style, label = 'Continue with Google', className }: GoogleLoginButtonProps) {
+export default function GoogleLoginButton({ onSuccess, onError, onNonOAuthError, disabled, loading, label = 'Continue with Google', className }: GoogleLoginButtonProps) {
   const { t } = useTranslation()
   const googleLogin = useGoogleLogin({
     flow: 'auth-code',
@@ -71,23 +68,6 @@ export default function GoogleLoginButton({ onSuccess, onError, onNonOAuthError,
   const inApp = inAppBrowser(navigator.userAgent)
   if (inApp) return <OpenInBrowser inApp={inApp} />
 
-  const baseStyle: CSSProperties = {
-    minHeight: 46,
-    borderRadius: 8,
-    border: '1px solid var(--color-border)',
-    background: 'var(--color-surface)',
-    color: 'var(--color-text)',
-    fontSize: 14,
-    fontWeight: 600,
-    fontFamily: 'inherit',
-    cursor: disabled ? 'default' : 'pointer',
-    opacity: disabled ? 0.65 : 1,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  }
-
   return (
     <button
       type="button"
@@ -95,7 +75,7 @@ export default function GoogleLoginButton({ onSuccess, onError, onNonOAuthError,
       onClick={() => googleLogin()}
       disabled={disabled}
       aria-label={t('auth.continueGoogleExisting')}
-      style={{ ...baseStyle, ...style }}
+      style={{ width: '100%' }}
     >
       {loading ? <Spinner /> : <GoogleIcon />}
       {label}

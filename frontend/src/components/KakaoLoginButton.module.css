@@ -1,12 +1,12 @@
 /* Kakao brand colors are mandated by the Kakao login design guide. */
 .btn {
   width: 100%;
-  min-height: 48px;
-  border-radius: 12px;
-  border: 1px solid #FEE500;
+  min-height: 50px;
+  border-radius: var(--radius-pill);
+  border: 0;
   background: #FEE500;
   color: rgba(0, 0, 0, 0.85);
-  font-size: 14px;
+  font-size: var(--fs-emphasis);
   font-weight: 700;
   font-family: inherit;
   display: flex;

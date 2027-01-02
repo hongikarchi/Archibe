@@ -5,9 +5,9 @@
  */
 
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
-import styles from './LoginPage.module.css'
+import btn from '../components/Button.module.css'
+import form from '../components/AuthForm.module.css'
 import { getMe, checkHandle, completeOnboarding } from '../api/auth.ts'
 import { getRoles } from '../api/meta.ts'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
@@ -19,9 +19,6 @@ import { ONBOARDING_FLAG_KEY } from '../utils/onboardingFlag.ts'
 import { takeReturn } from '../utils/loginReturn.ts'
 import { isConsentPending } from '../hooks/useConsentRequired.ts'
 import { useTranslation } from '../i18n/index.ts'
-import {
-  paperFaceStyle, baseLabelStyle, paperInputStyle, inkPrimaryStyle,
-} from '../components/cardLanguage.ts'
 
 const ID_CHECK_DEBOUNCE_MS = 450
 
@@ -162,15 +159,15 @@ export default function OnboardingPage() {
     'var(--color-text-dim)'
 
   return (
-    <div className={styles.page} style={pageStyle}>
-      <PageTopControls showPreferences />
-      <PageLogoHeader style={{ position: 'absolute', top: 0, left: 0 }} />
-      <main style={mainStyle}>
-        <form onSubmit={handleSubmit} className={styles.cardIn} style={cardStyle}>
-          <h1 style={titleStyle}>{t('onboarding.title')}</h1>
-          <p style={subtitleStyle}>{t('onboarding.subtitle')}</p>
+    <div className={form.page}>
+      <PageTopControls band onTint showPreferences />
+      <PageLogoHeader fixed />
+      <main>
+        <form onSubmit={handleSubmit} className={`${form.card} ${form.enter}`}>
+          <h1 className={form.title}>{t('onboarding.title')}</h1>
+          <p className={form.subtitle}>{t('onboarding.subtitle')}</p>
 
-          <label style={baseLabelStyle} htmlFor="onb-id">{t('onboarding.idLabel')}</label>
+          <label className={form.label} htmlFor="onb-id">{t('onboarding.idLabel')}</label>
           <input
             id="onb-id"
             type="text"
@@ -193,14 +190,13 @@ export default function OnboardingPage() {
             spellCheck={false}
             maxLength={20}
             aria-label={t('onboarding.idAria')}
-            className={styles.input}
-            style={paperInputStyle}
+            className={form.input}
           />
-          <p aria-live="polite" style={{ margin: 0, minHeight: 16, fontSize: 12, fontWeight: 600, color: hintColor }}>
+          <p aria-live="polite" className={form.hint} style={{ color: hintColor }}>
             {hintText}
           </p>
 
-          <label style={baseLabelStyle} htmlFor="onb-aff">{t('onboarding.affiliationLabel')}</label>
+          <label className={form.label} htmlFor="onb-aff" style={{ marginTop: 8 }}>{t('onboarding.affiliationLabel')}</label>
           <input
             id="onb-aff"
             type="text"
@@ -209,12 +205,11 @@ export default function OnboardingPage() {
             maxLength={100}
             placeholder={t('onboarding.affiliationPlaceholder')}
             disabled={submitting}
-            className={styles.input}
-            style={paperInputStyle}
+            className={form.input}
           />
 
-          <span style={baseLabelStyle}>{t('onboarding.roleLabel')}</span>
-          <div role="radiogroup" aria-label={t('onboarding.roleAria')} aria-required="true" style={{ display: 'grid', gap: 8 }}>
+          <span className={form.label} style={{ marginTop: 20 }}>{t('onboarding.roleLabel')}</span>
+          <div role="radiogroup" aria-label={t('onboarding.roleAria')} aria-required="true" className={form.roles}>
             {roles.map(r => (
               <button
                 key={r.value}
@@ -223,8 +218,7 @@ export default function OnboardingPage() {
                 aria-checked={role === r.value}
                 onClick={() => setRole(r.value)}
                 disabled={submitting}
-                className={styles.btn}
-                style={roleButtonStyle(role === r.value)}
+                className={btn.chip}
               >
                 {roleLabel(r, language)}
               </button>
@@ -233,69 +227,12 @@ export default function OnboardingPage() {
 
           <ConsentFields value={consent} onChange={setConsent} disabled={submitting} />
 
-          <button type="submit" className={styles.cta} disabled={!canSubmit} style={inkPrimaryStyle(!canSubmit)}>
+          <button type="submit" className={`${btn.cta} ${form.submit}`} disabled={!canSubmit}>
             {t('onboarding.submit')}
           </button>
-          <p role="alert" style={errorStyle}>{error}</p>
+          <p role="alert" className={form.error}>{error}</p>
         </form>
       </main>
     </div>
   )
-}
-
-function roleButtonStyle(active: boolean): CSSProperties {
-  return {
-    minHeight: 42,
-    borderRadius: 'var(--radius-pill)',
-    border: active ? '1px solid var(--color-text)' : '1px solid var(--color-border)',
-    background: active ? 'color-mix(in srgb, var(--color-text) 8%, transparent)' : 'var(--color-bg)',
-    color: 'var(--color-text)',
-    textAlign: 'left',
-    padding: '0 16px',
-    fontSize: 14,
-    fontWeight: 600,
-    fontFamily: 'inherit',
-    cursor: 'pointer',
-  }
-}
-
-const pageStyle: CSSProperties = {
-  height: '100vh',
-  overflowY: 'auto',
-  display: 'flex',
-  justifyContent: 'center',
-  padding: '64px 16px 24px',
-  boxSizing: 'border-box',
-}
-
-const mainStyle: CSSProperties = { width: '100%', maxWidth: 420, margin: 'auto 0' }
-
-const cardStyle: CSSProperties = {
-  ...paperFaceStyle({ radius: 20 }),
-  padding: '32px 28px',
-  gap: 10,
-}
-
-const titleStyle: CSSProperties = {
-  margin: 0,
-  color: 'var(--color-text)',
-  fontSize: 26,
-  fontWeight: 700,
-  letterSpacing: '-0.01em',
-}
-
-const subtitleStyle: CSSProperties = {
-  margin: '0 0 6px',
-  color: 'var(--color-text-2)',
-  fontSize: 14,
-  fontWeight: 500,
-}
-
-const errorStyle: CSSProperties = {
-  margin: 0,
-  minHeight: 18,
-  color: 'var(--color-destructive, #D73A49)',
-  fontSize: 12,
-  fontWeight: 500,
-  textAlign: 'center',
 }

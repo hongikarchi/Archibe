@@ -39,7 +39,7 @@ Paths below are relative to `building-data/`.
 | 1 Crawl | `crawl/{divisare,architizer,archello,metalocus}/` | `data/crawl/<source>.db` |
 | 2-3 Enrich | `enrich/`, `tools/d1_enrich_codex.py`, `tools/d2_cover_vision.py` | D-1 text + D-2 image fields |
 | 4 Canonical | `canonical/`, `tools/build_strict_canonical.py` | `canonical_buildings_strict_embedded.*.json` |
-| 5 Load | `tools/canonical_v2_neon_loader.py`, `tools/canonical_v2_architects_neon_loader.py`, `tools/canonical_v2_tag_stats_build.py`, `tools/vnext_building_images_apply.py` | the `canonical_v2_*` tables and `building_images` |
+| 5 Load | `tools/canonical_v2_neon_loader.py`, `tools/canonical_v2_architects_neon_loader.py`, `tools/canonical_v2_tag_stats_build.py`, `tools/vnext_building_images_apply.py`; buildings that are new: `tools/vnext_new_buildings_load.py` | the `canonical_v2_*` tables and `building_images` |
 
 The loaders keep "neon" in their names; they write to whichever PostgreSQL their settings name,
 except Neon, which every tool refuses (`open_database` in `tools/canonical_v2_neon_loader.py`).
@@ -101,6 +101,9 @@ Read-only DB inspection: `python tools/canonical_v2_neon_loader.py --inspect-tab
 - **Re-upsert buildings from c27** (the loader's `DEFAULT_INPUT`), never from c26 or c23_final. c27 lacks the
   five R4 columns by design; the loader adds them from `data/canonical/r4_results.merged.jsonl`. The office PC
   has neither file (`docs/DATA_LAYOUT.md` §2).
+- **New buildings** (`bld_1NNNNN`, `arch_1NNNNN`) are added by `tools/vnext_new_buildings_load.py` and are not in c27 or in the
+  `building_images` file of 2026-12-29: `tools/vnext_building_images_apply.py sync` with that file would delete their pictures.
+  Commands, rules and the undo: `.claude/ops/jobs/20270102_new_buildings_load.md`.
 - `image_derived` (the D-2 vision field) is the database's least-reliable
   field — ~24% out-of-controlled-vocabulary. Treat it as advisory; the
   top-level `style/color_tone/atmosphere` (from D-1) are clean. See the audit.

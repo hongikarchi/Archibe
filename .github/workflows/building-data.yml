@@ -17,9 +17,10 @@ jobs:
     name: Building data (pytest)
     runs-on: ubuntu-latest
     services:
-      # A throwaway database for tests/test_cover_swap.py. The password is made up.
+      # A throwaway database for the tests that need one. The password is made up.
       postgres:
-        image: postgres:16
+        # pgvector, for tests/test_vnext_new_buildings_load.py
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: ci_user
           POSTGRES_PASSWORD: ci_pass

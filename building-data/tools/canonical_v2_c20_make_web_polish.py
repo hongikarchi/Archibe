@@ -22,7 +22,6 @@ from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
 
-import httpx
 import imagehash
 from PIL import Image
 
@@ -155,6 +154,7 @@ def _load_cover_phash_targets():
 
 def _phash_backfill(c19_rows_index, target_cids):
     """Returns dict cid -> {url, phash, error}."""
+    import httpx  # only this download needs it
     results = {}
     with httpx.Client(http2=False, verify=True) as client:
         for i, cid in enumerate(sorted(target_cids), 1):

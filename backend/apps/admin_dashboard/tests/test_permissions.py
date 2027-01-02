@@ -12,6 +12,7 @@ ENDPOINTS = [
     '/api/v1/admin/dashboard/flags/',
     '/api/v1/admin/dashboard/stats/',
     '/api/v1/admin/dashboard/audit-log/',
+    '/api/v1/admin/dashboard/visits/',
 ]
 
 _GH_STUB = {'main_sha': None, 'develop_sha': None, 'develop_ahead_by': None,

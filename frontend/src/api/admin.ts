@@ -6,7 +6,7 @@
  */
 
 import { callApi } from './core.ts'
-import type { AdminMigrations, AdminFlagsResponse, AdminServicesResponse, Paginated } from '../types/api.ts'
+import type { AdminMigrations, AdminFlagsResponse, AdminServicesResponse, AdminVisitsResponse, Paginated } from '../types/api.ts'
 
 const BASE_PATH = '/admin/dashboard'
 
@@ -28,6 +28,11 @@ export async function getAdminFlags(): Promise<AdminFlagsResponse> {
 /** @returns {Promise<{users: object|null, works: object|null, reports: object|null, sessions: object|null, buildings: object|null}>} */
 export async function getAdminStats() {
   return callApi('GET', `${BASE_PATH}/stats/`)
+}
+
+/** Visit, login, report and follow totals per social channel (#669). */
+export async function getAdminVisits(): Promise<AdminVisitsResponse> {
+  return callApi('GET', `${BASE_PATH}/visits/`)
 }
 
 /**

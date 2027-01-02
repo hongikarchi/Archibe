@@ -96,7 +96,8 @@ const ko = (): LegalDoc => ({
     {
       title: '7. 자동으로 저장되는 정보',
       body: [
-        '앱은 로그인 상태와 화면 설정을 기기의 브라우저 저장소에 저장합니다. 로그아웃하면 로그인 정보가 삭제됩니다. 광고용 쿠키나 이용 분석 도구는 사용하지 않습니다.',
+        '앱은 로그인 상태와 화면 설정을 기기의 브라우저 저장소에 저장합니다. 로그아웃하면 로그인 정보가 삭제됩니다. 광고용 쿠키나 다른 회사의 이용 분석 도구는 사용하지 않습니다.',
+        '어느 SNS의 링크로 왔는지 알기 위해 방문, 로그인, 리포트 만들기, 팔로우의 횟수를 날짜와 SNS별 합계로만 셉니다. 누가 했는지는 남기지 않고, 합계를 계정이나 IP 주소와 연결하지 않으며, 다른 회사에 제공하지 않습니다. 이를 위해 어느 SNS에서 왔는지를 브라우저 저장소에 저장하고, 이 정보는 탭을 닫으면 지워집니다.',
         '글꼴과 일부 건축 사진은 외부 서버에서 직접 불러옵니다. 이때 그 서버에 이용자의 IP 주소와 브라우저 정보가 전달될 수 있습니다.',
       ],
     },
@@ -213,7 +214,8 @@ const en = (): LegalDoc => ({
     {
       title: '7. Data stored automatically',
       body: [
-        'The app keeps your login state and display settings in your browser\'s storage. Logging out removes the login data. We use no advertising cookies or analytics tools.',
+        'The app keeps your login state and display settings in your browser\'s storage. Logging out removes the login data. We use no advertising cookies or analytics tools from other companies.',
+        'To learn which social media links people come from, we count visits, logins, reports made and follows, only as totals per day and social media service. We do not record who did it, do not link the totals to an account or IP address, and do not give them to other companies. For this, the app keeps the service you came from in your browser\'s storage; it is removed when you close the tab.',
         'Fonts and some building photos load directly from external servers. Those servers can receive your IP address and browser information.',
       ],
     },

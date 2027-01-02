@@ -46,13 +46,14 @@ START = "/analysis/sessions/"
 PROJECT = f"/projects/{PID}/"
 REPORT = f"/projects/{PID}/report/generate/"
 
-# Header/tab-bar background calls and the early Discover feed. Their timing is
+# Header/tab-bar background calls, visit counts and the early Discover feed. Their timing is
 # not part of the swipe session, so they are answered but left out of the ordered call list.
 NOISE = {
     ("GET", "/auth/me/"): {"user_id": 1, "display_name": "Tester", "features": {}},
     ("GET", "/notifications/unread-count/"): {"count": 0},
     ("GET", "/discovery/"): {"cards": []},
     ("POST", "/telemetry/image-load/"): {},
+    ("POST", "/visits/"): {},
 }
 
 REPORT_BODY = {"persona_type": "Quiet Concrete",

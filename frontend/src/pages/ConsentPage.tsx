@@ -4,15 +4,15 @@
  * out and deleting the account.
  */
 import { useRef, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
-import styles from './LoginPage.module.css'
+import btn from '../components/Button.module.css'
+import form from '../components/AuthForm.module.css'
 import { acceptConsent } from '../api/auth.ts'
 import ConsentFields from '../components/ConsentFields.tsx'
 import DeleteAccountModal from '../components/DeleteAccountModal.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
 import PageTopControls from '../components/PageTopControls.tsx'
-import { paperFaceStyle, inkGhostStyle, inkPrimaryStyle } from '../components/cardLanguage.ts'
 import { setConsentRequired, useConsentRequired } from '../hooks/useConsentRequired.ts'
 import { reportJobs } from '../hooks/useReportJobs.ts'
 import { useTranslation } from '../i18n/index.ts'
@@ -67,22 +67,22 @@ export default function ConsentPage({ onLogout, onAccountDeleted }: {
   }
 
   return (
-    <div className={styles.page} style={pageStyle}>
-      <PageTopControls showPreferences />
-      <PageLogoHeader style={{ position: 'absolute', top: 0, left: 0 }} />
-      <main style={mainStyle}>
-        <form onSubmit={handleSubmit} className={styles.cardIn} style={cardStyle}>
-          <h1 style={titleStyle}>{t('consent.title')}</h1>
-          <p style={reasonStyle}>{t('consent.reason')}</p>
+    <div className={form.page}>
+      <PageTopControls band onTint showPreferences />
+      <PageLogoHeader fixed />
+      <main>
+        <form onSubmit={handleSubmit} className={`${form.card} ${form.enter}`}>
+          <h1 className={form.title}>{t('consent.title')}</h1>
+          <p className={form.subtitle}>{t('consent.reason')}</p>
           <ConsentFields value={consent} onChange={setConsent} disabled={busy} />
-          <button type="submit" className={styles.cta} disabled={!canSubmit} style={inkPrimaryStyle(!canSubmit)}>
+          <button type="submit" className={`${btn.cta} ${form.submit}`} disabled={!canSubmit}>
             {t('consent.submit')}
           </button>
-          <p role="alert" style={errorStyle}>{errorKey ? t(errorKey) : ''}</p>
-          <button type="button" className={styles.btn} style={{ ...inkGhostStyle(busy), minHeight: 44 }} onClick={onLogout} disabled={busy}>
+          <p role="alert" className={form.error}>{errorKey ? t(errorKey) : ''}</p>
+          <button type="button" className={form.textBtn} onClick={onLogout} disabled={busy}>
             {t('auth.logout')}
           </button>
-          <button type="button" style={deleteLinkStyle} onClick={() => setDeleteOpen(true)} disabled={busy}>
+          <button type="button" className={form.deleteLink} onClick={() => setDeleteOpen(true)} disabled={busy}>
             {t('consent.deleteInstead')}
           </button>
         </form>
@@ -90,56 +90,4 @@ export default function ConsentPage({ onLogout, onAccountDeleted }: {
       {deleteOpen && <DeleteAccountModal onClose={() => setDeleteOpen(false)} onDeleted={onAccountDeleted} />}
     </div>
   )
-}
-
-const pageStyle: CSSProperties = {
-  height: 'var(--page-height)',
-  overflowY: 'auto',
-  display: 'flex',
-  justifyContent: 'center',
-  padding: '64px 16px 24px',
-  boxSizing: 'border-box',
-}
-
-const mainStyle: CSSProperties = { width: '100%', maxWidth: 420, margin: 'auto 0' }
-
-const cardStyle: CSSProperties = { ...paperFaceStyle({ radius: 20 }), padding: '32px 28px', gap: 10 }
-
-const titleStyle: CSSProperties = {
-  margin: 0,
-  color: 'var(--color-text)',
-  fontSize: 'var(--fs-title)',
-  fontWeight: 700,
-  letterSpacing: '-0.01em',
-  wordBreak: 'keep-all',
-}
-
-const reasonStyle: CSSProperties = {
-  margin: 0,
-  color: 'var(--color-text-2)',
-  fontSize: 'var(--fs-body)',
-  lineHeight: 1.6,
-  wordBreak: 'keep-all',
-}
-
-const errorStyle: CSSProperties = {
-  margin: 0,
-  minHeight: 18,
-  color: 'var(--color-destructive)',
-  fontSize: 'var(--fs-caption)',
-  fontWeight: 500,
-  textAlign: 'center',
-}
-
-const deleteLinkStyle: CSSProperties = {
-  alignSelf: 'center',
-  minHeight: 44,
-  padding: '0 8px',
-  border: 0,
-  background: 'transparent',
-  color: 'var(--color-text-muted)',
-  fontFamily: 'inherit',
-  fontSize: 'var(--fs-caption)',
-  textDecoration: 'underline',
-  cursor: 'pointer',
 }

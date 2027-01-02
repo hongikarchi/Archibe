@@ -27,6 +27,8 @@ import SocialSegment from '../components/SocialSegment.tsx'
 import { TYPE_CODES } from '../constants/personalityTypes.ts'
 import PageTopControls from '../components/PageTopControls.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
+import Arch from '../components/Arch.tsx'
+import btn from '../components/Button.module.css'
 import { useTranslation } from '../i18n/index.ts'
 import { userHandle } from '../utils/userIdentity.ts'
 import {
@@ -73,7 +75,7 @@ export default function PeopleDiscoveryPage() {
   const navigate = useNavigate()
   const { t } = useTranslation()
 
-  const [myPersonality, setMyPersonality] = useState(undefined) // undefined = loading
+  const [myPersonality, setMyPersonality] = useState(undefined) // undefined = loading, null = not assessed
   const [boards, setBoards] = useState([])
   const [nextCursor, setNextCursor] = useState(null)
   const [hasMore, setHasMore] = useState(false)
@@ -118,7 +120,8 @@ export default function PeopleDiscoveryPage() {
   useEffect(() => {
     getMyPersonality()
       .then(data => { if (isMounted.current) setMyPersonality(data) })
-      .catch(() => { if (isMounted.current) setMyPersonality(null) })
+      // 404 = not assessed; any other failure must not take the chips away.
+      .catch(err => { if (isMounted.current) setMyPersonality(err?.status === 404 ? null : {}) })
   }, [])
 
   // ── Feed loading ──────────────────────────────────────────────────────────
@@ -372,20 +375,6 @@ export default function PeopleDiscoveryPage() {
       {/* FRONT-COMP-PROTO-1 — [사람] / [공모전] 전환 */}
       <SocialSegment active="people" />
 
-      {/* Assessment prompt (no personality yet) */}
-      {myPersonality === null && (
-        <div className={styles.assessmentBanner}>
-          <p className={styles.assessmentText}>{t('socialBoard.needAssessmentBanner')}</p>
-          <button
-            type="button"
-            className={styles.assessmentCta}
-            onClick={() => navigate('/assessment')}
-          >
-            {t('socialBoard.needAssessmentBannerCta')}
-          </button>
-        </div>
-      )}
-
       {/* Self-hidden notice (FULL-MESSAGING-5) */}
       {meDiscoverable === false && SELF_HIDDEN[meHint] && (
         <div className={styles.selfHiddenBanner} role="note">
@@ -400,29 +389,32 @@ export default function PeopleDiscoveryPage() {
         </div>
       )}
 
-      {/* Filter chips */}
-      <div className={styles.filterBar}>
-        {FILTER_IDS.map(id => (
-          <button
-            key={id}
-            type="button"
-            className={`${styles.filterChip} ${activeFilter === id ? styles.filterChipActive : ''}`}
-            onClick={() => selectFilter(id)}
-            aria-pressed={activeFilter === id}
-          >
-            {PRESET_LABEL_KEY[id] ? t(PRESET_LABEL_KEY[id]) : id}
-          </button>
-        ))}
-      </div>
+      {/* Filter chips: none before an assessment; invisible (space kept) until that is known */}
+      {error !== 'assessment_required' && myPersonality !== null && (
+        <div className={styles.filterBar} style={myPersonality === undefined ? { visibility: 'hidden' } : undefined}>
+          {FILTER_IDS.map(id => (
+            <button
+              key={id}
+              type="button"
+              className={`${styles.filterChip} ${activeFilter === id ? styles.filterChipActive : ''}`}
+              onClick={() => selectFilter(id)}
+              aria-pressed={activeFilter === id}
+            >
+              {PRESET_LABEL_KEY[id] ? t(PRESET_LABEL_KEY[id]) : id}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Content */}
       <div className={styles.content} ref={contentRef}>
 
         {error === 'assessment_required' && (
-          <div className={styles.emptyState}>
-            <p className={styles.emptyTitle}>{t('socialBoard.needAssessmentTitle')}</p>
-            <p className={styles.emptyDesc}>{t('socialBoard.needAssessmentDesc')}</p>
-            <button type="button" className={styles.ctaBtn} onClick={() => navigate('/assessment')}>
+          <div className={styles.assessment}>
+            <Arch size={104} onDark />
+            <h2 className={styles.assessmentTitle}>{t('socialBoard.needAssessmentTitle')}</h2>
+            <p className={styles.assessmentDesc}>{t('socialBoard.needAssessmentDesc')}</p>
+            <button type="button" className={btn.cta} onClick={() => navigate('/assessment')}>
               {t('socialBoard.needAssessmentCta')}
             </button>
           </div>

@@ -13,6 +13,6 @@ export const ROLES = [
   { value: 'student',    label_en: 'Student',                 label_ko: '학생' },
   { value: 'architect',  label_en: 'Architect',               label_ko: '건축가' },
   { value: 'designer',   label_en: 'Designer',                label_ko: '디자이너' },
-  { value: 'enthusiast', label_en: 'Architecture Enthusiast', label_ko: '건축 애호가' },
+  { value: 'enthusiast', label_en: 'Architecture Enthusiast', label_ko: '건축 팬' },
   { value: 'other',      label_en: 'Other',                   label_ko: '기타' },
 ]

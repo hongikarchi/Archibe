@@ -1,0 +1,148 @@
+/*
+ * AuthForm.module.css — the signed-out forms: login's ID form, onboarding and
+ * consent (DESIGN.md §8.5 inputs). Buttons come from Button.module.css.
+ */
+
+/* Onboarding and consent: one card on the tinted page. body is overflow:hidden,
+   so the page scrolls itself. */
+.page {
+  height: var(--page-height);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 72px 16px 24px;
+  background: var(--color-tint-page);
+}
+
+.card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 26px 20px 20px;
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  word-break: keep-all;
+}
+
+.title {
+  margin: 0 6px;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--color-text);
+}
+
+.subtitle {
+  margin: 4px 6px 20px;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.label {
+  display: block;
+  margin: 0 6px 6px;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-semibold);
+  color: var(--color-text-muted);
+}
+
+.input {
+  width: 100%;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--fs-emphasis); /* 16px: iOS zooms into smaller fields */
+}
+.input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--accent-1);
+}
+
+.hint {
+  min-height: 16px;
+  margin: 6px 6px 0;
+  font-size: var(--fs-caption);
+  line-height: 16px;
+  font-weight: var(--fw-semibold);
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.roles > button {
+  min-height: 44px;
+  padding: 0 11px;
+  font-weight: var(--fw-semibold);
+}
+/* keeps the five Korean roles on one line on a 360px phone */
+@media (max-width: 380px) {
+  .roles > button { padding: 0 8px; }
+}
+
+.card .submit {
+  display: flex;
+  width: 100%;
+}
+
+.error {
+  margin: 0;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  line-height: 1.45;
+  text-align: center;
+  color: var(--color-destructive);
+}
+.card .error:not(:empty) { margin-top: 10px; }
+
+.textBtn {
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--motion-ease);
+}
+.textBtn:hover:not(:disabled) { color: var(--color-text); }
+.textBtn:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+.textBtn:disabled { cursor: default; opacity: 0.5; }
+.card .textBtn { display: block; width: 100%; margin-top: 10px; }
+
+/* Below the text button: delete the account instead. */
+.deleteLink {
+  display: block;
+  margin: 0 auto;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--fs-caption);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Entrance */
+@keyframes enter {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to   { opacity: 1; transform: none; }
+}
+.enter { animation: enter var(--motion-normal) var(--motion-ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .enter { animation: none; }
+  .textBtn { transition: none; }
+}

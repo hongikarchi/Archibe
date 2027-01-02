@@ -33,10 +33,10 @@ export default function LegalPage({ kind }: { kind: 'terms' | 'privacy' }) {
     <PageShell
       key={kind} // a fresh scroll position when switching documents
       chrome={<>
-        <PageLogoHeader />
+        <PageLogoHeader fixed />
         <PageTopControls band showPreferences leading={<PageBackButton inline onClick={goBack} />} />
       </>}
-      contentStyle={{ padding: '24px 20px' }}
+      contentStyle={{ padding: '74px 20px 24px' }}
     >
       <PageTitle>{doc.title}</PageTitle>
       <article className={styles.doc}>

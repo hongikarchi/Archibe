@@ -21,11 +21,14 @@ interface PageLogoHeaderProps {
   padding?: string | number
   marginBottom?: number
   style?: CSSProperties
+  fixed?: boolean // stays on top, above PageTopControls' band (which would paint over it)
 }
 
-export default function PageLogoHeader({ padding = '20px 16px 6px', marginBottom = 0, style }: PageLogoHeaderProps) {
+const fixedStyle: CSSProperties = { position: 'fixed', top: 0, left: 0, zIndex: 301, pointerEvents: 'none' }
+
+export default function PageLogoHeader({ padding = '20px 16px 6px', marginBottom = 0, style, fixed = false }: PageLogoHeaderProps) {
   return (
-    <div style={{ textAlign: 'center', width: '100%', flexShrink: 0, padding, boxSizing: 'border-box', ...style }}>
+    <div style={{ textAlign: 'center', width: '100%', flexShrink: 0, padding, boxSizing: 'border-box', ...(fixed && fixedStyle), ...style }}>
       <h1 style={{ fontSize: 18, lineHeight: '24px', fontWeight: 700, margin: `0 0 ${marginBottom}px`, letterSpacing: '-0.01em' }}>
         <span style={{ color: 'var(--color-text)' }}>Arch</span>
         <span style={{ color: 'var(--accent-1)' }}>ibe</span>

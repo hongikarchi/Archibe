@@ -32,7 +32,7 @@ class UserProfile(models.Model):
         'student': '학생',
         'architect': '건축가',
         'designer': '디자이너',
-        'enthusiast': '건축 애호가',
+        'enthusiast': '건축 팬',
         'other': '기타',
     }
 

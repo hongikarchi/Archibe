@@ -201,7 +201,7 @@ export default function EditCardForm({ user, onChange }: EditCardFormProps) {
           value={draft.affiliation}
           onChange={setText('affiliation')}
           maxLength={100}
-          placeholder="Korea University"
+          placeholder={t('onboarding.affiliationPlaceholder')}
           className={styles.field}
         />
       </div>

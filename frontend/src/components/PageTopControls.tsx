@@ -29,11 +29,13 @@ import styles from './PageTopControls.module.css'
  *
  * `showPreferences` (login and onboarding only, where Settings is not reachable
  * yet): theme pill left and language pill right, no bell. Theme pill is a
- * 2-theme shortcut; "selected" shows only on an exact theme match.
+ * 2-theme shortcut; "selected" shows only on an exact theme match. Both pills are
+ * 44px tall in the same two rails as the circles.
  *
  * Positioning is OWNED by this component. `band` adds a page-colored fade under
  * the rails for pages whose content scrolls beneath them. `onTint`: card-colored
- * circles, for the tinted page behind result cards and the report.
+ * circles and pill tracks and a tint-colored band, for the tinted page (result
+ * cards, report, onboarding, consent).
  */
 interface PageTopControlsProps {
   leading?: ReactNode
@@ -66,6 +68,7 @@ export default function PageTopControls({
     : t('profile.notifications')
 
   const [askRefresh, setAskRefresh] = useState(false)
+  const trackStyle = onTint ? { ...pillStyle, background: 'var(--color-card)' } : pillStyle
 
   const stop = (e: SyntheticEvent) => e.stopPropagation()
   const railClass = onTint ? `${styles.controls} ${styles.onTint}` : styles.controls
@@ -100,13 +103,14 @@ export default function PageTopControls({
       {/* Opt-in backing band (`band`): pages whose content scrolls under the
           fixed rails get a page-colored fade so content never visibly collides
           with the transparent round buttons. Click-through, sits under the rails. */}
-      {band && <div aria-hidden="true" style={bandStyle} />}
+      {band && <div aria-hidden="true" style={bandStyle(onTint ? 'var(--color-tint-page)' : 'var(--color-bg)')} />}
       <div
         onPointerDown={stop}
         onMouseDown={stop}
         onTouchStart={stop}
         className={railClass}
-        style={showPreferences ? pillLeftRailStyle : leftRailStyle}
+        // Back button + theme pill must stay clear of the wordmark at 360px.
+        style={showPreferences ? { ...leftRailStyle, gap: 4 } : leftRailStyle}
       >
         {leading}
         {!showPreferences && refresh && (onRefresh || pageRefresh) && (
@@ -126,17 +130,17 @@ export default function PageTopControls({
           as="radio"
           variant="pill"
           size="sm"
-          pillHeight={22}
-          style={pillStyle}
+          pillHeight={36}
+          style={trackStyle}
           options={[
             { value: 'github-light', ariaLabel: 'Light theme', icon: (
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
                 <circle cx="12" cy="12" r="4" />
                 <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
               </svg>
             ) },
             { value: 'github-dark', ariaLabel: 'Dark theme', icon: (
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
               </svg>
             ) },
@@ -145,7 +149,7 @@ export default function PageTopControls({
           onChange={setTheme}
           optionClassName="pressable"
           optionStyle={(opt, isActive) => tgIconStyle(isActive)}
-          highlightStyle={{ background: 'var(--color-bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.14)' }}
+          highlightStyle={{ background: 'var(--color-strong-fill)' }}
           renderOption={(opt) => opt.icon}
         />
       )}
@@ -155,7 +159,7 @@ export default function PageTopControls({
         onMouseDown={stop}
         onTouchStart={stop}
         className={railClass}
-        style={showPreferences ? pillRightRailStyle : rightRailStyle}
+        style={rightRailStyle}
       >
       {!showPreferences && beforeBell}
       {showPreferences ? (
@@ -163,8 +167,8 @@ export default function PageTopControls({
           as="radio"
           variant="pill"
           size="sm"
-          pillHeight={22}
-          style={pillStyle}
+          pillHeight={36}
+          style={trackStyle}
           options={[
             { value: 'ko', label: t('login.common.langKo') },
             { value: 'en', label: t('login.common.langEn') },
@@ -173,7 +177,7 @@ export default function PageTopControls({
           onChange={setLanguage}
           optionClassName="pressable"
           optionStyle={(opt, isActive) => tgStyle(isActive)}
-          highlightStyle={{ background: 'var(--color-bg)', boxShadow: '0 1px 3px rgba(0,0,0,0.14)' }}
+          highlightStyle={{ background: 'var(--color-strong-fill)' }}
           renderOption={(opt) => opt.label}
         />
       ) : pathname !== '/notifications' && (
@@ -209,8 +213,7 @@ export default function PageTopControls({
 
 // ── Styles ──────────────────────────────────────────────────────────────────
 // Layout / one-off / dynamic values -> inline per DESIGN.md §4. Colors are
-// tokens throughout; the one literal is the mock's own selected-state shadow
-// (shadows are a §4 exemption).
+// tokens throughout.
 
 const railBase: CSSProperties = {
   position: 'fixed',
@@ -220,7 +223,7 @@ const railBase: CSSProperties = {
   alignItems: 'center',
 }
 // 10 (top) + 44 (circle) = 54 → opaque to ~52, fade out by 64.
-const bandStyle: CSSProperties = {
+const bandStyle = (color: string): CSSProperties => ({
   position: 'fixed',
   top: 0,
   left: 0,
@@ -228,14 +231,11 @@ const bandStyle: CSSProperties = {
   height: 64,
   zIndex: 299,
   pointerEvents: 'none',
-  background: 'linear-gradient(to bottom, var(--color-bg) 0, var(--color-bg) 52px, transparent 100%)',
-}
+  background: `linear-gradient(to bottom, ${color} 0, ${color} 52px, transparent 100%)`,
+})
 // 44px circles: top 10 centres them on the wordmark (y = 20 inset + 24 line / 2).
 const leftRailStyle: CSSProperties = { ...railBase, top: 10, left: 16 }
 const rightRailStyle: CSSProperties = { ...railBase, top: 10, right: 16 }
-// 28px preference pills keep their own inset.
-const pillLeftRailStyle: CSSProperties = { ...railBase, top: 16, left: 12 }
-const pillRightRailStyle: CSSProperties = { ...railBase, top: 16, right: 12 }
 
 const badgeStyle: CSSProperties = {
   position: 'absolute', top: -3, right: -3,
@@ -247,39 +247,36 @@ const badgeStyle: CSSProperties = {
 const pillStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  height: 28,
+  height: 44,
   boxSizing: 'border-box',
-  padding: 2,
-  background: 'var(--color-surface)',
-  border: '1px solid var(--color-border)',
+  padding: 4,
+  background: 'var(--color-surface-2)',
   borderRadius: 'var(--radius-pill)',
 }
 
-// Mock .tg base rule, selected state from .tg-ko/.tg-en/.tg-light/.tg-dark.
-// Background + box-shadow moved OUT of here — SegmentedControl's shared
-// sliding highlight now owns that "selected" chrome (see its `highlightStyle`
-// prop at each call site below); this stays foreground-only (color/type),
-// matching the split documented in SegmentedControl's docblock.
+// SegmentedControl's sliding highlight owns the "selected" fill (see
+// `highlightStyle` at each call site); this is foreground and size only.
 function tgStyle(selected: boolean): CSSProperties {
   return {
     border: 0,
     background: 'transparent',
-    color: selected ? 'var(--color-text)' : 'var(--color-text-muted)',
-    fontSize: 'var(--fs-caption)',
+    color: selected ? 'var(--color-strong-text)' : 'var(--color-text-muted)',
+    fontSize: 'var(--fs-body)',
     fontWeight: 600,
-    letterSpacing: '0.04em',
     cursor: 'pointer',
     borderRadius: 'var(--radius-pill)',
-    height: 22,
+    height: 36,
+    minWidth: 36,
     padding: '0 8px',
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'center',
     fontFamily: 'inherit',
     lineHeight: 1,
   }
 }
 
-// Mock .tg.tgi icon-only variant — same base, tighter horizontal padding.
+// Icon-only variant.
 function tgIconStyle(selected: boolean): CSSProperties {
-  return { ...tgStyle(selected), padding: '0 6px' }
+  return { ...tgStyle(selected), padding: 0 }
 }

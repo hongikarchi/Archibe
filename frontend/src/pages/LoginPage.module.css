@@ -1,82 +1,80 @@
 /*
- * LoginPage.module.css
- * Single home for all LoginPage-scoped visual rules (FRONT-DESIGN-B1).
- * Migrated from index.css `.lp-*` globals (LOGIN-REWORK-1) — `.lp-skel` /
- * `lpSkelPulse` stayed in index.css (shared with components/CardSkeleton.jsx).
- * Tokens: tokens.css CSS variables only — no hardcoded colors/radii/motion.
+ * LoginPage.module.css — layout of the login screen. The ID form, text buttons and
+ * error line are shared with onboarding and consent (components/AuthForm.module.css).
  */
 
-/* Page background — plain bg, matches the swipe page tone (drafting-grid
-   experiment removed by user decision 2026-08-15). */
+/* body is overflow:hidden, so the page scrolls itself. */
 .page {
+  height: var(--page-height);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 64px 16px 8px;
+  box-sizing: border-box;
   background: var(--color-bg);
 }
 
-/* ── Card deck entrance ──────────────────────────────────────────────────── */
-
-@keyframes cardIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.96); }
-  to   { opacity: 1; transform: none; }
-}
-.cardIn { animation: cardIn var(--motion-normal) var(--motion-ease-out); }
-
-/* ── 1B. Ink buttons — fluid lift (translateY(-3px), DESIGN.md §4) + ink
-   click-glow (§8.1 pattern, monochrome — stays paper identity, not accent). */
-.cta, .btn {
-  transition: transform var(--motion-normal) var(--motion-ease),
-              box-shadow var(--motion-slow) var(--motion-ease-out),
-              border-color var(--motion-fast),
-              opacity var(--motion-fast);
-}
-.cta:hover:not(:disabled),
-.btn:hover:not(:disabled) {
-  transform: translateY(-3px);
-  opacity: 0.92;
-}
-.cta:disabled, .btn:disabled { cursor: default; }
-
-.cta:active:not(:disabled),
-.btn:active:not(:disabled) {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-text) 20%, transparent);
-  transition: transform var(--motion-normal) var(--motion-ease), box-shadow 0s;
+.main {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
-.cta:focus-visible,
-.btn:focus-visible {
-  outline: 2px solid var(--accent-1);
-  outline-offset: 2px;
+.section {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
 }
 
-/* ID-login fields: base border lives here (not inline) so .input:focus wins. */
-.idInput { border: 1px solid var(--color-border-soft); }
-
-/* ── Paper-flat input — base flat surface + 3-state focus ring. ──────────── */
-.input {
-  transition: border-color var(--motion-fast),
-              box-shadow var(--motion-slow) var(--motion-ease-out);
-}
-.input:focus-visible,
-.input:focus-within,
-.input:focus {
-  outline: none;
-  border-color: var(--color-text);
-}
-.input:active {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-text) 22%, transparent);
-  transition: border-color var(--motion-fast), box-shadow 0s;
+.hero {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 16px 6px;
+  text-align: center;
+  word-break: keep-all;
 }
 
-/* Role option buttons (ProfileStep) reuse `.btn` above — same -3px lift +
-   ink active-glow + focus-visible ring discipline, no separate class needed. */
+.tagline {
+  margin: 0;
+  font-family: var(--font-family-title);
+  font-size: var(--fs-display);
+  font-weight: 400;
+  line-height: 1.25;
+  color: var(--color-text);
+  white-space: pre-line;
+  text-wrap: balance;
+}
 
-/* ── Reduced motion — kill lift/entrance animation. ──────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  .cardIn { animation: none; }
-  .cta:hover:not(:disabled),
-  .btn:hover:not(:disabled) {
-    transform: none;
-  }
-  .cta, .btn, .input {
-    transition: none;
-  }
+.deleted {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: var(--accent-1-text);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.legal {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-muted);
+  font-size: var(--fs-caption);
+}
+.legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--color-text-muted);
 }

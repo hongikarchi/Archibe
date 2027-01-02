@@ -5,7 +5,7 @@
  *   .cta          primary      .secondary    quiet fill
  *   .strong       ink fill
  *   .destructive  red fill: cannot be undone, or cuts a person off
- *   .chip         selected with aria-pressed="true"
+ *   .chip         selected with aria-pressed="true" (or aria-checked in a radiogroup)
  */
 
 .cta,
@@ -81,11 +81,13 @@
 .chip:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent-tint), var(--accent-tint-text) 8%);
 }
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+.chip[aria-checked='true'] {
   background: var(--accent-1-fill);
   color: #fff;
 }
-.chip[aria-pressed='true']:hover:not(:disabled) {
+.chip[aria-pressed='true']:hover:not(:disabled),
+.chip[aria-checked='true']:hover:not(:disabled) {
   background: color-mix(in srgb, var(--accent-1-fill), #000 8%);
 }
 

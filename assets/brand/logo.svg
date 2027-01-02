@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-label="Archibe">
   <!-- An arch that reads as the A of Archibe. Grid: 24 units, edges on multiples of .75 so they stay sharp at 16 and 32 px. -->
   <rect width="24" height="24" rx="5" fill="#000"/>
+  <!-- The window of the A is blue. It reaches .25 under the white so no dark line shows between them. -->
+  <path fill="#2F81F7" d="M8 13.75V12a4 4 0 0 1 8 0v1.75z"/>
   <path fill="#fff" fill-rule="evenodd" d="M4.5 19.5V12a7.5 7.5 0 0 1 15 0v7.5h-3.75v-3h-7.5v3zM8.25 13.5h7.5V12a3.75 3.75 0 0 0-7.5 0z"/>
 </svg>

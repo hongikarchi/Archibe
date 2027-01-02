@@ -66,6 +66,30 @@ def test_run_goes_on_where_it_stopped(tmp_path, monkeypatch):
     assert len(T.load_answers(out)["B"]) == 5
 
 
+def test_full_run_asks_again_for_unusable_answers(tmp_path, monkeypatch):
+    out = tmp_path / "text_full"
+    out.mkdir()
+    (out / "entries.jsonl").write_text("".join(json.dumps(entry(f"v{n}")) + "\n" for n in range(4)), encoding="utf-8")
+    bad, calls = {"v0": {"style": "Cozy"}, "v1": {"material_visual": [" "]}}, []
+
+    def ask(prompt):
+        cids = [x.split()[1] for x in prompt.splitlines() if x.startswith("cid: ")]
+        calls.append(cids)
+        return {"text": json.dumps({"results": [answer(cid=c, **(bad.get(c, {}) if len(calls) == 1 else {})) for c in cids]}),
+                "seconds": 1.0, "input": 10, "output": 5, "error": ""}
+    monkeypatch.setattr(T, "ask_claude", ask)
+    args, report = (["run", "--new", str(tmp_path), "--full", "--method", "B", "--workers", "1"],
+                    ["report", "--new", str(tmp_path), "--full"])
+    assert T.main([*args, "--limit", "3"]) == 1
+    assert T.main(report) == 0
+    assert [r["vnx_id"] for r in T.read_jsonl(out / "texts.jsonl")] == ["v2"]
+    assert T.main([*args, "--limit", "3"]) == 0
+    assert T.main(args) == 0  # the rest continues the first part
+    assert calls == [["v0", "v1", "v2"], ["v0", "v1"], ["v3"]]
+    assert T.main(report) == 0
+    assert [(r["vnx_id"], r["style"]) for r in T.read_jsonl(out / "texts.jsonl")] == [(f"v{n}", "Modernist") for n in range(4)]
+
+
 def test_candidates_hide_the_method_and_scores_follow_it():
     answers = {"A": answer(), "B": answer(style="Organic", material_visual=["brick", "Glass"]),
                "C": answer(program="Retail")}

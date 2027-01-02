@@ -49,7 +49,7 @@
 | ID-matching probe 체인 (band_precision, instrument probe v1/v2, v2/v21 probe DB와 캐시) | 0.17 GB | challenge에서 제외. `canonical/` 검증기와 유지되는 manifest가 경로/SHA로 pin했다. |
 | Semantic vision v1/v1_1/v1_2/n100 세트 (27개) + 2026-08-13 handoff receipt 3개 | ~41 MB | challenge에서 제외. `tools/build_current_image_handoff_manifest.py`(테스트 있음)가 SHA로 pin했다. |
 | `architizer_curated_v2_reconciliation.db.READY.json`, `reports/architizer_curated_v2_{0,reconciliation}.md`, v2_7_2 availability pin 대상 3개 | 작음 | challenge에서 제외. 유지되는 READY/terminal_pins JSON이 SHA를 pin했다(대문자 SHA 포함). |
-| `reports/architizer_host_migrate/` | 0.31 GB | 오늘 Neon 이미지 호스트를 마이그레이션했고, 이 폴더가 유일한 롤백 백업이다. 사용자가 확정하기 전까지 유지한다. |
+| `reports/architizer_host_migrate/` | 0.31 GB | 2026-10-16에 운영 DB의 이미지 호스트를 바꿨고, 이 폴더가 유일한 롤백 백업이다. 사용자가 확정하기 전까지 유지한다. |
 | `reports/*_blind/` 4개 (band_precision, n100, instrument_probe v1/v2) | 0.47 GB | **보류(unsure).** 종료된 WP 검증기의 기본 경로(`DEFAULT_SHEETS_ROOT`)다. |
 | 그 밖의 reports (v1-v4 manifest와 validation, n100/band/instrument의 locked/manifest JSON, freeze, E3 진단, loader report, search_quality) | ~0.06 GB | 다음 단계 검증기가 읽는다. 작다. |
 
@@ -97,5 +97,5 @@ E3(10.2 GB)는 registry 코드가 읽지 않는다. S2 gallery 빌더만 읽는�
 2. **WP2.9-R 종료 뒤**: pin을 다시 잘라 E3(10.2 GB)와 candidates v1-v3(1.67 GB)를 cold로 보낼지 정한다. v2는 테스트를 고쳐야 옮길 수 있다.
 3. **최소 세트 백업**: ~40.5 GB를 외장 디스크, Dropbox, R2 중 어디에 둘지 정한다. R2는 make_db가 쓰지 않는 버킷이다. 쓰려면 별도 버킷과 비용을 따져야 한다.
 4. **cold SQLite 압축**: 아카이브 DB에 `zstd -19 --long=31`을 적용하면 흔히 3-5배 줄어든다(추정치이며 측정하지 않았다). 압축 전에 SHA256 목록을 기록하고, 원본을 지우는 것은 별도로 승인받는다.
-5. **architizer_host_migrate 백업**: Neon 마이그레이션을 확정한 뒤 cold로 보낸다.
+5. **architizer_host_migrate 백업**: 이미지 호스트 교체를 확정한 뒤 cold로 보낸다.
 6. **availability n10 (0.5 GB)**: registry에서 `live_then_local` 정책을 빼거나 고정한 뒤 cold로 보낸다. 테스트도 함께 정리한다.

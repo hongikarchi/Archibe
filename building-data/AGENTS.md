@@ -13,8 +13,8 @@ Paths below are relative to `building-data/`.
 - **Who does what** (#541): the office PC holds the raw data and builds new building data as files, with
   their checks. The coordinator session (Make Web 관제탑) loads them into the live database, after the user's
   approval. **The office PC never writes to the live database.**
-- **Collaborator ksangjo** owns the app backend / recommendation algorithm and works against the Neon
-  development branch `dev-ksangjo`, never the live `archi_data`. Ownership, environments, data dictionary and
+- **Collaborator ksangjo** owns the app backend / recommendation algorithm and works against the
+  database on their own computer, never the live `archi_data`. Ownership, environments, data dictionary and
   dev/prod rules: `docs/HANDOFF_ARCHIBE_DB.md`.
 - **State lives in files, never terminal memory.** The durable record is: the data artifacts, the job cards in
   `.claude/ops/jobs/`, and the dashboard. Re-derive state by reading those — never assume in-memory continuity
@@ -22,13 +22,14 @@ Paths below are relative to `building-data/`.
 
 ## Where the data is
 
-- **Live: `archi_data` on AWS (RDS), since 2026-12-26.** Neon is for development only.
+- **Live: `archi_data` on AWS (RDS), since 2026-12-26.** Development: the local database,
+  `docs/runbooks/local-setup.md` §4 at the repository root. Neon is no longer used.
 - **Current release:** `completeness_c27_cover2026q3`, 39,478 buildings / 36,673 publishable. All tables with
   their columns and row counts: `docs/HANDOFF_ARCHIBE_DB.md` §5. Release history: `docs/schema/CHANGELOG.md`.
 - `archi_data` holds architecture data only. `user_data`, a separate database, holds the app's accounts,
   profiles and swipes; nothing here touches it.
-- **Logins:** `make_db_loader` writes to the live `archi_data`, `neondb_owner` to the Neon development
-  branches. `make_web` may only SELECT; its settings are in the git-ignored `.env.make-web`.
+- **Logins:** `make_db_loader` writes to `archi_data`, live and local. `make_web` may only SELECT; its settings
+  are in the git-ignored `.env.make-web`.
 - **Raw data:** `data/` on the office PC, with a copy in S3. What is in it, and what is missing there: `docs/DATA_LAYOUT.md`.
 
 ## Pipeline (5 stages — detail in docs/REFERENCE.md)
@@ -40,7 +41,8 @@ Paths below are relative to `building-data/`.
 | 4 Canonical | `canonical/`, `tools/build_strict_canonical.py` | `canonical_buildings_strict_embedded.*.json` |
 | 5 Load | `tools/canonical_v2_neon_loader.py`, `tools/canonical_v2_architects_neon_loader.py`, `tools/canonical_v2_tag_stats_build.py`, `tools/vnext_building_images_apply.py` | the `canonical_v2_*` tables and `building_images` |
 
-The loaders keep "neon" in their names; they write to whichever PostgreSQL their settings name.
+The loaders keep "neon" in their names; they write to whichever PostgreSQL their settings name,
+except Neon, which every tool refuses (`open_database` in `tools/canonical_v2_neon_loader.py`).
 
 ## Running work
 
@@ -105,6 +107,7 @@ Read-only DB inspection: `python tools/canonical_v2_neon_loader.py --inspect-tab
 - Don't re-run `enrich/dedup.py` on already-processed buildings.
 - `data/` and `images/` stay directly under `building-data/` regardless of which code subpackage
   produced them.
+- **A new tool connects through `open_database`** (same file), never `psycopg2.connect`, so that it refuses Neon too.
 - **Windows:** run tools with `.venv/Scripts/python.exe` — the system Python lacks `psycopg2`.
 - **Architizer picture addresses:** local artifacts (c27, the E1/E2/curated DBs) still hold the closed host
   `architizer-prod.imgix.net`; the database has `images.architizer.com` since 2026-10-16. Whatever is built from

@@ -13,7 +13,7 @@ One transaction:
      make_web SELECT grant, and a content md5 over all columns equal to the local artifact;
   6. ROLLBACK (default) or, with --apply --confirm-db-write and all checks PASS, COMMIT.
 
---dsn-env NAME targets another DB (e.g. the dev-ksangjo branch); default is the DB that make_db .env names.
+--dsn-env NAME targets another DB (e.g. the local one); default is the DB that make_db .env names.
 Prints one JSON summary; never prints the DSN.
 Going back = applying the previous artifact with the same command: each artifact is the whole table.
 
@@ -141,15 +141,13 @@ def copy_payload(rows: Sequence[tuple]) -> io.StringIO:
 
 
 def connect(dsn_env: str | None):
-    import psycopg2
+    from canonical_v2_neon_loader import _connect, open_database
 
     if dsn_env:
         dsn = os.environ.get(dsn_env)
         if not dsn:
             raise SystemExit(f"env var {dsn_env} is empty (value never printed)")
-        return psycopg2.connect(dsn)
-    from canonical_v2_neon_loader import _connect
-
+        return open_database(dsn)
     return _connect()
 
 

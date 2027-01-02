@@ -86,24 +86,14 @@ hyperparams:
 	$(PYTHON) tools/gen-hyperparams.py
 
 # -- Local DB migrate -------------------------------------------------------------
-# The runtime user make_web_app has no DDL, so this signs in as another user for this one command;
-# backend/.env stays as it is. Database on this computer (make db): trial_admin, asks nothing.
-# Any other host is a Neon child branch from before: neondb_owner, password prompted, never written down.
+# The runtime user make_web_app has no DDL, so this signs in as trial_admin for this one command;
+# backend/.env stays as it is. Only for the database on this computer (make db).
 migrate-local:
 	@cd $(BACKEND_DIR); \
-	HOST=$$(grep -E '^DB_HOST=' .env | cut -d= -f2- | tr -d '\r'); \
-	case "$$HOST" in 127.0.0.1|localhost) \
-		DB_USER=trial_admin DB_PASSWORD=local $(PYTHON) manage.py migrate; exit $$?;; \
+	case "$$(grep -E '^DB_HOST=' .env | cut -d= -f2- | tr -d '\r')" in 127.0.0.1|localhost) ;; *) \
+		echo "ERROR: DB_HOST in backend/.env is not the database on this computer. To switch: docs/runbooks/local-setup.md, section 7."; exit 1;; \
 	esac; \
-	NAME=$$(grep -E '^DB_NAME=' .env | cut -d= -f2-); \
-	echo; echo "Pending migrations (as current runtime user):"; \
-	$(PYTHON) manage.py showmigrations 2>/dev/null | grep '\[ \]' || echo "  (none -- DB already current)"; \
-	echo; echo "LOCAL migrate target  ->  HOST=$$HOST  NAME=$$NAME  USER=neondb_owner"; \
-	echo "WARNING: runs DDL as neondb_owner. Confirm HOST above is your LOCAL dev branch, NOT production."; \
-	read -p "Proceed? type 'yes': " ANS; \
-	if [ "$$ANS" != "yes" ]; then echo "aborted."; exit 1; fi; \
-	read -s -p "neondb_owner password: " PW; echo; \
-	DB_USER=neondb_owner DB_PASSWORD="$$PW" $(PYTHON) manage.py migrate && { echo; echo "Done. Runtime .env unchanged (still make_web_app)."; }
+	DB_USER=trial_admin DB_PASSWORD=local $(PYTHON) manage.py migrate
 
 # -- Prod DB migrate ------------------------------------------------------------
 migrate-prod:

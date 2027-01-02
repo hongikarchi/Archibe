@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only Postgres schema snapshot + drift check for the archi_data DB.
 
-Purpose: keep the Neon dev branches and the live DB (AWS) from silently
+Purpose: keep the development databases and the live DB (AWS) from silently
 diverging. The snapshot is normalized, sorted JSON with NO host / credential
 information, so it can be committed (docs/schema/archi_data.schema.json).
 
@@ -53,7 +53,8 @@ RELKIND = {"r": "table", "p": "partitioned_table", "v": "view", "m": "materializ
 
 def connect(dsn_env: str | None):
     """Open a connection and force the session read-only. Never prints the DSN."""
-    import psycopg2  # local import keeps unit tests free of the driver
+    # local import keeps unit tests free of the driver
+    from tools.canonical_v2_neon_loader import _connect, open_database
 
     if dsn_env:
         try:
@@ -65,10 +66,8 @@ def connect(dsn_env: str | None):
         dsn = os.environ.get(dsn_env)
         if not dsn:
             raise SystemExit(f"env var {dsn_env} is not set (value never printed)")
-        conn = psycopg2.connect(dsn)
+        conn = open_database(dsn)
     else:
-        from tools.canonical_v2_neon_loader import _connect
-
         conn = _connect()
     conn.set_session(readonly=True, autocommit=False)
     with conn.cursor() as cur:

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Load canonical_v2 architects (firms) into Neon.
+"""Load canonical_v2 architects (firms) into archi_data.
 
 Modes:
-  --inspect-table     read-only count/schema summary from Neon
+  --inspect-table     read-only count/schema summary
   --dry-run-upsert    open DB transaction, create/upsert, then ROLLBACK
   --create-table      idempotent CREATE TABLE only
   --upsert            committed write (requires --confirm-db-write)

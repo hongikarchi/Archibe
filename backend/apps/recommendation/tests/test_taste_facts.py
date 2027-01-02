@@ -2,7 +2,7 @@
 test_taste_facts.py -- BACK-LLM-5: deterministic swipe-fact grounding.
 
 Two layers:
-  1. Pure unit tests of apps.recommendation.services.taste_facts
+  1. Pure unit tests of apps.recommendation.services.pattern_paragraph.facts
      (compute_taste_facts + its private helpers) -- no DB, no LLM, no Django
      fixtures beyond what backend/conftest.py already sets up at import time.
   2. A handful of report_text.generate_persona_report tests with Gemini + the
@@ -15,16 +15,17 @@ Two layers:
      facts force pattern_paragraph='' in both languages, and pre-bilingual
      flat model output is handled without crashing.
 """
+import hashlib
 import json
 import logging
 from unittest.mock import MagicMock
 
+import pytest
 
-from apps.recommendation.services import taste_facts as tf
-from apps.recommendation.services.taste_facts import (
-    compute_taste_facts,
-    extract_axis_values,
-)
+from apps.recommendation.services import pattern_paragraph
+from apps.recommendation.services.pattern_paragraph import facts as tf
+from apps.recommendation.services.pattern_paragraph.facts import compute_taste_facts
+from apps.recommendation.services.taste_tags import extract_axis_values
 
 # Small, explicit rc used by most pure unit tests instead of
 # settings.RECOMMENDATION, so each test's numbers are self-contained and
@@ -376,6 +377,12 @@ class TestExtractionRules:
 # report_text.generate_persona_report wiring (Gemini + DB fully mocked)
 # ---------------------------------------------------------------------------
 
+@pytest.fixture
+def paragraph_on(monkeypatch):
+    """The pattern paragraph is switched off by default (issue #691)."""
+    monkeypatch.setattr(pattern_paragraph, 'PATTERN_PARAGRAPH_ENABLED', True)
+
+
 def _mock_cursor(monkeypatch, rows):
     from apps.recommendation import services
 
@@ -421,6 +428,7 @@ _STUB_BILINGUAL_REPORT = {
 }
 
 
+@pytest.mark.usefixtures('paragraph_on')
 class TestGeneratePersonaReportGrounding:
 
     def test_language_passed_into_system_prompt(self, monkeypatch):
@@ -550,6 +558,7 @@ class TestGeneratePersonaReportGrounding:
         assert 'taste_facts' in report
 
 
+@pytest.mark.usefixtures('paragraph_on')
 class TestGeneratePersonaReportBilingual:
     """FULL-REPORT-BILINGUAL: one Gemini call, ko+en stored under i18n."""
 
@@ -742,14 +751,14 @@ class TestTieredFacts:
 class TestPatternText:
 
     def test_composition_templates_exact(self):
-        from apps.recommendation.services._pattern_text import build_fact_paragraph
+        from apps.recommendation.services.pattern_paragraph.text import build_fact_paragraph
 
         fact = {'polarity': 'composition', 'axis': 'style', 'value': 'brutalist', 'liked_with': 3, 'liked_total': 4}
         assert build_fact_paragraph([fact], 'ko') == '좋아요한 4곳 중 3곳이 brutalist 스타일의 건물이었어요.'
         assert build_fact_paragraph([fact], 'en') == '3 of the 4 buildings you liked had a brutalist style.'
 
     def test_interpretive_fallback_has_no_digits_and_generic_when_no_tags(self):
-        from apps.recommendation.services._pattern_text import (
+        from apps.recommendation.services.pattern_paragraph.text import (
             GENERIC_EN, GENERIC_KO, build_fallback_paragraph,
         )
 
@@ -763,7 +772,7 @@ class TestPatternText:
         assert build_fallback_paragraph([], {}, 'en') == (GENERIC_EN, 'generic')
 
     def test_like_dislike_templates_and_two_number_cap(self):
-        from apps.recommendation.services._pattern_text import build_fact_paragraph
+        from apps.recommendation.services.pattern_paragraph.text import build_fact_paragraph
 
         likes = [
             {'polarity': 'like', 'axis': 'style', 'value': f'v{i}', 'ratio_display': 2, 'others_rarely_liked': False}
@@ -780,14 +789,14 @@ class TestPatternText:
         assert 'mostly swiped past' in en
 
     def test_korean_decade_label(self):
-        from apps.recommendation.services._pattern_text import build_fact_paragraph
+        from apps.recommendation.services.pattern_paragraph.text import build_fact_paragraph
 
         fact = {'polarity': 'composition', 'axis': 'decade', 'value': '2020s', 'liked_with': 3, 'liked_total': 3}
         ko = build_fact_paragraph([fact], 'ko')
         assert '2020년대의 건물' in ko and '2020s' not in ko
 
     def test_english_article_before_vowel(self):
-        from apps.recommendation.services._pattern_text import build_fact_paragraph
+        from apps.recommendation.services.pattern_paragraph.text import build_fact_paragraph
 
         office = {'polarity': 'composition', 'axis': 'program', 'value': 'office', 'liked_with': 2, 'liked_total': 3}
         indus = {'polarity': 'composition', 'axis': 'style', 'value': 'Industrial', 'liked_with': 2, 'liked_total': 3}
@@ -795,7 +804,7 @@ class TestPatternText:
         assert 'had an Industrial style' in build_fact_paragraph([indus], 'en')
 
     def test_qualitative_only_like_fact_has_no_number(self):
-        from apps.recommendation.services._pattern_text import build_fact_paragraph
+        from apps.recommendation.services.pattern_paragraph.text import build_fact_paragraph
 
         fact = {'polarity': 'like', 'axis': 'style', 'value': 'x', 'ratio_display': 1, 'qualitative_only': True}
         assert not any(ch.isdigit() for ch in build_fact_paragraph([fact], 'ko'))
@@ -824,6 +833,7 @@ _COMPOSITION_ROWS = [
 _COMP_ARGS = (['B1', 'B2', 'B3'], ['D1', 'D2', 'D3'])
 
 
+@pytest.mark.usefixtures('paragraph_on')
 class TestGeneratePersonaReportTiers:
 
     def test_facts_path_pattern_source_and_mode(self, monkeypatch):
@@ -932,7 +942,7 @@ class TestGeneratePersonaReportTiers:
 
     def test_blank_llm_no_tags_uses_generic(self, monkeypatch):
         from apps.recommendation.services import report_text
-        from apps.recommendation.services._pattern_text import GENERIC_EN, GENERIC_KO
+        from apps.recommendation.services.pattern_paragraph.text import GENERIC_EN, GENERIC_KO
 
         services = _mock_cursor(monkeypatch, [_row('B1')])
         _stub_llm(monkeypatch, services, report_text, '', '')
@@ -954,3 +964,96 @@ class TestGeneratePersonaReportTiers:
         for disliked_id in ('B4', 'B5', 'B6'):
             assert disliked_id not in blob
         assert '대부분 넘기셨어요' in report['i18n']['ko']['pattern_paragraph']
+
+
+# ---------------------------------------------------------------------------
+# Pattern paragraph switch (issue #691)
+# ---------------------------------------------------------------------------
+
+class TestPatternParagraphSwitch:
+
+    def test_off_by_default(self):
+        assert pattern_paragraph.PATTERN_PARAGRAPH_ENABLED is False
+
+    def test_prompt_on_is_unchanged(self, paragraph_on):
+        from apps.recommendation.services._report_prompts import build_persona_prompt
+
+        digest = hashlib.sha256(build_persona_prompt().encode('utf-8')).hexdigest()
+        assert digest == 'af861752b37476b78e3fba6cba274d016dfb13e141dd6944f7fb5d8c8b530d5a'
+
+    def test_prompt_off_has_no_paragraph(self):
+        from apps.recommendation.services._report_prompts import build_persona_prompt
+
+        prompt = build_persona_prompt()
+        for gone in ('pattern_paragraph', 'pattern_mode', 'ratio_display', '보여드린 건물 중',
+                     'Among the buildings shown', '`facts`'):
+            assert gone not in prompt
+        for kept in ('liked_tag_frequencies', '"description": "see rules below', 'ko.description:',
+                     'N배 자주 고르셨어요', '## Terminology', 'dominant_programs', 'Mixed Use',
+                     '## Forbidden', '"ko": {'):
+            assert kept in prompt
+
+    def test_off_report_has_blank_paragraph_and_no_facts(self, monkeypatch, caplog):
+        from apps.recommendation.services import report_text
+
+        rows = [
+            _row('B1', style='other'), _row('B2', style='other'), _row('B3', style='other'),
+            _row('B4', style='brutalist'), _row('B5', style='brutalist'), _row('B6', style='brutalist'),
+        ]
+        services = _mock_cursor(monkeypatch, rows)
+        counted = MagicMock()
+        monkeypatch.setattr(pattern_paragraph, 'compute_taste_facts', counted)
+        fetched = []
+
+        def fake_fetch(ids, embedding_ids=None):
+            fetched.append((ids, embedding_ids))
+            return [r for r in rows if r['canonical_bld_id'] in ids]
+
+        monkeypatch.setattr(report_text, '_fetch_taste_rows', fake_fetch)
+        # The model returns a paragraph with an invented number anyway.
+        captured = _stub_llm(monkeypatch, services, report_text, '99곳', 'EN text')
+        rec_logger = logging.getLogger('apps.recommendation')
+        rec_logger.addHandler(caplog.handler)
+        try:
+            report = report_text.generate_persona_report(
+                ['B1', 'B2', 'B3'], ['B4', 'B5', 'B6'], embedding_sink={},
+            )
+        finally:
+            rec_logger.removeHandler(caplog.handler)
+
+        sent = json.loads(captured['contents'])
+        assert set(sent) == {
+            'language', 'liked_count', 'liked_tag_frequencies', 'liked_visual_description_excerpts',
+        }
+        assert report['pattern_paragraph'] == ''
+        assert report['pattern_source'] == 'off'
+        for key in ('ko', 'en'):
+            assert report['i18n'][key]['pattern_paragraph'] == ''
+            assert report['i18n'][key]['description'] == _STUB_BILINGUAL_REPORT[key]['description']
+        assert report['description'] == _STUB_BILINGUAL_REPORT['ko']['description']
+        assert 'taste_facts' not in report
+        counted.assert_not_called()
+        assert fetched == [(['B1', 'B2', 'B3'], ['B1', 'B2', 'B3'])]
+        assert not any('pattern_paragraph' in r.message for r in caplog.records)
+
+    def test_off_no_liked_row_returns_none(self, monkeypatch):
+        from apps.recommendation.services import report_text
+
+        monkeypatch.setattr(report_text, '_fetch_taste_rows', lambda ids, embedding_ids=None: [])
+        assert report_text.generate_persona_report(['GONE'], ['B4']) is None
+
+    def test_off_accepts_blocks_with_only_description(self, monkeypatch):
+        from apps.recommendation.services import report_text
+
+        services = _mock_cursor(monkeypatch, [_row('B1', style='x')])
+        monkeypatch.setattr(
+            services, 'generate_content_with_fallback',
+            lambda *a, **kw: _fake_gemini_response(
+                {'ko': {'description': '설명'}, 'en': {'description': 'text'}},
+            ),
+        )
+
+        report = report_text.generate_persona_report(['B1'], language='en')
+
+        assert report['description'] == 'text'
+        assert report['i18n']['ko'] == {'pattern_paragraph': '', 'description': '설명'}

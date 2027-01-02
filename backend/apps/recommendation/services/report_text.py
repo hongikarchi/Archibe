@@ -13,13 +13,10 @@ from collections import Counter
 from django.conf import settings
 from google.genai import types
 
-from ._pattern_text import (
-    build_fallback_paragraph,
-    numbers_allowed,
-)
+from . import pattern_paragraph
 from ._report_prompts import build_persona_prompt
-from .taste_facts import AXES as _TASTE_AXES
-from .taste_facts import compute_taste_facts, extract_axis_values
+from .taste_tags import AXES as _TASTE_AXES
+from .taste_tags import extract_axis_values
 
 logger = logging.getLogger('apps.recommendation')
 
@@ -69,15 +66,16 @@ def _fetch_taste_rows(building_ids, embedding_ids=None):
         return _svc._dictfetchall(cur)
 
 
-def _gather_taste_facts(liked_building_ids, disliked_building_ids, embedding_sink):
-    """Step 1: fetch the taste rows and compute the taste facts.
+def _gather_rows(liked_building_ids, disliked_building_ids, embedding_sink):
+    """Step 1: fetch the taste rows (and count the swipe facts while switched on).
 
-    Returns (rows_by_id, taste_facts), or None when no building row is found.
-    Fills `embedding_sink` (if given) with the liked buildings' embeddings.
+    Returns (rows_by_id, taste_facts), or None when no building row is found;
+    taste_facts is None while the pattern paragraph is off. Fills
+    `embedding_sink` (if given) with the liked buildings' embeddings.
     """
-    # Fetch attributes of liked+disliked buildings (publishable-gated) in one
-    # query -- taste_facts needs BOTH sides to compute shown-set ratios.
-    all_ids = list(dict.fromkeys(liked_building_ids + disliked_building_ids))
+    # Publishable-gated, one query. The counting needs BOTH sides (shown-set
+    # ratios); without it only the liked buildings are fetched.
+    all_ids = pattern_paragraph.ids_to_fetch(liked_building_ids, disliked_building_ids)
     rows = _fetch_taste_rows(
         all_ids, embedding_ids=liked_building_ids if embedding_sink is not None else None,
     )
@@ -96,26 +94,21 @@ def _gather_taste_facts(liked_building_ids, disliked_building_ids, embedding_sin
 
     rows_by_id = {r['canonical_bld_id']: r for r in rows if r.get('canonical_bld_id')}
 
-    taste_facts = compute_taste_facts(
+    taste_facts = pattern_paragraph.count_taste_facts(
         rows_by_id, liked_building_ids, disliked_building_ids, settings.RECOMMENDATION,
     )
     return rows_by_id, taste_facts
 
 
 def _build_llm_payload(lang, liked_building_ids, rows_by_id, taste_facts):
-    """Step 2: build the model's user payload (facts, tag frequencies, excerpts)."""
-    facts = taste_facts.get('facts', [])
-    tier = taste_facts.get('tier', 'none')
-    # 'facts' = like/dislike facts (strict or relaxed), 'composition' = liked-only
-    # counts, 'interpretive' = no grounded fact -> number-free paragraph from tags.
-    pattern_mode = {
-        'strict': 'facts', 'relaxed': 'facts', 'composition': 'composition',
-    }.get(tier, 'interpretive')
+    """Step 2: build the model's user payload (facts, tag frequencies, excerpts).
+
+    `facts` / `pattern_mode` are sent only while the pattern paragraph is on.
+    """
 
     # Liked-only tag frequencies (for the interpretive `description` paragraph
-    # -- NOT the shown-vs-not-shown ratio math that drives `pattern_paragraph`,
-    # which comes from `facts` above). Reuses taste_facts.extract_axis_values
-    # so counting stays axis-for-axis consistent with the fact math.
+    # -- NOT the pattern paragraph's shown-vs-not-shown ratio math). Same
+    # extraction as that counting (taste_tags.py).
     liked_id_set = set(liked_building_ids)
     liked_tag_frequencies = {}
     for axis in _TASTE_AXES:
@@ -142,11 +135,7 @@ def _build_llm_payload(lang, liked_building_ids, rows_by_id, taste_facts):
     payload = {
         'language': lang,
         'liked_count': len(liked_id_set),
-        'pattern_mode': pattern_mode,
-        'facts': [
-            {k: v for k, v in fact.items() if k != 'building_ids'}
-            for fact in facts
-        ],
+        **pattern_paragraph.payload_fields(taste_facts),
         'liked_tag_frequencies': liked_tag_frequencies,
         'liked_visual_description_excerpts': liked_visual_excerpts,
     }
@@ -226,12 +215,7 @@ def _call_persona_model(payload, lang):
 
 
 def _assemble_report(raw, ko_block, en_block, lang, payload, taste_facts):
-    """Step 4: fill blank blocks / fallback paragraph and assemble the report."""
-    facts = taste_facts.get('facts', [])
-    tier = taste_facts.get('tier', 'none')
-    pattern_mode = payload['pattern_mode']
-    liked_tag_frequencies = payload['liked_tag_frequencies']
-
+    """Step 4: fill blank blocks, set the pattern paragraph and assemble the report."""
     if ko_block is None:
         logger.warning(
             'generate_persona_report: ko block missing/malformed in Gemini output; filling from en',
@@ -253,55 +237,7 @@ def _assemble_report(raw, ko_block, en_block, lang, payload, taste_facts):
         'i18n': {'ko': ko_block, 'en': en_block},
     }
 
-    # 2026-10-25 product decision: pattern_paragraph is ALWAYS present. Every
-    # number must come from real data, so LLM text is guarded and blanks are
-    # filled deterministically (see _pattern_text.py).
-    pattern_source = {'strict': 'facts', 'relaxed': 'relaxed', 'composition': 'composition'}.get(
-        tier, 'interpretive',
-    )
-    used_fallback = False
-    for key in ('ko', 'en'):
-        block = report['i18n'][key]
-        text = (block.get('pattern_paragraph') or '').strip()
-        if text and not numbers_allowed(text, facts, pattern_mode):
-            logger.warning(
-                'generate_persona_report: %s pattern_paragraph has ungrounded numbers (mode=%s); using fallback',
-                key, pattern_mode,
-            )
-            text = ''
-        if not text:
-            text, kind = build_fallback_paragraph(facts, liked_tag_frequencies, key)
-            used_fallback = True
-            logger.warning(
-                'generate_persona_report: blank/rejected %s pattern_paragraph; deterministic fallback (%s)',
-                key, kind,
-            )
-        block['pattern_paragraph'] = text
-    if used_fallback:
-        pattern_source = 'fallback'
-    report['pattern_paragraph'] = report['i18n'][lang]['pattern_paragraph']
-    report['pattern_source'] = pattern_source
-    # Backend-computed, not LLM. Not rendered directly by the frontend
-    # (BACK-LLM-5 spec: "화면에는 표시하지 않습니다") -- but IS persisted on
-    # project.final_report. The report is OWNER-ONLY: non-owners get
-    # final_report/analysis_report/axis_scores nulled (report_stale False) from
-    # ProjectSerializer, and /recommendations/ is owner-only. The owner still
-    # receives it, and serializers.py's `disliked_ids` invariant (never exposed
-    # to ANY caller, owner included) therefore applies here:
-    # a dislike fact's `building_ids` are disliked
-    # canonical_bld_ids, so they must be stripped before attaching. A like
-    # fact's `building_ids` are liked ids, already exposed via the
-    # `liked_ids` field on the same serializer, so those are kept (useful
-    # for future audit/debug UIs without re-deriving them).
-    report['taste_facts'] = {
-        'summary': taste_facts['summary'],
-        'tier': tier,
-        'facts': [
-            fact if fact.get('polarity') in ('like', 'composition')
-            else {k: v for k, v in fact.items() if k != 'building_ids'}
-            for fact in facts
-        ],
-    }
+    pattern_paragraph.apply_to_report(report, lang, taste_facts, payload['liked_tag_frequencies'])
     return report
 
 
@@ -309,10 +245,8 @@ def generate_persona_report(liked_building_ids, disliked_building_ids=None, lang
                             embedding_sink=None):
     """
     Generate an architect persona report from liked (+ optionally disliked)
-    canonical_bld_ids. BACK-LLM-5: taste text is grounded in deterministic
-    swipe facts (taste_facts.compute_taste_facts) rather than left to the LLM
-    to infer unconstrained -- the model phrases/interprets facts it is handed,
-    it does not invent them.
+    canonical_bld_ids. The pattern paragraph, grounded in counted swipe facts
+    (BACK-LLM-5), lives in pattern_paragraph/ and is switched off there.
 
     FULL-REPORT-BILINGUAL (2026-09-27): ONE Gemini call now returns BOTH a
     Korean and an English version of the human-readable fields (see
@@ -329,8 +263,8 @@ def generate_persona_report(liked_building_ids, disliked_building_ids=None, lang
     pre-BACK-LLM-5 call shape) still work -- disliked_building_ids defaults to
     none and language defaults to 'ko'.
 
-    Returns a dict with persona fields (+ `taste_facts`, backend-attached, see
-    below) on success. Raises an exception with a descriptive message on
+    Returns a dict with persona fields (+ `taste_facts`, backend-attached, while
+    the pattern paragraph is on) on success. Raises an exception with a descriptive message on
     failure (caller handles response). Returns None only if no building data
     is found for the given ids.
 
@@ -349,7 +283,7 @@ def generate_persona_report(liked_building_ids, disliked_building_ids=None, lang
 
     lang = language if language in ('ko', 'en') else 'ko'
 
-    gathered = _gather_taste_facts(liked_building_ids, disliked_building_ids, embedding_sink)
+    gathered = _gather_rows(liked_building_ids, disliked_building_ids, embedding_sink)
     if gathered is None:
         return None
     rows_by_id, taste_facts = gathered

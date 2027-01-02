@@ -19,6 +19,7 @@ import s from './ResultCards.module.css'
 import btn from './Button.module.css'
 import palette from './ArchScene.module.css'
 import AiLabel from './AiLabel.tsx'
+import PatternParagraph from './PatternParagraph.tsx'
 
 /**
  * ResultCards — the 3-card swipeable result view of /result/:sessionId
@@ -270,10 +271,8 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           <article className={cardCls(1, s.cardAccent)}>
             <div className={s.accentBody}>
               <h2 className={`${s.rv} ${s.title}`}>{t('persona.patternTitle')}</h2>
-              <p className={s.rv} style={delay(0.05)}><AiLabel /></p>
-              <p className={`${s.rv} ${s.pattern}`} style={delay(0.1)}>
-                {report.pattern_paragraph || t('persona.patternEmpty')}
-              </p>
+              <p className={`${s.rv} ${s.aiLine}`} style={delay(0.05)}><AiLabel /></p>
+              <PatternParagraph className={`${s.rv} ${s.pattern}`} style={delay(0.1)} text={report.pattern_paragraph} />
               <div className={s.tags}>
                 {tags.map((tag, i) => (
                   <span

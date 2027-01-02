@@ -1,5 +1,5 @@
 """
-taste_facts.py -- BACK-LLM-5: deterministic swipe-fact extraction for persona reports.
+facts.py -- BACK-LLM-5: deterministic swipe-fact extraction for persona reports.
 
 PURE module: no Django imports, no DB access, no Gemini/LLM calls. Every
 threshold is passed in via `rc` (callers pass settings.RECOMMENDATION) so this
@@ -10,7 +10,7 @@ compute_taste_facts(rows_by_id, liked_ids, disliked_ids, rc) answers: "which
 building features did the user's swipes actually favour or avoid, among the
 cards they were SHOWN?" -- as opposed to a corpus-wide baseline. All facts are
 computed relative to the shown set (liked ∪ disliked), never against the full
-corpus, so wording downstream (_report_prompts.py) can honestly say "more
+corpus, so wording downstream (prompt.py) can honestly say "more
 often than the OTHER BUILDINGS SHOWN" and never "than other users".
 
 Terminology used throughout this module:
@@ -25,83 +25,7 @@ Terminology used throughout this module:
 import functools
 import math
 
-# Axis order is the base (pre-sort) candidate order, and therefore the
-# deterministic tie-break order when a comparator returns 0 (equal ratio AND
-# equal support) -- Python's sort is stable, so ties keep this ordering.
-AXES = (
-    'style',
-    'atmosphere',
-    'color_tone',
-    'program',
-    'typology_primary',
-    'material_visual',
-    'typology_tags',
-    'architectural_elements',
-    'architect_names',
-    'decade',
-    'location_country',
-)
-
-# Axes whose row value is a single scalar (TEXT column).
-_SCALAR_AXES = frozenset({
-    'style', 'atmosphere', 'color_tone', 'program', 'typology_primary', 'location_country',
-})
-
-# Axes whose row value is an array (TEXT[] column) -- a card "has" every
-# distinct normalised element.
-_ARRAY_AXES = frozenset({
-    'material_visual', 'typology_tags', 'architectural_elements', 'architect_names',
-})
-
-# 'decade' is derived from project_year (INTEGER) -- handled specially in
-# extract_axis_values, not a DB column name.
-_DERIVED_AXES = frozenset({'decade'})
-
-
-def _normalise(value):
-    """lowercase + strip a single tag value; '' for null/empty/non-string-able input."""
-    if value is None:
-        return ''
-    text = str(value).strip().lower()
-    return text
-
-
-def extract_axis_values(row, axis):
-    """Return the set of normalised values `row` carries for `axis`.
-
-    Public (no leading underscore) so report_text.py can reuse the exact same
-    extraction logic when building liked-only tag frequencies for the
-    `description` paragraph's interpretive summary -- keeps that count
-    axis-for-axis consistent with the fact math here.
-
-    Skips null/empty values. Returns an empty set for an axis the row has
-    no usable data for.
-    """
-    if axis in _DERIVED_AXES:
-        year = row.get('project_year')
-        if year is None:
-            return set()
-        try:
-            year_int = int(year)
-        except (TypeError, ValueError):
-            return set()
-        decade = (year_int // 10) * 10
-        return {f'{decade}s'}
-
-    if axis in _ARRAY_AXES:
-        raw = row.get(axis) or []
-        out = set()
-        for item in raw:
-            norm = _normalise(item)
-            if norm:
-                out.add(norm)
-        return out
-
-    if axis in _SCALAR_AXES:
-        norm = _normalise(row.get(axis))
-        return {norm} if norm else set()
-
-    return set()
+from ..taste_tags import AXES, extract_axis_values
 
 
 def _partition_ids(liked_ids, disliked_ids):

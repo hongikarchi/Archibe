@@ -128,10 +128,8 @@
   line-height: 1.6;
 }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-/* .aiLine + … only matches while the pattern paragraph is hidden. */
-.aiLine + .desc,
+/* Only while the pattern paragraph is hidden: the tags follow the AI label directly. */
 .aiLine + .tags { margin-top: 12px; }
-.desc + .tags { margin-top: 16px; }
 .desc {
   margin: 16px 0 0;
   font-size: var(--fs-body);

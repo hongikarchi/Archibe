@@ -402,21 +402,21 @@ export function PersonaReportBody({
         <h2 data-rv className={`${s.rv} ${s.h2}`}>{t('persona.patternTitle')}</h2>
         <p data-rv className={`${s.rv} ${s.aiLine}`} style={delay(0.05)}><AiLabel /></p>
         <PatternParagraph data-rv className={`${s.rv} ${s.pattern}`} style={delay(0.1)} text={report.pattern_paragraph} />
-        {report.description && (
-          <p data-rv className={`${s.rv} ${s.description}`} style={delay(0.15)}>{report.description}</p>
-        )}
         <div className={s.tags}>
           {tags.map((tag, i) => (
             <span
               key={`${i}-${tag}`}
               data-rv
               className={`${s.rv} ${s.pop} ${s.whiteChip}`}
-              style={delay(Math.min(0.2 + i * TAG_STAGGER_S, TAG_STAGGER_MAX_S))}
+              style={delay(Math.min(i * TAG_STAGGER_S, TAG_STAGGER_MAX_S))}
             >
               {tag}
             </span>
           ))}
         </div>
+        {report.description && (
+          <p data-rv className={`${s.rv} ${s.description}`} style={delay(0.2)}>{report.description}</p>
+        )}
       </section>
 
       {/* Liked buildings */}

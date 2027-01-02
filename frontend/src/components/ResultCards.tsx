@@ -273,20 +273,20 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
               <h2 className={`${s.rv} ${s.title}`}>{t('persona.patternTitle')}</h2>
               <p className={`${s.rv} ${s.aiLine}`} style={delay(0.05)}><AiLabel /></p>
               <PatternParagraph className={`${s.rv} ${s.pattern}`} style={delay(0.1)} text={report.pattern_paragraph} />
-              {report.description && (
-                <p className={`${s.rv} ${s.desc}`} style={delay(0.15)}>{report.description}</p>
-              )}
               <div className={s.tags}>
                 {tags.map((tag, i) => (
                   <span
                     key={`${i}-${tag}`}
                     className={`${s.rv} ${s.pop} ${rp.whiteChip}`}
-                    style={delay(Math.min(0.2 + i * TAG_STAGGER_S, TAG_STAGGER_MAX_S))}
+                    style={delay(Math.min(0.15 + i * TAG_STAGGER_S, TAG_STAGGER_MAX_S))}
                   >
                     {tag}
                   </span>
                 ))}
               </div>
+              {report.description && (
+                <p className={`${s.rv} ${s.desc}`} style={delay(0.45)}>{report.description}</p>
+              )}
             </div>
             <div className={s.accentGround}>
               <ArchScene

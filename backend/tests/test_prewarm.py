@@ -197,8 +197,8 @@ class TestGunicornWiring:
         assert inspect.isfunction(conf.post_worker_init)
         assert not hasattr(conf, 'post_fork')  # post_fork runs before Django is loaded
 
-    def test_railway_start_command_references_conf(self):
-        toml = (BACKEND / 'railway.toml').read_text(encoding='utf-8')
-        cmd = re.search(r'^startCommand = "(.*)"\s*$', toml, re.M).group(1)
+    def test_image_start_command_references_conf(self):
+        dockerfile = (BACKEND / 'Dockerfile.aws').read_text(encoding='utf-8')
+        cmd = re.search(r'^CMD (\[.*\])\s*$', dockerfile, re.M).group(1)
         assert '-c gunicorn.conf.py' in cmd
         assert 'config.wsgi:application' in cmd

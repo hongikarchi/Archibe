@@ -31,11 +31,9 @@ for text, words in BAD.items():
 
 names = ['A', 'B', 'DJANGO_SECRET_KEY']
 assert settings.lacking({'A': 'x${{B}}', 'DJANGO_SECRET_KEY': 'x' * 49}, names) == [
-    'B: missing', 'A: still a Railway reference, paste its value instead',
+    'B: missing', 'A: still a reference, paste its value instead',
     'DJANGO_SECRET_KEY: shorter than 50 characters, the API does not start with it']
 assert settings.lacking({'A': '1', 'B': '2', 'DJANGO_SECRET_KEY': 'x' * 50}, names) == []
-assert settings.direct('ep-a-1-pooler.ap-southeast-1.aws.neon.tech') == 'ep-a-1.ap-southeast-1.aws.neon.tech'
-assert settings.direct('ep-a-1.ap-southeast-1.aws.neon.tech') == 'ep-a-1.ap-southeast-1.aws.neon.tech'
 
 # A secret that is not there: AWS answers "access denied" to a role that names its secrets, moto "not found"
 for error, missing in {'ResourceNotFoundException': True, 'AccessDeniedException': True, 'ExpiredTokenException': False}.items():
@@ -46,7 +44,7 @@ for error, missing in {'ResourceNotFoundException': True, 'AccessDeniedException
         except SystemExit as stop:
             assert not (missing and missing_ok) and ('there is no secret' in str(stop)) == missing, stop
 
-# What the container would get when Railway's text is there, half there, or not there at all
+# What the container would get when the pasted text is there, half there, or not there at all
 places = {'DATABASE': 'db', 'SITE': 'https://s', 'PICTURES': 'https://p', 'AVATARS': 'a', 'WORKS': 'w'}
 settings.os.environ.update(places)
 settings.write = lambda path, env: written.update(env)
@@ -79,4 +77,10 @@ with contextlib.redirect_stdout(io.StringIO()):
 assert (written['DB_USER'], written['DB_PASSWORD'], written['BUILDINGS_DB_USER']) == ('archi_admin', 'owner', 'make_web')
 assert written['KAKAO_REDIRECT_URIS'] == 'https://s/auth/kakao/callback'
 assert written['ACCOUNT_FILE_DELETION_ENABLED'] == 'True'
-print(f'{len(GOOD) + len(BAD)} texts, and the settings with and without Railway: ok')
+
+# What databases.py gets
+written = {}
+settings.databases('file')
+assert (written['PGHOST'], written['PGUSER'], written['PGPASSWORD']) == ('db', 'archi_admin', 'owner')
+assert {n for n in written if n.startswith('PASSWORD_')} == {'PASSWORD_MAKE_WEB_APP', 'PASSWORD_MAKE_WEB', 'PASSWORD_MAKE_DB_LOADER'}
+print(f'{len(GOOD) + len(BAD)} texts, and the settings with and without the pasted ones: ok')

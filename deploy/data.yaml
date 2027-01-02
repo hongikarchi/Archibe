@@ -4,7 +4,7 @@ Parameters:
     Type: String
     Default: 'false'
     AllowedValues: ['true', 'false']
-    Description: RDS refuses to be deleted. archi.sh turns it on before anything is copied
+    Description: RDS refuses to be deleted. `archi.sh protect` turns it on
   SiteAddress:
     Type: String
     Default: ''

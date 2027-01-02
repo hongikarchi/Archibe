@@ -1,4 +1,4 @@
-"""User-row cached JWTAuthentication — saves ~590ms Neon roundtrip on authenticated requests.
+"""User-row cached JWTAuthentication — saves a DB roundtrip on authenticated requests.
 
 BACK-AUTH-1 (.claude/plans/merry-toasting-dove.md PR 3 of 4). Depends on PR 1
 INFRA-REDIS-1: Redis is the prod cache backend; LocMemCache fallback in local dev.
@@ -75,7 +75,7 @@ class CachedJWTAuthentication(JWTAuthentication):
         if cached_user is not None:
             return cached_user
 
-        # Cache miss — exercise the full simplejwt path (Neon roundtrip + checks).
+        # Cache miss — exercise the full simplejwt path (DB roundtrip + checks).
         # If the user is inactive, super().get_user() raises AuthenticationFailed
         # before we reach cache.set(), so inactive users are never cached.
         user = super().get_user(validated_token)

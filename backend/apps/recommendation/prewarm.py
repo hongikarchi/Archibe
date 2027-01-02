@@ -8,7 +8,7 @@ boot instead, off the request path.
 Wired from ``backend/gunicorn.conf.py`` (``post_worker_init`` -> the app is
 loaded, we are inside the worker process) which calls ``start_prewarm_thread``.
 It is NOT a general AppConfig.ready() hook on purpose: ready() also runs for
-``collectstatic`` (Railway buildCommand), every manage.py command and pytest's
+``collectstatic`` (image build), every manage.py command and pytest's
 django.setup(), none of which should open DB connections. The single narrow
 exception is local dev: ``RecommendationConfig.ready`` calls ``start_prewarm_thread``
 only when ``sys.argv`` has ``runserver`` AND the process is the serving one
@@ -117,7 +117,7 @@ def run_prewarm():
 
 def start_prewarm_thread():
     """Pre-import the app modules (sync), then run the DB/network warm-up on a daemon
-    thread (a slow Neon connect must not delay the worker becoming ready).
+    thread (a slow DB connect must not delay the worker becoming ready).
     Returns the Thread, or None when disabled."""
     if not getattr(settings, 'PREWARM_ENABLED', False):
         logger.info('prewarm: disabled (PREWARM_ENABLED is false)')

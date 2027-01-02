@@ -20,7 +20,7 @@ axis vector, exactly like a real submission would produce.
 
 Safety:
   - Refuses to run unless settings.DEBUG is True (keeps this off prod;
-    Railway runs DEBUG=False).
+    production runs DEBUG=False).
   - Writes only to the 'default' DB alias (Django ORM). Never touches the
     'buildings' connection.
   - Each sample board gets a random persona arch, the same one on every run (no
@@ -205,7 +205,7 @@ class Command(BaseCommand):
         if not settings.DEBUG:
             self.stderr.write(self.style.ERROR(
                 'seed_discovery refuses to run unless settings.DEBUG is True '
-                '(Railway prod runs DEBUG=False). Aborting.'
+                '(production runs DEBUG=False). Aborting.'
             ))
             raise CommandError('seed_discovery: DEBUG is False — refusing to seed.')
 

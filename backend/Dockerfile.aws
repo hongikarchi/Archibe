@@ -1,8 +1,4 @@
-# Django API image for the AWS move (docs/research/2026-12-aws-move/).
-# How to build and what was tested: docs/research/2026-12-aws-image.md
-#
-# NOT named `Dockerfile` on purpose: Railway always builds from a file with that
-# name when it finds one, which would change the live production build.
+# Django API image of production (AWS). What was tested: docs/research/2026-12-aws-image.md
 # Pinned (3.12.16, all platforms) so that a rebuild gives the same image.
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
 
@@ -28,8 +24,17 @@ RUN useradd --create-home app
 USER app
 
 # No migrate here: the runtime DB role has no DDL (docs/runbooks/deploy.md).
-# gunicorn flags = startCommand in railway.toml, plus --keep-alive: CloudFront reuses
-# an idle connection for 5 s, gunicorn closes it after 2 s by default (a race = 502).
+#
+# gunicorn flags:
+# gthread, 3 workers x 4 threads = 12 requests at a time. Sync workers serialise: one
+#   slow request (cold `discovery`, LLM `parse-query`) blocks its whole worker, while
+#   DB / LLM / S3 waits are I/O that threads overlap. Module-level per-request state
+#   was audited for threads: tests/test_gthread_safety.py.
+# --timeout 120: the 30 s default could kill a slow cold-cache request before it
+#   finishes and warms the in-process caches.
+# --keep-alive 65: CloudFront reuses an idle connection for 5 s, gunicorn closes it
+#   after 2 s by default (a race = 502).
+# Before raising workers or threads: the DB connection math in gunicorn.conf.py.
 ENV PORT=8000
 EXPOSE 8000
 CMD ["sh", "-c", "exec gunicorn -c gunicorn.conf.py config.wsgi:application --bind 0.0.0.0:$PORT --worker-class gthread --workers 3 --threads 4 --timeout 120 --keep-alive 65"]

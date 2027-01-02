@@ -31,7 +31,7 @@ RC = settings.RECOMMENDATION
 
 def _emit_telemetry_thread(swipe_kwargs, confidence_kwargs):
     """Fire-and-forget: emit swipe + confidence_update events off the hot path.
-    Saves ~4 DB round-trips (~1200ms on Neon) from the swipe response time.
+    Saves ~4 DB round-trips from the swipe response time.
     """
     from django.db import connections as _connections
     _connections.close_all()
@@ -417,7 +417,7 @@ class SwipeView(APIView):
         _mark('total')
 
         # Build telemetry kwargs and fire off background thread.
-        # Keeps ~4 Neon DB round-trips (~1200ms) off the response path.
+        # Keeps ~4 DB round-trips off the response path.
         _swipe_telem, _confidence_telem, confidence, _timing_breakdown, _cache_misses = (
             build_swipe_telemetry(
                 session, profile,

@@ -7,7 +7,7 @@ Reuses one keep-alive HTTP session like a browser. Writes JSON + markdown summar
 WRITES REAL ROWS on the target (1 guest user, 3 sessions/boards, swipes, LLM calls per run).
 Only run against prod with explicit approval.
 
-Usage: python tools/perf/prod_bench.py --base https://archi-tinder.up.railway.app --label before [--runs 2] [--swipes 20]
+Usage: python tools/perf/prod_bench.py --base https://archi.archibe.app --label before [--runs 2] [--swipes 20]
 """
 import argparse, datetime, json, os, random, re, statistics, time
 import requests
@@ -20,7 +20,7 @@ ap.add_argument('--swipes', type=int, default=20)
 ap.add_argument('--sleep', type=float, default=0.5)
 ap.add_argument('--seed', type=int, default=1234)
 ap.add_argument('--warmup', type=int, default=1,
-                help='untimed warm-up runs first (Neon scale-to-zero leaves storage pages cold); '
+                help='untimed warm-up runs first (caches are cold at first); '
                      'their numbers are reported separately as "cold", not in the main table')
 ap.add_argument('--out', default=os.path.join(os.path.expanduser('~'), 'perf-bench-out'))
 A = ap.parse_args()
@@ -148,7 +148,7 @@ def table_rows(phase):
 
 lines += table_rows('measure')
 if A.warmup:
-    lines += ['', '## cold (warm-up runs, first touch after Neon scale-to-zero)', '',
+    lines += ['', '## cold (warm-up runs, first touch)', '',
               '| endpoint | n | p50 ms | p95 ms | max ms | non-2xx | srv total p50 | srv db p50 |',
               '|---|---|---|---|---|---|---|---|'] + table_rows('warmup')
 lines += ['', 'notes: ' + ('; '.join(notes) or 'none')]

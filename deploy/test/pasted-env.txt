@@ -1,11 +1,11 @@
-# Made-up values. Railway's Raw Editor text at its worst
+# Made-up values. The text that people paste, at its worst
 
 DJANGO_SECRET_KEY="k#e=y$with\"quote and 'single' \\ back, made up and long enough for Django"
-DB_HOST="ep-people-pooler.neon.test"
+DB_HOST="old-people.example.com"
 DB_NAME=user_data
 DB_USER="make_web_app"
 DB_PASSWORD="old=pass#word$1"
-BUILDINGS_DB_HOST=ep-buildings-pooler.neon.test
+BUILDINGS_DB_HOST=old-buildings.example.com
 BUILDINGS_DB_NAME="archi_data"
 BUILDINGS_DB_USER=make_web
 BUILDINGS_DB_PASSWORD='it is "quoted" $HOME'
@@ -20,7 +20,7 @@ OPENAI_API_KEY="made-up-openai-key=="
 HF_TOKEN=made_up_hf_token
 OPENAI_TEXT_MODEL="{"unmarked": "quotes"}"
 EMPTY=
-R2_ENDPOINT_URL="http://source-files.test:8333"
+R2_ENDPOINT_URL="http://old-files.example.com"
 R2_ACCESS_KEY_ID=local
 R2_SECRET_ACCESS_KEY="local-secret"
 R2_AVATAR_BUCKET=avatars

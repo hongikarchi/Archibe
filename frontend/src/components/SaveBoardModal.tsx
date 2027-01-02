@@ -3,7 +3,7 @@ import type { FinalReport } from '../types/api.ts'
 import { updateProject, VerifyRequiredError } from '../api/projects.ts'
 import styles from './SaveBoardModal.module.css'
 import { useTranslation } from '../i18n/index.ts'
-import { localizeReport } from '../utils/reportText.ts'
+import { isAiName, localizeReport } from '../utils/reportText.ts'
 import Modal from './Modal.tsx'
 import btn from './Button.module.css'
 import w from './Window.module.css'
@@ -101,7 +101,7 @@ export default function SaveBoardModal({ projectId, finalReport, onSaved, onClos
         maxLength={200}
         placeholder={t('board.namePlaceholder')}
       />
-      {!!suggestedName && name === suggestedName && <p className={w.hint}>{t('ai.suggestedName')}</p>}
+      {!!suggestedName && name === suggestedName && isAiName(finalReport) && <p className={w.hint}>{t('ai.suggestedName')}</p>}
 
       <p id="save-board-visibility" className={w.label}>{t('board.visibilityLabel')}</p>
       <div className={styles.chips} role="group" aria-labelledby="save-board-visibility">

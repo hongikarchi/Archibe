@@ -17,6 +17,8 @@ SIG = liked_signature(LIKED)
 OLD = {'persona_type': 'Old Flat', 'source_signature': 'stale-sig'}
 NEW = {'persona_type': 'New Flat'}
 
+pytestmark = pytest.mark.usefixtures('mocked_report_keeps_its_name')
+
 
 @pytest.fixture(autouse=True)
 def _clear_cache():

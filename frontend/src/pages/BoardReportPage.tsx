@@ -17,7 +17,7 @@ import { useBoardEdit } from '../hooks/useBoardEdit.ts'
 import { useBoardReaction } from '../hooks/useBoardReaction.ts'
 import { staleReason, countDistinctLiked } from '../utils/reportStale.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
-import { localizeReport } from '../utils/reportText.ts'
+import { isAiName, localizeReport } from '../utils/reportText.ts'
 import { resolveCoverTitle, isNameDirty } from '../utils/boardCoverTitle.ts'
 import { shareBoardLink, shareContent } from '../utils/shareBoard.ts'
 import { describePersonaArch } from '../utils/personaArch.ts'
@@ -209,7 +209,7 @@ export default function BoardReportPage({ boardId, boardData, onResume }) {
     shareBoardLink({
       ...shareContent({
         name: edit.localName || board?.name, defaultName: t('board.defaultName'),
-        personaType: localized?.persona_type, aiMark: t('ai.shareMark'),
+        personaType: localized?.persona_type, aiMark: isAiName(localized) ? t('ai.shareMark') : undefined,
         archSentence: describePersonaArch(personaArch, language),
       }),
       onCopied: () => showToast(t('board.linkCopied')),

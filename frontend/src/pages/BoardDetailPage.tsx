@@ -9,7 +9,7 @@ import BoardCover from './boardDetail/BoardCover.tsx'
 import EditActionBar from './boardDetail/EditActionBar.tsx'
 import { useGoBack } from '../hooks/useGoBack.ts'
 import { useTranslation } from '../i18n/index.ts'
-import { localizeReport } from '../utils/reportText.ts'
+import { isAiName, localizeReport } from '../utils/reportText.ts'
 import { resolveCoverTitle, isNameDirty, isTitleFromPersona } from '../utils/boardCoverTitle.ts'
 import s from './BoardDetailPage.module.css'
 import {
@@ -84,7 +84,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
     shareBoardLink({
       ...shareContent({
         name: localName || board?.name, defaultName: t('board.defaultName'),
-        personaType: report?.persona_type, aiMark: t('ai.shareMark'),
+        personaType: report?.persona_type, aiMark: isAiName(report) ? t('ai.shareMark') : undefined,
         archSentence: describePersonaArch(board?.persona_arch, language),
       }),
       onCopied: () => showToast(t('board.linkCopied')),
@@ -140,7 +140,7 @@ export default function BoardDetailPage({ boardData, onResume }) {
           ) : (
             <BoardCover
               arch={board?.persona_arch}
-              aiTitle={isTitleFromPersona({ boardName, personaType: report?.persona_type })}
+              aiTitle={isAiName(report) && isTitleFromPersona({ boardName, personaType: report?.persona_type })}
               title={coverTitle}
             />
           )}

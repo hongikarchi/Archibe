@@ -254,6 +254,7 @@ class TestProjectReportGenerateLegacyAxisScoresUnchanged:
 # ── The report save writes only its own columns ─────────────────────────────
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures('mocked_report_keeps_its_name')
 def test_report_save_keeps_columns_written_while_generating(auth_client, user_profile):
     project = _make_project(user_profile)
     liked_later = project.liked_ids + [{'id': 'B002', 'intensity': 1.0}]

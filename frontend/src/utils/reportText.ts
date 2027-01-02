@@ -20,6 +20,12 @@
 // be touched here.
 const TEXT_FIELDS = ['persona_type', 'pattern_paragraph', 'description']
 
+/** True when generative AI wrote `persona_type`. The server builds it from tags on
+ *  reports marked name_source 'tags'; older reports have no mark. */
+export function isAiName(report?: { name_source?: unknown } | null) {
+  return report?.name_source !== 'tags'
+}
+
 /**
  * localizeReport(report: any, language: string)
  *

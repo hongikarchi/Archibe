@@ -17,6 +17,8 @@ from apps.recommendation.models import Project
 FIRST = {'persona_type': 'First Name'}
 SECOND = {'persona_type': 'Second Name'}
 
+pytestmark = pytest.mark.usefixtures('mocked_report_keeps_its_name')
+
 
 @pytest.fixture(autouse=True)
 def _clear_cache():

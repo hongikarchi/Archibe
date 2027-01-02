@@ -511,9 +511,9 @@ export const locales = {
         plaster: '여러 재료를 두루 좋아해서 하얀 벽을 골랐어요.',
       },
       colorBody: {
-        sunny: '인공 재료와 활기찬 쪽에 끌려서 노란색이 됐어요.',
+        sunny: '인공 재료와 역동적인 쪽에 끌려서 노란색이 됐어요.',
         mint: '인공 재료와 차분한 쪽에 끌려서 민트색이 됐어요.',
-        coral: '실험적이고 활기찬 쪽에 끌려서 산호색이 됐어요.',
+        coral: '실험적이고 역동적인 쪽에 끌려서 산호색이 됐어요.',
         violet: '실험적이고 차분한 쪽에 끌려서 보라색이 됐어요.',
       },
       side: {
@@ -1836,9 +1836,9 @@ export const locales = {
         plaster: 'Fond of all kinds of materials, so it chose a white wall.',
       },
       colorBody: {
-        sunny: 'Drawn to the man-made and lively, so it turned yellow.',
+        sunny: 'Drawn to the man-made and dynamic, so it turned yellow.',
         mint: 'Drawn to the man-made and calm, so it turned mint.',
-        coral: 'Drawn to the experimental and lively, so it turned coral.',
+        coral: 'Drawn to the experimental and dynamic, so it turned coral.',
         violet: 'Drawn to the experimental and calm, so it turned violet.',
       },
       side: {

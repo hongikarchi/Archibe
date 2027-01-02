@@ -112,9 +112,9 @@ Healthcare와 Other에는 소품이 없다.
 | `glass` | 유리를 유독 좋아해서 투명하게 반짝여요. | Extra fond of glass, so it sparkles crystal clear. |
 | `metal` | 금속을 유독 좋아해서 금속 갑옷을 입었어요. | Extra fond of metal, so it wears metal armor. |
 | `plaster` | 여러 재료를 두루 좋아해서 하얀 벽을 골랐어요. | Fond of all kinds of materials, so it chose a white wall. |
-| `sunny` | 인공 재료와 활기찬 쪽에 끌려서 노란색이 됐어요. | Drawn to the man-made and lively, so it turned yellow. |
+| `sunny` | 인공 재료와 역동적인 쪽에 끌려서 노란색이 됐어요. | Drawn to the man-made and dynamic, so it turned yellow. |
 | `mint` | 인공 재료와 차분한 쪽에 끌려서 민트색이 됐어요. | Drawn to the man-made and calm, so it turned mint. |
-| `coral` | 실험적이고 활기찬 쪽에 끌려서 산호색이 됐어요. | Drawn to the experimental and lively, so it turned coral. |
+| `coral` | 실험적이고 역동적인 쪽에 끌려서 산호색이 됐어요. | Drawn to the experimental and dynamic, so it turned coral. |
 | `violet` | 실험적이고 차분한 쪽에 끌려서 보라색이 됐어요. | Drawn to the experimental and calm, so it turned violet. |
 
 | 부품 | ko | en |

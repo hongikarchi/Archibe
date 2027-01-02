@@ -1,7 +1,7 @@
 """
 db_router.py -- Django multi-database router for Make Web.
 
-Two-database topology on a single Neon endpoint:
+Two-database topology on a single PostgreSQL server:
   - 'default' alias -> user_data DB (Make Web ORM target; auth, profiles,
     recommendation, etc.).
   - 'buildings' alias -> archi_data DB (Make-DB-owned, read-only). Make Web

@@ -128,7 +128,7 @@ industries outside architecture (interior, landscape, furniture).
 4. **Honest matching > engagement metrics** — never trade taste quality for
    session length or swipe count.
 5. **External-dependency restraint** — extend Gemini / OpenAI / HuggingFace /
-   AWS / Cloudflare / Neon before adding a service; new ones need user approval.
+   AWS / Cloudflare before adding a service; new ones need user approval.
 6. **Two sources of truth for the algorithm** — design intent and phase semantics:
    `docs/algorithm.md`; parameter values: `backend/config/settings.py`
    RECOMMENDATION (the doc's table is synced from code, never the reverse).

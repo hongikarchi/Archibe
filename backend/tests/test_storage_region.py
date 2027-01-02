@@ -1,4 +1,4 @@
-"""R2_REGION: 'auto' unless set (Cloudflare R2, as on Railway); on AWS S3 the bucket's region."""
+"""R2_REGION: 'auto' unless set (Cloudflare R2); on AWS S3 the bucket's region."""
 import runpy
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit

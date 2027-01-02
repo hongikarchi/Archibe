@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   // ADMIN-DASH-1: frontend commit SHA for the admin dashboard's deploy-drift check.
   define: {
-    __COMMIT_SHA__: JSON.stringify(process.env.VERCEL_GIT_COMMIT_SHA || 'local'),
+    __COMMIT_SHA__: JSON.stringify(process.env.BUILD_COMMIT || 'local'),
   },
   build: {
     rollupOptions: {

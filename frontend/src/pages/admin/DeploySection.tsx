@@ -1,7 +1,7 @@
 /**
  * DeploySection — backend / frontend / GitHub SHAs + drift warnings.
  * FRONTEND_SHA is the Vite build-time constant: deploy/archi.sh hands the commit to the
- * site's build (as VERCEL_GIT_COMMIT_SHA), a build without it says 'local'. The backend SHA is
+ * site's build (as BUILD_COMMIT), a build without it says 'local'. The backend SHA is
  * its image's tag (12 characters). Warnings only fire when BOTH sides are known SHAs.
  */
 import { useTranslation } from '../../i18n/index.ts'

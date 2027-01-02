@@ -13,8 +13,8 @@ die() { echo "STOPPED: $*"; exit 1; }
 stack_status() { echo CREATE_COMPLETE; }
 output() {
     case $2 in
-    ServerId) echo i-0 ;; ToolsBucket) echo stub-tools ;; DatabaseAddress) echo rds.test ;; AvatarsBucket) echo move-avatars ;;
-    WorksBucket) echo move-works ;; SiteAddress) echo https://site.example.com ;; PicturesAddress) echo https://pictures.example.com ;;
+    ServerId) echo i-0 ;; ToolsBucket) echo stub-tools ;; DatabaseAddress) echo rds.test ;; AvatarsBucket) echo stub-avatars ;;
+    WorksBucket) echo stub-works ;; SiteAddress) echo https://site.example.com ;; PicturesAddress) echo https://pictures.example.com ;;
     esac
 }
 aws() {

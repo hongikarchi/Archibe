@@ -96,9 +96,9 @@ serves every `ORDER BY embedding <=> ... LIMIT k` query. Make Web sets
 option (`DATABASES['buildings']['OPTIONS']['options']`, pgvector >= 0.8; zero extra
 round trips), so filtered top-k queries (`is_publishable`, `NOT IN (exposed)`) keep
 scanning until `LIMIT` rows are found instead of stopping at `hnsw.ef_search`
-(40) candidates. **Caveat:** switching `BUILDINGS_DB_HOST` to the Neon pooler
-endpoint (PgBouncer transaction mode) may reject or ignore the `options` startup
-parameter (connection failures, or the scan silently off) -- keep the direct endpoint.
+(40) candidates. **Caveat:** a pooler in transaction mode (PgBouncer) in front of
+`BUILDINGS_DB_HOST` may reject or ignore the `options` startup
+parameter (connection failures, or the scan silently off) -- connect to the database itself.
 
 ## Image resolution semantics
 

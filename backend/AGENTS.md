@@ -10,7 +10,7 @@ Loaded on top of the root `AGENTS.md` when working under `backend/`.
 - Cache: Django cache abstraction only (`from django.core.cache import cache`).
   Redis in prod via `REDIS_URL`; LocMemCache locally when unset. No direct redis-py.
 - Gunicorn `gthread 3x4`, pre-warm on worker init (`gunicorn.conf.py`); env levers
-  `PREWARM_ENABLED`, `DB_POOL_ENABLED` — see `backend/railway.toml` comments.
+  `PREWARM_ENABLED`, `DB_POOL_ENABLED` — see the comments there. Its flags: `Dockerfile.aws`.
 
 ## Databases
 - Two aliases. `'default'` = app DB `user_data` (`DB_*`): ORM + migrations.

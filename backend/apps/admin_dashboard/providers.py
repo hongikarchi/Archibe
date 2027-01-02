@@ -3,8 +3,7 @@
 Per provider: status (public status pages), optional account identity (read-only token),
 optional usage/cost (read-only token). Only read-only credentials are ever used
 (OPENAI_ADMIN_KEY restricted to Usage read, CLOUDFLARE_API_TOKEN = Account Analytics Read,
-existing HF_TOKEN). Vercel / Neon tokens carry write power -> not used, and AWS is asked without a
-key; those providers are status + memo + dashboard link only.
+existing HF_TOKEN). AWS is asked without a key: status + memo + dashboard link only.
 
 Credential hygiene (hard rule): credentials are only ever placed in request headers. They
 must never appear in returned data, exception-derived strings, or log lines. Failures are
@@ -141,10 +140,6 @@ def derive_aws_status(events):
 def _aws_status():
     # The body is UTF-16 with a byte order mark; requests decodes it by the charset or the mark.
     return derive_aws_status(_get_json(_AWS_EVENTS_URL))
-
-
-def _neon_status():
-    return _status('unknown', 'status page only', 'https://neonstatus.com')
 
 
 _GCP_SOURCE = 'https://status.cloud.google.com'
@@ -364,9 +359,6 @@ def _provider(slug, name, dashboard_url, status, status_source, identity=None, u
 
 PROVIDERS = [
     _provider('aws', 'AWS', 'https://ap-northeast-2.console.aws.amazon.com/', _aws_status, _AWS_SOURCE),
-    _provider('vercel', 'Vercel', 'https://vercel.com/dashboard',
-              _atlassian_status('https://www.vercel-status.com'), 'https://www.vercel-status.com'),
-    _provider('neon', 'Neon', 'https://console.neon.tech', _neon_status, 'https://neonstatus.com'),
     _provider('cloudflare', 'Cloudflare R2', 'https://dash.cloudflare.com',
               _atlassian_status('https://www.cloudflarestatus.com'), 'https://www.cloudflarestatus.com',
               identity=_cloudflare_identity, usage=_cloudflare_usage),

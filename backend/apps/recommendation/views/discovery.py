@@ -241,7 +241,7 @@ class DiscoveryFeedbackView(APIView):
 
         # Validate action
         # DEPRECATED alias: remove after 2027-01
-        # Legacy 'pass' (old frontend during the Vercel/Railway deploy window)
+        # Legacy 'pass' (old frontend between the API's release and the site's)
         # is treated exactly as 'dislike'.
         if action == 'pass':
             action = 'dislike'

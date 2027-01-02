@@ -242,8 +242,7 @@ class AvatarUploadView(APIView):
       1. Size cap: early Content-Length hint rejects obvious oversized requests before
          MultiPartParser buffers the body; the authoritative cap is file_obj.size
          (post-buffer) which STAYS as the real gate.
-         # NOTE: enforce a hard body cap at the reverse proxy (Railway/nginx
-         # client_max_body_size ~6m) — app-layer .size fires post-buffer.
+         # NOTE: enforce a hard body cap at the reverse proxy (~6 MB) — app-layer .size fires post-buffer.
       2. Magic-byte sniff: Pillow is the content-type authority (never headers).
       3. Decompression-bomb guard: explicit dimension check after lazy open.
       4. Pillow verify() + re-open + re-encode to WEBP strips EXIF/GPS.

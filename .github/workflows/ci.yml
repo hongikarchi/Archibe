@@ -25,7 +25,7 @@ jobs:
       DB_USER: ci_user
       DB_PASSWORD: ci_pass
       # Local CI Postgres (pgvector/pgvector:pg16) doesn't speak SSL; the
-      # default 'require' sslmode (suited to Neon prod DSN) would fail.
+      # default 'require' sslmode (as production needs it) would fail.
       DB_SSLMODE: disable
       # Phase A (behavior-neutral): 'buildings' alias points at the same DB.
       # Phase B will provision the real read-replica; only these vars change.

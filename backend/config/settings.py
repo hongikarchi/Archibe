@@ -94,7 +94,7 @@ DATABASES = {
             'sslmode': os.getenv('DB_SSLMODE', 'require'),
         },
     },
-    # Building reference data — Make-DB-owned, read-only. Separate Neon DB.
+    # Building reference data — Make-DB-owned, read-only. A separate database.
     # BUILDINGS_DB_* are required: a missing var fails loud at import rather
     # than silently routing building queries to the app DB (which has no
     # canonical_v2_buildings table). MakeWebRouter blocks migrate on this alias.
@@ -123,9 +123,9 @@ DATABASES = {
 # and scans on until LIMIT is met (bounded by hnsw.max_scan_tuples, default
 # 20000). Set as a libpq startup option => zero extra round trips per query.
 # Postgres accepts dotted custom-GUC placeholders at startup even before the
-# extension is loaded. Caveat: PgBouncer transaction pooling (the Neon pooler
-# endpoint) may reject or ignore startup options -- keep BUILDINGS_DB_HOST on the direct
-# endpoint (see docs/database-schema.md). PostgreSQL engines only.
+# extension is loaded. Caveat: a pooler in transaction mode (PgBouncer)
+# may reject or ignore startup options -- BUILDINGS_DB_HOST must be the database
+# itself (see docs/database-schema.md). PostgreSQL engines only.
 _HNSW_STARTUP_OPTION = '-c hnsw.iterative_scan=strict_order'
 if DATABASES['buildings']['ENGINE'].endswith('postgresql'):
     _bldg_options = DATABASES['buildings'].setdefault('OPTIONS', {})
@@ -140,10 +140,10 @@ if DATABASES['buildings']['ENGINE'].endswith('postgresql'):
 # first DB use and Django returns it at request end (CONN_MAX_AGE = 0) or on
 # `connections.close_all()` in a background thread's `finally`. Each gunicorn
 # worker owns one pool per alias, so the DB-side cap is
-# workers x DB_POOL_MAX_SIZE x aliases (3 x 12 x 2 = 72 << Neon's 901; see
-# railway.toml). Django REQUIRES CONN_MAX_AGE == 0 when a pool is configured.
+# workers x DB_POOL_MAX_SIZE x aliases (production: 3 x 6 x 2 = 36; the math is in
+# gunicorn.conf.py). Django REQUIRES CONN_MAX_AGE == 0 when a pool is configured.
 #
-# Ops rollback WITHOUT a code deploy: set DB_POOL_ENABLED=false on Railway ->
+# Ops rollback WITHOUT a code deploy: set DB_POOL_ENABLED=false (docs/runbooks/deploy.md §7) ->
 # both aliases fall back to PERF-CONN-1 persistent connections
 # (CONN_MAX_AGE=600). CONN_HEALTH_CHECKS stays on in both modes: with a pool it
 # becomes ConnectionPool.check_connection on checkout; without, Django's
@@ -310,7 +310,7 @@ CORS_EXPOSE_HEADERS = ['server-timing', 'retry-after']
 
 # -- Cache (required for DRF throttling, IMP-5 Gemini context-cache, IMP-8 async prefetch) --
 # INFRA-REDIS-1 (2026-05-26): Redis is the prod cache backend so PR 3 (BACK-AUTH-1 JWT user-row cache)
-# and PR 4 (PERF-PREFETCH-CHAIN async consume) work across Railway's multi-worker
+# and PR 4 (PERF-PREFETCH-CHAIN async consume) work across the multi-worker
 # Gunicorn (LocMemCache is per-process; bg thread in worker A -> next swipe in worker B
 # would always miss). Local dev keeps LocMemCache when REDIS_URL is unset, so devs do
 # not need to run a Redis daemon to spin up backend.
@@ -334,8 +334,8 @@ def _check_async_prefetch_safety(debug: bool, async_prefetch_enabled: bool, redi
     if not debug and async_prefetch_enabled and not redis_url.strip():
         from django.core.exceptions import ImproperlyConfigured
         raise ImproperlyConfigured(
-            "async_prefetch_enabled=True in prod requires REDIS_URL. Set it on the "
-            "Railway service to ${{Redis.REDIS_URL}}, or disable async prefetch in "
+            "async_prefetch_enabled=True in prod requires REDIS_URL. Set it, "
+            "or disable async prefetch in "
             "RECOMMENDATION['async_prefetch_enabled']."
         )
 
@@ -591,7 +591,7 @@ ACCOUNT_FILE_DELETION_ENABLED = os.getenv('ACCOUNT_FILE_DELETION_ENABLED', 'fals
 
 # ADMIN-DASH-1: in-app admin dashboard allow-list. Comma-separated emails, stripped +
 # lowercased; empty/unset -> empty set -> IsAdminOperator denies everyone. Team members are
-# added via the Railway env var (no code change). One of several locks (is_staff + Google
+# added in the production settings (docs/runbooks/deploy.md §7, no code change). One of several locks (is_staff + Google
 # SocialAccount + not guest are the others) -- see apps/admin_dashboard/permissions.py.
 ADMIN_EMAILS = frozenset(
     e.strip().lower() for e in os.getenv('ADMIN_EMAILS', '').split(',') if e.strip()

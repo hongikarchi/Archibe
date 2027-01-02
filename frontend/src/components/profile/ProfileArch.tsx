@@ -5,8 +5,6 @@ import s from './ProfileArch.module.css'
 
 interface ProfileArchProps {
   typeCode?: string | null
-  /** Visible line on the ground strip, with `onOpen`. */
-  hint?: string
   onOpen?: () => void
 }
 
@@ -14,21 +12,19 @@ interface ProfileArchProps {
  * The person's special arch above their profile photo. With `onOpen` the whole
  * band is one button (the type sheet, DESIGN.md §8.14); without, decoration only.
  */
-export default function ProfileArch({ typeCode, hint, onOpen }: ProfileArchProps) {
+export default function ProfileArch({ typeCode, onOpen }: ProfileArchProps) {
   const { t } = useTranslation()
   return (
     <div className={s.band} aria-hidden={onOpen ? undefined : true}>
-      <ArchScene still special={specialArchOf(typeCode)} />
+      <ArchScene special={specialArchOf(typeCode)} />
       {onOpen && (
         <button
           type="button"
           className={s.open}
           onClick={onOpen}
-          aria-label={`${t('profilePersonality.openDetail')}, ${hint}`}
+          aria-label={t('profilePersonality.openDetail')}
           aria-haspopup="dialog"
-        >
-          <span>{hint}</span>
-        </button>
+        />
       )}
     </div>
   )

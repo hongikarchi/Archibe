@@ -4,9 +4,9 @@ import { useTranslation } from '../i18n/index.ts'
 import { axisPoint, pentagonPoints } from '../utils/pentagon.ts'
 
 /*
- * The flat personality pentagon (DESIGN.md §8.14), always drawn on an accent
- * ground: darker shade = the frame, white = the person's shape.
- * Used by the type sheet and the result screen, with axis labels.
+ * The flat personality pentagon (DESIGN.md §8.14), with axis labels. On the result
+ * screen it sits on an accent ground: darker shade = the frame, white = the person's
+ * shape. `plain` (the type sheet) is for the card ground: accent-tint frame, accent shape.
  * `compare` (values of the viewer) is drawn over it as a dashed outline.
  */
 const SIZE = { w: 346, h: 282, cx: 173, cy: 154, r: 99, frame: 18, shape: 12 }
@@ -15,9 +15,10 @@ const FULL = [1, 1, 1, 1, 1]
 interface PentagonChartProps {
   vector: number[]
   compare?: number[] | null
+  plain?: boolean
 }
 
-export default function PentagonChart({ vector, compare = null }: PentagonChartProps) {
+export default function PentagonChart({ vector, compare = null, plain = false }: PentagonChartProps) {
   const { t } = useTranslation()
   const { w, h, cx, cy, r, frame, shape } = SIZE
   const person = pentagonPoints(vector, r, cx, cy)
@@ -28,7 +29,7 @@ export default function PentagonChart({ vector, compare = null }: PentagonChartP
       viewBox={`0 0 ${w} ${h}`}
       width={w}
       height={h}
-      className={styles.root}
+      className={plain ? `${styles.root} ${styles.plain}` : styles.root}
       role="img"
       aria-label={t('personCard.axisAria')}
     >

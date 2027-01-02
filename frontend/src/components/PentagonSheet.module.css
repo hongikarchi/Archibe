@@ -1,20 +1,4 @@
 /* The element + role selectors outrank Modal.module.css whatever the order. */
-div.sheet[role='dialog'] {
-  --sheet-white: #FFFFFF;
-  --sheet-ink: #0B0C0E;
-  word-break: keep-all;
-}
-
-div.accent[role='dialog'] {
-  background: var(--accent-1-fill);
-  color: var(--sheet-white);
-}
-
-div.quiet[role='dialog'] {
-  background: var(--color-surface-2);
-  color: var(--color-text);
-}
-
 div.sheet[role='dialog'] > h2 {
   margin: 0;
   padding-right: 52px;
@@ -22,45 +6,61 @@ div.sheet[role='dialog'] > h2 {
   font-size: var(--fs-display);
   font-weight: var(--fw-regular);
   line-height: 1.3;
-  color: inherit;
   overflow-wrap: anywhere;
-}
-
-div.sheet[role='dialog'] > div:last-child {
-  color: inherit;
-}
-
-/* 44px round close button */
-div.sheet[role='dialog'] > button {
-  --icon-btn-size: 44px;
-  --icon-size: 18px;
-  border-color: transparent;
-}
-div.accent[role='dialog'] > button {
-  background: color-mix(in srgb, var(--accent-1-fill) 80%, #000);
-  color: var(--sheet-white);
-}
-div.accent[role='dialog'] > button:focus-visible {
-  outline-color: var(--sheet-white);
-}
-div.quiet[role='dialog'] > button {
-  background: var(--color-card);
-  color: var(--color-text);
 }
 
 .sub {
   margin: 6px 0 0;
   font-size: var(--fs-emphasis);
+  color: var(--color-text-muted);
+}
+
+.about {
+  margin: 10px 0 0;
+  font-size: var(--fs-emphasis);
+  line-height: 1.6;
+  color: var(--color-text);
+}
+
+.archBlock {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 12px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+}
+
+/* The head part is drawn above the viewBox (up to 1.28 arch widths above the feet). */
+.arch {
+  flex-shrink: 0;
+  margin-top: 20px;
+}
+
+.why {
+  min-width: 0;
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+.why p {
+  margin: 6px 0 0;
+}
+
+.why .whyTitle {
+  margin: 0;
+  font-weight: var(--fw-bold);
 }
 
 .chart {
   display: flex;
   justify-content: center;
-  margin: 18px 0 22px;
+  margin: 8px 0 12px;
 }
 
 .legend {
-  margin: -8px 0 16px;
+  margin: 0 0 16px;
   text-align: center;
   font-size: var(--fs-body);
 }
@@ -78,25 +78,15 @@ div.quiet[role='dialog'] > button {
   padding: 0 20px;
   border: 0;
   border-radius: var(--radius-pill);
+  background: var(--accent-1-fill);
+  color: #FFFFFF;
   font-family: inherit;
   font-size: var(--fs-emphasis);
   font-weight: var(--fw-bold);
   cursor: pointer;
 }
 
-.accent .action {
-  background: var(--sheet-white);
-  color: var(--sheet-ink);
-}
-.quiet .action {
-  background: var(--accent-1-fill);
-  color: var(--sheet-white);
-}
-
 .action:focus-visible {
   outline: 2px solid var(--accent-1);
   outline-offset: 2px;
-}
-.accent .action:focus-visible {
-  outline-color: var(--sheet-white);
 }

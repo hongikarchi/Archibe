@@ -194,7 +194,7 @@ export default function AssessmentPage() {
         <PageLogoHeader padding="0 0 6px" marginBottom={8} />
 
         <div className={styles.resultBody}>
-          {/* Same look as the profile's pentagon sheet (DESIGN.md §8.14). */}
+          {/* Type name and pentagon on an accent card (DESIGN.md §8.14). */}
           <section className={styles.resultCard}>
             <h1 className={styles.typeTitle}>{title}</h1>
             <p className={styles.typeSub}>{[trait, result.type_code].filter(Boolean).join(', ')}</p>

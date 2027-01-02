@@ -259,7 +259,6 @@ export default function ProfileHero({
     <div style={{ maxWidth: 480, margin: '0 auto 12px' }}>
       <ProfileArch
         typeCode={personality?.type_code}
-        hint={canOpen ? t(vector ? 'profilePersonality.openHint' : 'profilePersonality.takeHint') : undefined}
         onOpen={canOpen ? () => setSheetOpen(true) : undefined}
       />
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>

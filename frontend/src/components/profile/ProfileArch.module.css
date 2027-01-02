@@ -7,30 +7,16 @@
   border-radius: var(--radius-lg);
 }
 
-/* Covers the scene; the hint sits on the ground strip. Scene colors are not
- * themed (§1.5), so the ink is fixed. */
+/* Covers the scene. */
 .open {
-  --band-ink: #0B0C0E;
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
   width: 100%;
-  padding: 0 12px 8px;
+  padding: 0;
   border: 0;
   border-radius: inherit;
   background: transparent;
-  color: var(--band-ink);
-  font-family: inherit;
-  font-size: var(--fs-caption);
   cursor: pointer;
-}
-
-@media (hover: hover) {
-  .open:hover span {
-    text-decoration: underline;
-  }
 }
 
 .open:focus-visible {

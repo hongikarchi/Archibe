@@ -19,8 +19,6 @@ Not applied. Spec: `docs/VNEXT_REBUILD_PLAN.md`, `docs/vnext/PROJECTION_SPEC.md`
 - **covers_by_type:** always exactly 5 keys, missing slot = JSON null; no default cover →
   `is_publishable = false`.
 - Tag tables + architects rebuilt in the same release cycle.
-- Pre-release: available only as MOCK in `vnext_preview.building_images` on the
-  `dev-ksangjo` branch (`engine = 'mock_preview'`).
 
 ## 2026-12-29 — data: main pictures of 1,662 buildings without an outside photograph (no schema change)
 

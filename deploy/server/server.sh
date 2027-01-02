@@ -1,30 +1,23 @@
 #!/usr/bin/env bash
 # Runs on the server as root; archi.sh sends the commands there ("./archi.sh server COMMAND"). Every one may be repeated.
 #
-# Part of `up`            setup                Docker, swap, Redis, the tools image
-#                         databases            logins, both databases (empty), grants. Neither asks Neon for anything
-# Before the switch       secrets              is everything there that was pasted into Secrets Manager? Names only
-# (all of these read      reader               can the Neon login read everything?
-# the live Neon)          pictures-where       where profile photos are now
-#                         buildings            copy archi_data, compare every row (about: RUN.md)
-#                         people               stops the API; copies user_data, compares, changes photo addresses, copies photos
-# The switch              people, then: open   from now on nothing overwrites the two databases
-#                         start | stop         the API; start empties Redis and waits for a healthy answer
-#                         photos               copy what is new, then compare every byte
-#                         release              undo of open: the next copy may overwrite what people wrote
-# Way back after it       back-buildings       copy archi_data to Neon as archi_data_back
-#                         back-people          stops the API; copies user_data to user_data_back, and the photos
-# The API                 api IMAGE            start this image, or go back to the running one if it is not healthy
+# Part of `up`            setup                Docker, swap, Redis
+#                         databases            logins, both databases (empty), grants
+# The API                 secrets              is everything there that was pasted into Secrets Manager? Names only. Once it was,
+#                                              the API no longer starts with a needed value missing
+#                         api IMAGE            start this image, or go back to the running one if it is not healthy
 #                         api-back             the previous image
+#                         start | stop         start empties Redis and waits for a healthy answer
 #                         migrate plan|apply IMAGE   the database changes that this image brings. apply comes from archi.sh,
 #                                              which takes a snapshot first
 #                         log                  its last lines
+# The site                site-settings        the public values that its build needs
 set -euo pipefail
 export AWS_DEFAULT_REGION=ap-northeast-2 DOCKER_CONFIG=/run/archi/docker HOME=/root
 umask 077
 here=$(cd "$(dirname "$0")" && pwd)
 code=$(cd "$here/../.." && pwd)
-mkdir -p /run/archi /var/archi/work /var/log/archi   # /run is memory: nothing in it is left after a restart
+mkdir -p /run/archi /var/archi /var/log/archi   # /run is memory: nothing in it is left after a restart
 LOG_LIMIT=(--log-opt max-size=10m --log-opt max-file=5)
 
 die() { echo "STOPPED: $*"; exit 1; }
@@ -50,105 +43,17 @@ setup() {
     patiently docker pull -q public.ecr.aws/docker/library/redis:7-alpine >/dev/null
     docker inspect redis >/dev/null 2>&1 || docker run -d --name redis --network archi --restart unless-stopped "${LOG_LIMIT[@]}" \
         public.ecr.aws/docker/library/redis:7-alpine redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru --save '' >/dev/null
-    patiently docker build -q -t aws-move-tools -f "$code/backend/aws-move/tools.Dockerfile" "$here" >/dev/null
     echo "ready: $(docker --version), $(free -m | awk '/^Swap/ {print $2}') MB swap, $(df -h --output=avail / | tail -1 | tr -d ' ') free"
 }
 
-prepare_settings() { needs DATABASE; settings move /run/archi/move.env; }
-tool() {   # one of the scripts, in the tools container. The settings go in as a file, never on a command line
-    docker run --rm --network archi -v "$code/backend/aws-move:/aws-move:ro" -v "$here:/server:ro" \
-        -v "$code/backend/trial-init.sql:/trial-init.sql:ro" -v "$here/../neon-reader.sql:/neon-reader.sql:ro" \
-        -v /var/archi/work:/work -v /run/archi/move.env:/settings.env:ro \
-        aws-move-tools python3 "$1" --env /settings.env --allow-remote "${@:2}"
-}
-copied() { tool db_copy.py --from "$1" --to "$2"; tool db_compare.py --from "$1" --to "$2" "${@:3}"; }
-old_pictures() { sed -n 's/^OLD_PICTURES=//p' /run/archi/move.env; }
-
-secrets() { settings check; }
-reader() { prepare_settings; tool /server/look.py reader; }
-pictures_where() { prepare_settings; tool /server/look.py pictures; }
 databases() {
     needs DATABASE
-    settings databases /run/archi/move.env
-    tool /server/databases.py prepare
-    tool /server/databases.py leave
+    settings databases /run/archi/databases.env
+    patiently docker build -q -t archi-tools -f "$here/tools.Dockerfile" "$here" >/dev/null
+    docker run --rm --network archi --env-file /run/archi/databases.env -v "$here:/server:ro" \
+        -v "$code/backend/trial-init.sql:/trial-init.sql:ro" archi-tools python3 /server/databases.py
 }
-buildings() {
-    rm -f /var/archi/buildings.done
-    prepare_settings
-    tool /server/databases.py match archi_data
-    tool /server/databases.py enter
-    copied SOURCE:archi_data TARGET:archi_data --neighbours
-    tool /server/databases.py leave
-    touch /var/archi/buildings.done
-    echo 'archi_data: copied, every row the same'
-}
-people() {
-    rm -f /var/archi/people.done
-    needs PICTURES
-    prepare_settings
-    stop
-    tool /server/databases.py match user_data
-    copied SOURCE:user_data TARGET:user_data
-    tool avatar_urls.py --on TARGET:user_data --old "$(old_pictures)" --new "$PICTURES" --apply
-    tool photos.py --from SOURCE --to TARGET copy
-    tool db_roles.py --side TARGET
-    touch /var/archi/people.done
-    echo 'user_data: copied, every row the same; photos copied. The API is stopped'
-}
-photos() {
-    prepare_settings
-    tool photos.py --from SOURCE --to TARGET copy
-    tool photos.py --from SOURCE --to TARGET verify
-}
-open() {
-    local other
-    for other in buildings people; do [ -f /var/archi/$other.done ] || die "the last '$other' did not end well: ./archi.sh server $other"; done
-    needs DATABASE SITE PICTURES
-    settings check
-    settings api /run/archi/api.env strict
-    exists api || die 'there is no API yet: ./archi.sh deploy-api'
-    other=$(comm -23 <(sort /run/archi/api.env) <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' api | sort) | sed 's/=.*//' | xargs)
-    [ -z "$other" ] || die "the API was started before these settings changed: $other. ./archi.sh deploy-api, then people and open again"
-    prepare_settings
-    tool /server/databases.py enter
-    tool db_copy.py --to TARGET:archi_data --open
-    tool /server/databases.py leave
-    tool db_copy.py --to TARGET:user_data --open
-    touch /var/archi/live
-    echo 'both databases are live: db_copy.py refuses to overwrite them'
-}
-release() {
-    prepare_settings
-    tool /server/databases.py enter
-    tool /server/databases.py release
-    tool /server/databases.py leave
-    rm -f /var/archi/live
-}
-
-owner_known() { grep -q '^SOURCE_DB_ADMIN=' /run/archi/move.env || die 'the secret archi/neon-owner is needed: see RUN.md, "Way back"'; }
-back_buildings() {
-    prepare_settings
-    owner_known
-    tool db_init.py back
-    tool /server/databases.py enter
-    copied TARGET:archi_data SOURCE:archi_data_back
-    tool /server/databases.py leave
-    tool photos.py --from TARGET --to SOURCE copy
-}
-back_people() {
-    needs PICTURES
-    prepare_settings
-    owner_known
-    stop
-    copied TARGET:user_data SOURCE:user_data_back
-    tool avatar_urls.py --on SOURCE:user_data_back --old "$PICTURES" --new "$(old_pictures)" --apply
-    tool photos.py --from TARGET --to SOURCE copy
-    tool db_roles.py --side SOURCE --suffix _back
-    tool db_copy.py --to SOURCE:archi_data_back --open
-    tool db_copy.py --to SOURCE:user_data_back --open
-    echo 'Neon has everything in user_data_back and archi_data_back. The API here is stopped'
-}
+secrets() { settings check; touch /var/archi/live; }
 
 exists() { docker inspect "$1" >/dev/null 2>&1; }
 healthy() {   # answers under the public name, and reaches both databases
@@ -169,7 +74,7 @@ healthy() {   # answers under the public name, and reaches both databases
 start() {
     needs SITE
     exists api || die 'there is no API yet: ./archi.sh deploy-api'
-    docker exec redis redis-cli flushall >/dev/null   # it may hold what was true before the last copy
+    docker exec redis redis-cli flushall >/dev/null   # it may hold what the databases no longer do
     docker start api >/dev/null
     healthy
 }
@@ -215,8 +120,7 @@ site_settings() { settings site; }
 
 command=${1-}
 case $command in
-setup | secrets | reader | pictures-where | databases | buildings | people | open | start | stop | photos | release) ;;
-back-buildings | back-people | api | api-back | migrate | log | site-settings) ;;
+setup | databases | secrets | api | api-back | start | stop | migrate | log | site-settings) ;;
 *) die "unknown command '$command'" ;;
 esac
 exec 9>/run/archi/lock

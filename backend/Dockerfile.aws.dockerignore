@@ -11,10 +11,8 @@ tools
 conftest.py
 pytest.ini
 requirements-dev.txt
-railway.toml
 Dockerfile*
 compose*.yml
 *.md
 trial-*
-aws-move
 aws-image

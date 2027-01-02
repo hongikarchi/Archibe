@@ -20,7 +20,7 @@ from apps.admin_dashboard.testing import make_operator_client
 
 LIST_URL = '/api/v1/admin/dashboard/services/'
 NOTE_URL = '/api/v1/admin/dashboard/services/{}/note/'
-SLUGS = ['aws', 'vercel', 'neon', 'cloudflare', 'openai', 'gemini', 'huggingface', 'github']
+SLUGS = ['aws', 'cloudflare', 'openai', 'gemini', 'huggingface', 'github']
 
 FAKE_OPENAI = 'sk-admin-FAKEOPENAIKEY1234'
 FAKE_CF_TOKEN = 'cf-FAKETOKEN-abcdef987654'
@@ -121,12 +121,12 @@ def _assert_no_fakes(text):
 @pytest.mark.django_db
 class TestPermissionMatrix:
 
-    @pytest.mark.parametrize('method,url', [('get', LIST_URL), ('patch', NOTE_URL.format('neon'))])
+    @pytest.mark.parametrize('method,url', [('get', LIST_URL), ('patch', NOTE_URL.format('gemini'))])
     def test_anonymous_401(self, api_client, net, method, url):
         assert getattr(api_client, method)(url, {'login_note': 'x'}, format='json').status_code == 401
 
     @pytest.mark.parametrize('variant', sorted(DENIED_VARIANTS))
-    @pytest.mark.parametrize('method,url', [('get', LIST_URL), ('patch', NOTE_URL.format('neon'))])
+    @pytest.mark.parametrize('method,url', [('get', LIST_URL), ('patch', NOTE_URL.format('gemini'))])
     def test_denied_variants_403(self, settings, net, variant, method, url):
         client, _ = make_operator_client(settings, **DENIED_VARIANTS[variant])
         assert getattr(client, method)(url, {'login_note': 'x'}, format='json').status_code == 403
@@ -136,15 +136,15 @@ class TestPermissionMatrix:
 
     def test_admin_200(self, admin_client, net):
         assert admin_client.get(LIST_URL).status_code == 200
-        assert admin_client.patch(NOTE_URL.format('neon'), {'login_note': 'a'}, format='json').status_code == 200
+        assert admin_client.patch(NOTE_URL.format('gemini'), {'login_note': 'a'}, format='json').status_code == 200
 
     def test_methods_not_allowed(self, admin_client, net):
         assert admin_client.post(LIST_URL, {}, format='json').status_code == 405
         assert admin_client.patch(LIST_URL, {}, format='json').status_code == 405
-        assert admin_client.get(NOTE_URL.format('neon')).status_code == 405
-        assert admin_client.put(NOTE_URL.format('neon'), {'login_note': 'x'}, format='json').status_code == 405
-        assert admin_client.post(NOTE_URL.format('neon'), {'login_note': 'x'}, format='json').status_code == 405
-        assert admin_client.delete(NOTE_URL.format('neon')).status_code == 405
+        assert admin_client.get(NOTE_URL.format('gemini')).status_code == 405
+        assert admin_client.put(NOTE_URL.format('gemini'), {'login_note': 'x'}, format='json').status_code == 405
+        assert admin_client.post(NOTE_URL.format('gemini'), {'login_note': 'x'}, format='json').status_code == 405
+        assert admin_client.delete(NOTE_URL.format('gemini')).status_code == 405
 
     def test_throttle_class_wired(self):
         from apps.admin_dashboard.permissions import IsAdminOperator
@@ -172,16 +172,13 @@ class TestServicesList:
         svc = _by_slug(body)
         assert svc['cloudflare']['name'] == 'Cloudflare R2'
         assert svc['aws']['status']['indicator'] == 'none'
-        assert svc['vercel']['status'] == {
+        assert svc['github']['status'] == {
             'indicator': 'none', 'description': 'All Systems Operational',
-            'source': 'https://www.vercel-status.com',
+            'source': 'https://www.githubstatus.com',
         }
-        assert svc['neon']['status']['indicator'] == 'unknown'
-        assert svc['neon']['status']['description'] == 'status page only'
-        assert svc['neon']['status']['source'] == 'https://neonstatus.com'
         assert svc['gemini']['status']['indicator'] == 'none'
         # link-only providers: usage null; usage-capable but no creds: configured false
-        for slug in ('aws', 'vercel', 'neon', 'gemini', 'huggingface', 'github'):
+        for slug in ('aws', 'gemini', 'huggingface', 'github'):
             assert svc[slug]['usage'] is None
         for slug in ('openai', 'cloudflare'):
             assert svc[slug]['usage'] == {'configured': False, 'items': [], 'cost': None, 'error': None}
@@ -239,7 +236,7 @@ class TestServicesList:
         svc = _by_slug(resp.json())
         assert svc['github']['status']['indicator'] == 'unknown'
         assert svc['github']['status']['source'] == 'https://www.githubstatus.com'
-        assert svc['vercel']['status']['indicator'] == 'none'
+        assert svc['huggingface']['status']['indicator'] == 'none'
         assert svc['aws']['status']['indicator'] == 'none'
 
     @pytest.mark.parametrize('slug,needle', [
@@ -248,7 +245,6 @@ class TestServicesList:
         ('huggingface', 'status.huggingface.co'),
         ('cloudflare', 'www.cloudflarestatus.com'),
         ('openai', 'status.openai.com'),
-        ('vercel', 'www.vercel-status.com'),
     ])
     def test_each_status_fetcher_degrades_alone(self, admin_client, net, slug, needle):
         net.set(needle, requests.Timeout())
@@ -270,7 +266,7 @@ class TestServicesList:
         real = providers._fetch_one
 
         def flaky(provider):
-            if provider['slug'] == 'neon':
+            if provider['slug'] == 'gemini':
                 raise RuntimeError('boom')
             return real(provider)
 
@@ -278,7 +274,7 @@ class TestServicesList:
             resp = admin_client.get(LIST_URL)
         assert resp.status_code == 200
         svc = _by_slug(resp.json())
-        assert svc['neon']['status']['indicator'] == 'unknown'
+        assert svc['gemini']['status']['indicator'] == 'unknown'
         assert svc['github']['status']['indicator'] == 'none'
 
     def test_overall_timeout_degrades_unfinished_providers(self, admin_client, net, creds):
@@ -717,48 +713,48 @@ class TestProviderNote:
         assert AdminAuditLog.objects.count() == 0
 
     def test_too_long_400(self, admin_client, net):
-        resp = admin_client.patch(NOTE_URL.format('neon'), {'login_note': 'x' * 201}, format='json')
+        resp = admin_client.patch(NOTE_URL.format('gemini'), {'login_note': 'x' * 201}, format='json')
         assert resp.status_code == 400
         assert ProviderNote.objects.count() == 0
         assert AdminAuditLog.objects.count() == 0
 
     def test_exactly_200_ok_after_strip(self, admin_client, net):
-        resp = admin_client.patch(NOTE_URL.format('neon'), {'login_note': '  ' + 'x' * 200 + '  '}, format='json')
+        resp = admin_client.patch(NOTE_URL.format('gemini'), {'login_note': '  ' + 'x' * 200 + '  '}, format='json')
         assert resp.status_code == 200
         assert len(resp.json()['login_note']) == 200
 
     @pytest.mark.parametrize('body', [{}, {'login_note': None}, {'login_note': 5}, {'login_note': ['a']}])
     def test_missing_or_non_string_400(self, admin_client, net, body):
-        assert admin_client.patch(NOTE_URL.format('neon'), body, format='json').status_code == 400
+        assert admin_client.patch(NOTE_URL.format('gemini'), body, format='json').status_code == 400
 
     def test_upsert_audit_and_next_get_sees_note(self, admin_client, net):
         admin_client.get(LIST_URL)  # primes the 10-min cache
         calls_before = len(net.calls)
 
-        r1 = admin_client.patch(NOTE_URL.format('vercel'), {'login_note': '  team@acme.com  '}, format='json')
+        r1 = admin_client.patch(NOTE_URL.format('huggingface'), {'login_note': '  team@acme.com  '}, format='json')
         assert r1.status_code == 200
         body = r1.json()
-        assert body['slug'] == 'vercel' and body['login_note'] == 'team@acme.com' and body['updated_at']
+        assert body['slug'] == 'huggingface' and body['login_note'] == 'team@acme.com' and body['updated_at']
 
         seen = _by_slug(admin_client.get(LIST_URL).json())
-        assert seen['vercel']['account']['note'] == 'team@acme.com'
+        assert seen['huggingface']['account']['note'] == 'team@acme.com'
         assert seen['github']['account']['note'] == ''
         assert len(net.calls) == calls_before  # no refresh needed: note merged after cache
 
-        r2 = admin_client.patch(NOTE_URL.format('vercel'), {'login_note': 'new@acme.com'}, format='json')
+        r2 = admin_client.patch(NOTE_URL.format('huggingface'), {'login_note': 'new@acme.com'}, format='json')
         assert r2.status_code == 200
-        assert ProviderNote.objects.filter(provider='vercel').count() == 1
-        assert _by_slug(admin_client.get(LIST_URL).json())['vercel']['account']['note'] == 'new@acme.com'
+        assert ProviderNote.objects.filter(provider='huggingface').count() == 1
+        assert _by_slug(admin_client.get(LIST_URL).json())['huggingface']['account']['note'] == 'new@acme.com'
 
         rows = list(AdminAuditLog.objects.filter(action='provider_note.update').order_by('id'))
         assert len(rows) == 2
-        assert rows[0].target_type == 'provider' and rows[0].target_id == 'vercel'
+        assert rows[0].target_type == 'provider' and rows[0].target_id == 'huggingface'
         assert rows[0].payload == {'old': _logged(''), 'new': _logged('team@acme.com')}
         assert rows[1].payload == {'old': _logged('team@acme.com'), 'new': _logged('new@acme.com')}
         assert 'acme' not in json.dumps([r.payload for r in rows])
         assert rows[0].actor.email == 'admin@example.com'
 
-        note = ProviderNote.objects.get(provider='vercel')
+        note = ProviderNote.objects.get(provider='huggingface')
         assert note.updated_by.email == 'admin@example.com'
 
     def test_clearing_note(self, admin_client, net):
@@ -768,7 +764,11 @@ class TestProviderNote:
         last = AdminAuditLog.objects.filter(action='provider_note.update').order_by('-id').first()
         assert last.payload == {'old': _logged('abc'), 'new': _logged('')}
 
+    def test_note_of_a_removed_service_is_ignored(self, admin_client, net):
+        ProviderNote.objects.create(provider='gone', login_note='old')
+        assert [s['slug'] for s in admin_client.get(LIST_URL).json()['services']] == SLUGS
+
     def test_note_survives_refresh(self, admin_client, net):
-        admin_client.patch(NOTE_URL.format('neon'), {'login_note': 'n'}, format='json')
+        admin_client.patch(NOTE_URL.format('gemini'), {'login_note': 'n'}, format='json')
         body = admin_client.get(LIST_URL + '?refresh=1').json()
-        assert _by_slug(body)['neon']['account']['note'] == 'n'
+        assert _by_slug(body)['gemini']['account']['note'] == 'n'

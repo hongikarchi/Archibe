@@ -75,8 +75,7 @@ def main() -> int:
         p = ROOT / f
         print(f"  [{'have' if p.exists() else 'rebuild'}] {Path(f).name}")
 
-    print("=== Neon (read-only reachability) ===")
-    neon = None
+    print("=== database (read-only reachability) ===")
     if (ROOT / ".env").exists() and "psycopg2" not in missing_dep:
         try:
             sys.path.insert(0, str(ROOT))
@@ -86,11 +85,9 @@ def main() -> int:
             cur.execute("SELECT count(*) FROM canonical_v2_buildings")
             n = cur.fetchone()[0]
             con.close()
-            neon = True
             print(f"  [OK  ] connected — canonical_v2_buildings has {n} rows")
-        except Exception as e:
-            neon = False
-            print(f"  [MISS] {str(e)[:80]}")
+        except (Exception, SystemExit) as e:
+            print(f"  [MISS] {str(e)[:250]}")
     else:
         print("  [skip] need .env + psycopg2 first")
 

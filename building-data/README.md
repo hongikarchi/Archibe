@@ -9,7 +9,8 @@ swipe-based architecture recommendation app. This folder is the data pipeline; t
 Crawls architecture-publication sites, enriches each building with LLM-derived
 descriptive and visual metadata, consolidates four sources into one canonical
 record per building, embeds it as a vector, and loads it into PostgreSQL (pgvector).
-The live database is on AWS; Neon is for development. Pictures are shown from the source sites.
+The live database is on AWS; development uses one on your own computer (`docs/runbooks/local-setup.md` at the
+repository root). Pictures are shown from the source sites.
 
 The database's worth is judged by a single question:
 

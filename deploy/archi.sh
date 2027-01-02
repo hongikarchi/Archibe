@@ -3,10 +3,10 @@
 #   ./archi.sh check                                 may this account do all we need? Run it first
 #   ./archi.sh status
 #   ./archi.sh up   network|data|server|web|all      all = everything, with empty databases, up to a site that
-#                                                    answers. Never asks Neon for anything. `up network nat`: see RUN.md
-#   ./archi.sh up   builder                          lets GitHub bring the API's image to AWS (RUN.md, section 8)
+#                                                    answers. `up network nat`: see RUN.md
+#   ./archi.sh up   builder                          lets GitHub bring the API's image to AWS (RUN.md, section 6)
 #   ./archi.sh down network|data|server|web|builder  the undo: deletes the stack
-#   ./archi.sh protect                               from here on `down` needs a longer answer. Before the first real copy
+#   ./archi.sh protect                               from here on `down` needs a longer answer. Before the first real data
 #   ./archi.sh server COMMAND                        the commands listed in server/server.sh
 #   ./archi.sh server migrate plan|apply [COMMIT]    the database changes that are due; apply asks, takes a snapshot, then makes them
 #   ./archi.sh deploy-api  [back | COMMIT]           without COMMIT: origin/main, as GitHub has it now
@@ -278,7 +278,7 @@ down() {
         phrase="delete archi-$part and everything in it"
         echo 'THIS STACK IS IN USE. People lose the site, and in the data stack everything they made. Only a last snapshot of the database is kept.'
     fi
-    if [ "$part" = web ]; then echo 'Making it again gives other addresses: the Google console and the redirect would have to follow.'; fi
+    if [ "$part" = web ]; then echo 'Making it again gives other addresses: the Google console would have to follow.'; fi
     read -r -p "To go on, type: $phrase
 > " answer
     [ "$answer" = "$phrase" ] || die 'not deleted'
@@ -321,7 +321,7 @@ on_server() {   # a command of server/server.sh. Its secrets stay there; what it
     bucket=$(output server ToolsBucket)
     version=$(git rev-parse HEAD)   # only what is committed runs there
     aws s3api head-object --bucket "$bucket" --key "$version.tgz" >/dev/null 2>&1 ||
-        git -C .. archive --format=tgz "$version" backend/aws-move backend/trial-init.sql deploy/server deploy/neon-reader.sql |
+        git -C .. archive --format=tgz "$version" backend/trial-init.sql deploy/server |
         aws s3 cp - "s3://$bucket/$version.tgz" --only-show-errors
     until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$id" --query 'InstanceInformationList[0].PingStatus' --output text)" = Online ]; do
         waited=$((waited + 1))
@@ -354,17 +354,7 @@ on_server() {   # a command of server/server.sh. Its secrets stay there; what it
     [ "$result" = Success ] || die "'$1' on the server: $result"
 }
 
-server() {
-    local answer
-    case $1 in
-    buildings | people | open) protected data || protect ;;
-    release)
-        read -r -p 'What people wrote on AWS since the switch can be overwritten after this. Type: release
-> ' answer
-        [ "$answer" = release ] || die 'nothing was done' ;;
-    esac
-    if [ "$1" = migrate ]; then migrate "${@:2}"; else on_server "$@"; fi
-}
+server() { if [ "$1" = migrate ]; then migrate "${@:2}"; else on_server "$@"; fi; }
 
 migrate() {   # plan|apply, commit
     local commit image plan answer snapshot
@@ -481,7 +471,7 @@ deploy_site() {
             cd "$WORKDIR/frontend"
             npm ci --no-audit --no-fund --loglevel=error
             # shellcheck disable=SC2086
-            env $public VITE_API_BASE_URL=/api/v1 VERCEL_GIT_COMMIT_SHA="$commit" npm run build
+            env $public VITE_API_BASE_URL=/api/v1 BUILD_COMMIT="$commit" npm run build
         ) | tail -5
         cd "$WORKDIR/frontend/dist"
         for kind in $(find assets -type f | sed 's/.*\.//' | sort -u); do   # these names change with their content

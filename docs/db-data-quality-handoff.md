@@ -313,8 +313,8 @@ remaining target count is 0, then COMMIT (otherwise ROLLBACK) → ③ verify**. 
 are from 2026-10-16; if a preview differs a lot, stop and tell Make Web.
 
 ### 8-1. Before starting
-- Back up prod: branch copy of `production` in Neon (or confirm the point-in-time restore window).
-- Connect as the writer (`neondb_owner`). S1 and S2 run in any SQL client; S3 loads a CSV with
+- Back up prod (AWS): an RDS snapshot, or confirm the point-in-time restore window.
+- Connect as the writer (`make_db_loader`); who may write to prod, and when: `building-data/AGENTS.md`. S1 and S2 run in any SQL client; S3 loads a CSV with
   psql `\copy` (any other loading method works).
 
 ### 8-2. Per script
@@ -333,7 +333,7 @@ table rebuild drops the column. Adding it to the loader first also keeps handoff
 1. Confirm the Architizer URL rewrite applied to prod on 2026-10-16 is also in the c27 artifact.
 2. Refresh the schema snapshot (`tools/neon_schema_snapshot.py`) and add a `docs/schema/CHANGELOG.md` entry (row counts, new column).
 3. Update `HANDOFF_ARCHIBE_DB.md` §5 (add `material_group`) and §7 (C7 Architizer caveat).
-4. Reset the `dev-ksangjo` branch from prod and send the new dev credentials.
+4. Make a new `archi_data.dump` from prod for the local development databases (`docs/runbooks/local-setup.md` §4).
 5. Tell Make Web it is done — Make Web then removes its temporary mappings and switches to exact matching.
 
 ---

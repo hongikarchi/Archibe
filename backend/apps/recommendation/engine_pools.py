@@ -38,7 +38,7 @@ def _random_pool(target):
     Python, return.
 
     PERF-3 caching: the full ID list is cached for _RANDOM_POOL_TTL seconds.
-    Cache miss = SQL fetch (~1 s on Singapore Neon); hit = ~5 ms in-process
+    Cache miss = SQL fetch of the whole list; hit = ~5 ms in-process
     sample. Make-DB ownership rule still holds (read-only access only).
 
     Multi-worker: each worker has an independent in-process cache. Initial

@@ -1,11 +1,10 @@
 """Turn the secrets into settings files that only root can read. Prints names, never values.
 
-    settings.py check               what is missing in what was pasted, or is still a Railway reference
-    settings.py api FILE [strict]   settings of the API container: Railway's, with those of AWS on top. What Railway's text
+    settings.py check               what is missing in what was pasted, or is still a reference such as ${{x.y}}
+    settings.py api FILE [strict]   settings of the API container: the pasted ones, with those of AWS on top. What the pasted text
                                     lacks is named and left out; "strict" stops instead
     settings.py migrate FILE        the same with the login that owns the tables
-    settings.py databases FILE      settings of backend/aws-move for making the empty databases. They do not lead to Neon
-    settings.py move FILE           settings of backend/aws-move for the copy: Neon and R2 as the source
+    settings.py databases FILE      the admin's login and the passwords of the others, for databases.py
     settings.py site                the two values that every visitor's browser gets anyway
     settings.py mask DIR            stdin to stdout, with every secret of DIR/*.env blotted out
 
@@ -22,12 +21,10 @@ import sys
 
 REGION = 'ap-northeast-2'
 S3 = f'https://s3.{REGION}.amazonaws.com'
-# What the code cannot do without in production, and what the move reads from Railway's settings.
+# What the code cannot do without in production.
 NEEDED = ['DJANGO_SECRET_KEY', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'LLM_PROVIDER', 'GEMINI_API_KEY', 'OPENAI_API_KEY', 'HF_TOKEN']
-NEEDED_TO_MOVE = ['DB_HOST', 'DB_NAME', 'BUILDINGS_DB_HOST', 'BUILDINGS_DB_NAME', 'R2_ENDPOINT_URL', 'R2_ACCESS_KEY_ID',
-                  'R2_SECRET_ACCESS_KEY', 'R2_AVATAR_BUCKET', 'AVATAR_PUBLIC_BASE_URL']
 # Read by the code too, but it runs without them: with a default, or with one feature off.
-OPTIONAL = ['ADMIN_EMAILS', 'R2_WORKS_BUCKET', 'WORKS_PUBLIC_BASE_URL', 'OPENAI_TEXT_MODEL', 'OPENAI_REASONING_EFFORT',
+OPTIONAL = ['ADMIN_EMAILS', 'OPENAI_TEXT_MODEL', 'OPENAI_REASONING_EFFORT',
             'GEMINI_TEXT_MODEL', 'GEMINI_TEXT_MODEL_FALLBACK', 'GEMINI_IMAGE_MODEL',
             'TYPESAFE_API_KEY', 'JEV_MODEL', 'JEV_TIMEOUT_SECONDS', 'PREWARM_ENABLED', 'PERF_TIMING_ENABLED', 'MESSAGING_ENABLED',
             'FOLLOW_ENABLED',
@@ -49,24 +46,21 @@ def secret(name, missing_ok=False):
     sys.exit(f'STOPPED: the secret archi/{name} cannot be read: {got.stderr.strip().splitlines()[-1]}')
 
 
-def password(name, missing_ok=False):
+def password(name):
     """A secret that is one bare password."""
-    value = secret(name, missing_ok)
-    if value is None:
-        return None
-    value = value.strip()
+    value = secret(name).strip()
     if not value or len(value.split()) > 1 or value.startswith('{'):
         sys.exit(f'STOPPED: archi/{name} must hold the password and nothing else (tab "Plaintext")')
     return value
 
 
 def parse(text):
-    """Railway's Raw Editor text, or the same as JSON, as {name: value}. Problems are told by name or line number only."""
+    """NAME=value lines, or the same as JSON, as {name: value}. Problems are told by name or line number only."""
     if text.lstrip('\ufeff \t\r\n').startswith('{'):
         try:
             return {k: v if isinstance(v, str) else json.dumps(v) for k, v in json.loads(text.lstrip('\ufeff')).items()}
         except ValueError:
-            sys.exit('STOPPED: archi/railway-env starts like JSON but is none. Paste the text of the ENV tab again')
+            sys.exit('STOPPED: archi/railway-env starts like JSON but is none. Paste the whole text again')
     found, bad = {}, []
     for number, line in enumerate(text.lstrip('\ufeff').replace('\r', '\n' if '\n' not in text else '').split('\n'), 1):
         line = line.strip()
@@ -104,20 +98,14 @@ def is_open(value):
     return '${{' in value
 
 
-def neon_login(which=''):
-    """Who reads Neon: archi_move_reader, or without its secret the owner. Sessions are read-only either way (common.pg_env)."""
-    reader = password(f'neon-reader{which}', missing_ok=True)
-    return ('archi_move_reader', reader) if reader else ('neondb_owner', password(f'neon-owner{which}'))
-
-
 def lacking(env, names):
     return ([f'{n}: missing' for n in names if not env.get(n)]
-            + [f'{n}: still a Railway reference, paste its value instead' for n in names if is_open(env.get(n, ''))]
+            + [f'{n}: still a reference, paste its value instead' for n in names if is_open(env.get(n, ''))]
             + [f'{n}: shorter than 50 characters, the API does not start with it' for n in names
                if n == 'DJANGO_SECRET_KEY' and 0 < len(env.get(n, '')) < 50 and not is_open(env[n])])
 
 
-def railway(names, strict=True):
+def pasted(names, strict=True):
     text = secret('railway-env', missing_ok=not strict)
     if text is None:
         print('there is no secret archi/railway-env yet (or the server may not read it)')
@@ -129,18 +117,9 @@ def railway(names, strict=True):
         if wrong:
             print('the API starts without these, for a trial only. In archi/railway-env\n    ' + '\n    '.join(wrong))
         return {n: v for n, v in env.items() if not any(w.startswith(f'{n}: ') for w in wrong)}
-    for name, expected in (('DB_NAME', 'user_data'), ('BUILDINGS_DB_NAME', 'archi_data')):
-        if name in names and env.get(name) and env[name] != expected:
-            wrong.append(f'{name}: is not {expected}, which every script here expects')
     if wrong:
         sys.exit('STOPPED: in archi/railway-env\n    ' + '\n    '.join(wrong))
     return env
-
-
-def direct(host):
-    """Neon's pooled address ends its first part in -pooler. pg_dump and session settings need the direct one."""
-    first, _, rest = host.partition('.')
-    return f"{first[:-len('-pooler')] if first.endswith('-pooler') else first}.{rest}"
 
 
 def write(path, settings):
@@ -153,30 +132,21 @@ def write(path, settings):
 
 
 def check():
-    env = railway(NEEDED + NEEDED_TO_MOVE)
+    env = pasted(NEEDED)
     print('archi/railway-env: everything that is needed is there')
     for name in OPTIONAL:
         if is_open(env.get(name, '')):
-            sys.exit(f'STOPPED: in archi/railway-env\n    {name}: still a Railway reference, paste its value instead')
+            sys.exit(f'STOPPED: in archi/railway-env\n    {name}: still a reference, paste its value instead')
     unset = [n for n in OPTIONAL if n not in env]
-    print(f"not there: {', '.join(unset) or 'nothing'}\n"
-          '    That is right if they are not on the Variables page of Railway either. Sealed ones are on that page but not in the '
-          'Raw Editor: add those.')
-    for name, login in (('DB_USER', 'make_web_app'), ('BUILDINGS_DB_USER', 'make_web')):
-        if env.get(name) != login:
-            print(f'note: {name} is not {login}. Only the way back after the switch expects that name on Neon')
-    two = direct(env['DB_HOST']) != direct(env['BUILDINGS_DB_HOST'])
-    if two:
-        print('The two databases are on two Neon servers: neon-reader.sql is needed on both, and two secrets.')
-    for which in ('', '-buildings') if two else ('',):
-        print(f'Neon is read as {neon_login(which)[0]}{which and ", archi_data"}: its password is there')
+    print(f"not there: {', '.join(unset) or 'nothing'}. Those have a default, or one feature stays off")
 
 
 def api_settings(strict):
-    env = {n: v for n, v in railway(NEEDED, strict == 'strict').items() if not n.startswith('RAILWAY_')}
+    # The text came from the previous hosting: its own RAILWAY_ names, and references to them, stay out
+    env = {n: v for n, v in pasted(NEEDED, strict == 'strict').items() if not n.startswith('RAILWAY_')}
     if 'DJANGO_SECRET_KEY' not in env:
         env['DJANGO_SECRET_KEY'] = secrets.token_urlsafe(50)
-        print('DJANGO_SECRET_KEY: a random one until Railway\'s is there')
+        print('DJANGO_SECRET_KEY: a random one until the real one is there')
     key = json.loads(secret('app-bucket-key'))
     env.update({
         'DB_HOST': os.environ['DATABASE'], 'DB_PORT': '5432', 'DB_NAME': 'user_data', 'DB_USER': 'make_web_app',
@@ -194,8 +164,8 @@ def api_settings(strict):
     })
     for name in [n for n, v in env.items() if is_open(v)]:
         if strict and name in OPTIONAL:
-            sys.exit(f'STOPPED: in archi/railway-env\n    {name}: still a Railway reference, paste its value instead')
-        print(f'left out, a Railway reference: {name}')
+            sys.exit(f'STOPPED: in archi/railway-env\n    {name}: still a reference, paste its value instead')
+        print(f'left out, a reference: {name}')
         del env[name]
     return env
 
@@ -208,53 +178,13 @@ def migrate(path):
     write(path, {**api_settings('strict'), 'DB_USER': 'archi_admin', 'DB_PASSWORD': password('db-admin')})
 
 
-def target():
-    admin = password('db-admin')
-    return {
-        'TARGET_DB_HOST': os.environ['DATABASE'], 'TARGET_DB_PORT': '5432', 'TARGET_DB_SSLMODE': 'require',
-        'TARGET_DB_READER': 'archi_admin', 'TARGET_DB_READER_PASSWORD': admin,
-        'TARGET_DB_ADMIN': 'archi_admin', 'TARGET_DB_ADMIN_PASSWORD': admin,
-        'TARGET_DB_LOGIN_PASSWORD_MAKE_WEB_APP': password('make-web-app'), 'TARGET_DB_LOGIN_PASSWORD_MAKE_WEB': password('make-web'),
-        'TARGET_DB_LOGIN_PASSWORD_MAKE_DB_LOADER': password('make-db-loader'),
-    }
-
-
 def databases(path):
-    nowhere = {'SOURCE_DB_HOST': 'neon.invalid', 'SOURCE_DB_PORT': '1', 'SOURCE_FILES_URL': 'http://r2.invalid', 'TARGET_FILES_URL': S3}
-    write(path, {**nowhere, **target()})
-
-
-def move(path):
-    env = railway(NEEDED_TO_MOVE)
-    key = json.loads(secret('app-bucket-key'))
-    buckets = [(env[n], os.environ[to]) for n, to in (('R2_AVATAR_BUCKET', 'AVATARS'), ('R2_WORKS_BUCKET', 'WORKS')) if env.get(n)]
-    login, login_password = neon_login()
-    settings = {
-        **target(),
-        'SOURCE_DB_HOST': direct(env['DB_HOST']), 'SOURCE_DB_PORT': env.get('DB_PORT') or '5432', 'SOURCE_DB_SSLMODE': 'require',
-        'SOURCE_DB_READER': login, 'SOURCE_DB_READER_PASSWORD': login_password,
-        # The app's own R2 key. Only the way back writes with it.
-        'SOURCE_FILES_URL': env['R2_ENDPOINT_URL'], 'SOURCE_FILES_PROVIDER': 'Cloudflare', 'SOURCE_FILES_REGION': 'auto',
-        'SOURCE_FILES_KEY': env['R2_ACCESS_KEY_ID'], 'SOURCE_FILES_SECRET': env['R2_SECRET_ACCESS_KEY'],
-        'SOURCE_FILES_BUCKETS': ','.join(a for a, _ in buckets),
-        'TARGET_FILES_URL': S3, 'TARGET_FILES_PROVIDER': 'AWS', 'TARGET_FILES_REGION': REGION,
-        'TARGET_FILES_KEY': key['id'], 'TARGET_FILES_SECRET': key['secret'],
-        'TARGET_FILES_BUCKETS': ','.join(b for _, b in buckets),
-        'OLD_PICTURES': env['AVATAR_PUBLIC_BASE_URL'].rstrip('/'),
-    }
-    buildings = direct(env['BUILDINGS_DB_HOST'])
-    two = buildings != settings['SOURCE_DB_HOST']
-    if two:
-        settings['SOURCE_DB_HOST_ARCHI_DATA'] = buildings
-        settings['SOURCE_DB_READER_ARCHI_DATA'], settings['SOURCE_DB_READER_PASSWORD_ARCHI_DATA'] = neon_login('-buildings')
-    owner = password('neon-owner', missing_ok=True)   # needed for the way back after the switch
-    if owner:
-        settings.update({'SOURCE_DB_ADMIN': 'neondb_owner', 'SOURCE_DB_ADMIN_PASSWORD': owner,
-                         'SOURCE_DB_LOGIN_PASSWORD_MAKE_WEB_APP': env.get('DB_PASSWORD', ''),
-                         'SOURCE_DB_LOGIN_PASSWORD_MAKE_WEB': env.get('BUILDINGS_DB_PASSWORD', '')})
-        if two:
-            settings['SOURCE_DB_ADMIN_PASSWORD_ARCHI_DATA'] = password('neon-owner-buildings')
-    write(path, settings)
+    write(path, {
+        'PGHOST': os.environ['DATABASE'], 'PGPORT': '5432', 'PGSSLMODE': 'require',
+        'PGUSER': 'archi_admin', 'PGPASSWORD': password('db-admin'),
+        'PASSWORD_MAKE_WEB_APP': password('make-web-app'), 'PASSWORD_MAKE_WEB': password('make-web'),
+        'PASSWORD_MAKE_DB_LOADER': password('make-db-loader'),
+    })
 
 
 def mask(folder):
@@ -272,7 +202,7 @@ def mask(folder):
 if __name__ == '__main__':
     what, *rest = sys.argv[1:]
     if what == 'site':
-        env = railway(['GOOGLE_CLIENT_ID', 'KAKAO_CLIENT_ID'], strict=False)
+        env = pasted(['GOOGLE_CLIENT_ID', 'KAKAO_CLIENT_ID'], strict=False)
         print(f"VITE_GOOGLE_CLIENT_ID={env.get('GOOGLE_CLIENT_ID', '')}\nVITE_KAKAO_REST_KEY={env.get('KAKAO_CLIENT_ID', '')}")
     else:
-        {'check': check, 'api': api, 'migrate': migrate, 'databases': databases, 'move': move, 'mask': mask}[what](*rest)
+        {'check': check, 'api': api, 'migrate': migrate, 'databases': databases, 'mask': mask}[what](*rest)

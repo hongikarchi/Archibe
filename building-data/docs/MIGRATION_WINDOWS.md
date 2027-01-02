@@ -29,8 +29,8 @@ full context; read the latest job card. Everything here is cross-platform (tools
 7. **Verify** — `python tools/verify_env.py`. It reports deps / secrets / data / database
    reachability and prints READY or the exact blockers.
 
-> Note: the database (live on AWS since 2026-12-26, Neon for development) and R2 are cloud. The same `.env` connects from any machine — the "real"
-> state lives in the cloud DB, not the laptop. Local `data/` is mostly cache/build.
+> Note: the live database (AWS since 2026-12-26) and R2 are cloud; the "real" state lives there, not on the laptop.
+> Development uses a local database: `docs/runbooks/local-setup.md` at the repository root. Local `data/` is mostly cache/build.
 > Auto-memory (`~/.claude/projects/.../memory/`) is machine-local and won't transfer,
 > but the repo's job cards capture the durable state.
 
@@ -46,12 +46,12 @@ full context; read the latest job card. Everything here is cross-platform (tools
   p=0.45) — discarded, but the "improve text fields" lever is NOT closed.
 - ③ **cover audit: ~53% of covers non-representative.** The one real pre-launch win.
 - Steps 3-4 (junk sweep, filter labels): low-yield / already-good — deferred.
-- **Neon was never written. Reversible throughout.**
+- **The live database was never written. Reversible throughout.**
 
 ## Next — DONE (cover re-picks applied)
 
 The 164-cover deliverable was re-reviewed (273 pairs, stronger judge + human review app)
-and **145 `display_cover_url` swaps were applied to Neon on 2026-07-06** (user-gated,
+and **145 `display_cover_url` swaps were applied to the live database on 2026-07-06** (user-gated,
 QC PASS, reversal sidecar kept). The result was baked into the artifact
 **`completeness_c27_cover2026q3`**, which is the current production release and the
 loader's `DEFAULT_INPUT`. Job card: `.claude/ops/jobs/20260705_cover_repick_rereview.md`.

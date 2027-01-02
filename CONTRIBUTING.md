@@ -182,7 +182,7 @@ with **Django's built-in psycopg pool** (`OPTIONS['pool']`).
   that touched the buildings DB paid a fresh TLS connect (measured ~37 ms
   in-region, ~600 ms from Korea locally), 1-4x on the swipe/session hot path.
 - **Config (`settings.py` `_apply_db_pooling`):** per alias
-  `OPTIONS['pool'] = {min_size: 1, max_size: 8, timeout: 10}` and
+  `OPTIONS['pool'] = {min_size: 1, max_size: 12, timeout: 10}` and
   `CONN_MAX_AGE = 0` (Django raises `ImproperlyConfigured` for a pool with a
   non-zero `CONN_MAX_AGE`; the pool replaces persistent connections).
   `CONN_HEALTH_CHECKS = True` becomes `ConnectionPool.check_connection` on each
@@ -190,17 +190,16 @@ with **Django's built-in psycopg pool** (`OPTIONS['pool']`).
 - **Ops rollback without a code change:** set `DB_POOL_ENABLED=false` in the
   production settings (`docs/runbooks/deploy.md` §7) -> both aliases fall back to PERF-CONN-1 persistent connections
   (`CONN_MAX_AGE = 600`, no pool).
-- **Capacity:** Neon `max_connections = 901`. One pool per alias per gunicorn
-  worker: 3 workers x `max_size` 8 x 2 aliases = **<= 48** connections per replica
-  (math also in `backend/railway.toml`). Re-check before raising
-  workers/`DB_POOL_MAX_SIZE`/replicas. A checkout waits up to `timeout` seconds
+- **Capacity:** production sets `DB_POOL_MAX_SIZE=6`: at most 36 connections. The
+  arithmetic is in `backend/gunicorn.conf.py`; do it again before raising
+  workers/`DB_POOL_MAX_SIZE`/servers. A checkout waits up to `timeout` seconds
   for a free pooled connection, then raises `PoolTimeout` (surfaces as a Django
   `OperationalError`).
-- **Keep `BUILDINGS_DB_HOST` on the DIRECT endpoint, not the Neon pooler.** The
-  Neon pooler (PgBouncer, transaction mode) was tried 2026-07 and reverted
+- **Point `BUILDINGS_DB_HOST` at the database itself, never at a pooler.** One
+  (PgBouncer, transaction mode) was tried 2026-07 and reverted
   2026-07-16 because tail latency got worse, and the
   `hnsw.iterative_scan=strict_order` libpq startup option (`settings.py`,
-  PERF-SWIPE-1) requires a direct endpoint. The option is passed as the psycopg
+  PERF-SWIPE-1) requires a direct connection. The option is passed as the psycopg
   conninfo `options` key, so every physical pool connection carries it.
 - **Thread hygiene rule (stricter with a pool):** any thread you spawn that
   touches the DB (either alias) MUST call `django.db.connections.close_all()` in

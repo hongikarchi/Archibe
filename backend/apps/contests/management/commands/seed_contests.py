@@ -6,7 +6,7 @@ data before any production import path exists
 (docs/decisions/2026-10-09-contest-real-data.md §4-5).
 
 Safety:
-  - Refuses to run unless settings.DEBUG is True (Railway runs DEBUG=False).
+  - Refuses to run unless settings.DEBUG is True (production runs DEBUG=False).
   - Writes only to the 'default' DB alias. Never touches 'buildings'.
   - Idempotent: update_or_create keyed on (listing_source='seed', title).
   - --clean deletes ONLY listing_source='seed' rows.
@@ -172,7 +172,7 @@ class Command(BaseCommand):
         if not settings.DEBUG:
             self.stderr.write(self.style.ERROR(
                 'seed_contests refuses to run unless settings.DEBUG is True '
-                '(Railway prod runs DEBUG=False). Aborting.'
+                '(production runs DEBUG=False). Aborting.'
             ))
             raise CommandError('seed_contests: DEBUG is False -- refusing to seed.')
 

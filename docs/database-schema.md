@@ -3,8 +3,8 @@
 Owned by **Make DB** (`building-data/`). Django reads via raw SQL only —
 **never ORM, never migrate**.
 
-**Live since 2026-12-26:** AWS (RDS); Neon is for development only. The writer role
-there is `make_db_loader`, on the Neon development branches `neondb_owner`.
+**Live since 2026-12-26:** AWS (RDS); for development PostgreSQL in Docker
+(`docs/runbooks/local-setup.md` §4). The writer role is `make_db_loader` in both.
 
 **Status as of 2026-05-24** (production was on Neon then): the DB was renamed `neondb` → `archi_data`
 on the production branch (`<prod-endpoint>`). Two tables remain on the
@@ -96,9 +96,9 @@ serves every `ORDER BY embedding <=> ... LIMIT k` query. Make Web sets
 option (`DATABASES['buildings']['OPTIONS']['options']`, pgvector >= 0.8; zero extra
 round trips), so filtered top-k queries (`is_publishable`, `NOT IN (exposed)`) keep
 scanning until `LIMIT` rows are found instead of stopping at `hnsw.ef_search`
-(40) candidates. **Caveat:** switching `BUILDINGS_DB_HOST` to the Neon pooler
-endpoint (PgBouncer transaction mode) may reject or ignore the `options` startup
-parameter (connection failures, or the scan silently off) -- keep the direct endpoint.
+(40) candidates. **Caveat:** a pooler in transaction mode (PgBouncer) in front of
+`BUILDINGS_DB_HOST` may reject or ignore the `options` startup
+parameter (connection failures, or the scan silently off) -- connect to the database itself.
 
 ## Image resolution semantics
 

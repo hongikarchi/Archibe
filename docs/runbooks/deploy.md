@@ -31,7 +31,7 @@ Then `develop` takes up `main`'s history: **section 5**. Without it the next rel
 
 ## 3. Release
 
-In `deploy/`, from Git Bash or [a Mac](../../deploy/RUN.md#7-from-a-mac). Everything is built from `origin/main`; each command prints the commit it uses and may be repeated.
+In `deploy/`, from Git Bash or [a Mac](../../deploy/RUN.md#5-from-a-mac). Everything is built from `origin/main`; each command prints the commit it uses and may be repeated.
 Times were measured on 2027-01-02.
 
 | # | Command | Good when | min | Live site |
@@ -64,7 +64,7 @@ after 5 seconds of waiting for a busy table; that migration is then undone, and 
 | only adds: table, nullable column, index | migrate, then the API (steps 3, 4) |
 | removes or renames a column or table that the old code uses | the API first: step 4, then step 3 |
 | does both | split it into two releases |
-| `RunPython`, `RunSQL`, a new constraint, NOT NULL | read it and rehearse it on made-up data (`backend/aws-image/compose.yml`, with `SEED_TAG` for the old tables) |
+| `RunPython`, `RunSQL`, a new constraint, NOT NULL | read it and rehearse it on made-up data (`backend/aws-image/compose.yml`, with `SEED_TAG` for the old tables; `REHEARSAL` is an export of commit `341fa35`, which still has the scripts that make the data) |
 
 The review of the seven that wait for the first release on AWS: [2026-12-first-aws-release.md](../research/2026-12-first-aws-release.md).
 

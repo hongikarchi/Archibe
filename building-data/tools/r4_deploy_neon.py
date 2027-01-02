@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R4 Neon deploy — Txn A (DDL) + the composable axis backfill (Txn B body).
+"""R4 deploy — Txn A (DDL) + the composable axis backfill (Txn B body).
 
 Two-transaction design (single mega-txn rejected: ALTER TABLE holds ACCESS
 EXCLUSIVE until commit, which would stall every make_web read for the whole
@@ -18,8 +18,8 @@ backfill + tag rebuild):
       QC, single COMMIT — DML only, MVCC, readers never blocked).
 
   --dry-run: A+B simulated in ONE transaction then ROLLBACK. WARNING: holds
-  the DDL locks for the whole rehearsal — prefer a Neon branch for a full
-  rehearsal, or run at a quiet hour.
+  the DDL locks for the whole rehearsal — prefer the local database
+  for a full rehearsal, or run at a quiet hour.
 """
 from __future__ import annotations
 

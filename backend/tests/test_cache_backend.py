@@ -65,7 +65,7 @@ class TestLocMemBranch:
 class TestRedisBranch:
     """REDIS_URL set -> django_redis.cache.RedisCache with expected config."""
 
-    _FAKE_URL = 'redis://redis.railway.internal:6379'
+    _FAKE_URL = 'redis://redis.internal:6379'
 
     def test_redis_url_returns_django_redis_backend(self):
         caches = _build_caches_dict(self._FAKE_URL)
@@ -162,7 +162,7 @@ class TestAsyncPrefetchSafetyGuard:
         _check_async_prefetch_safety(
             debug=False,
             async_prefetch_enabled=True,
-            redis_url='redis://redis.railway.internal:6379',
+            redis_url='redis://redis.internal:6379',
         )
 
     def test_no_error_in_debug_mode_without_redis(self):

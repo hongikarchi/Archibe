@@ -1,7 +1,7 @@
 """
 Management command: send_contest_deadline_reminders (FULL-CONTEST-NOTIF-1)
 
-Daily job (Railway cron 00:00 UTC = 09:00 KST). For every published contest whose
+Daily job, meant for 00:00 UTC = 09:00 KST; nothing starts it yet (#489). For every published contest whose
 target deadline is still in the future, notify the users who marked it
 "interested" (ContestInterest) at D-7 and D-1.
 

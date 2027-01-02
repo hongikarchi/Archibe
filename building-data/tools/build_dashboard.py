@@ -203,7 +203,7 @@ def collect_pipeline() -> dict[str, Any]:
 
     upload_block: dict[str, Any] = {
         "name": "Upload",
-        "stage": "Stage 5 (Neon)",
+        "stage": "Stage 5 (database)",
         "status": upload_status,
         "table": NEON_TABLE,
         "row_count": upload_count,
@@ -505,7 +505,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <body>
 <header>
   <h1>make_db &mdash; pipeline dashboard</h1>
-  <div class="sub">crawl &rarr; enrich + analyze &rarr; canonical &rarr; upload (Neon + R2)
+  <div class="sub">crawl &rarr; enrich + analyze &rarr; canonical &rarr; load (PostgreSQL)
     &nbsp;&middot;&nbsp; generated <span class="mono" id="gen-ts"></span></div>
 </header>
 <main>
@@ -670,7 +670,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       el(
         "div",
         "empty",
-        "Neon unreachable &mdash; " + esc(db.error || "no connection") +
+        "database unreachable &mdash; " + esc(db.error || "no connection") +
           '<br><span class="detail">audit verdict: ' +
           esc(db.audit_verdict || "") +
           " &middot; report: <code>" +

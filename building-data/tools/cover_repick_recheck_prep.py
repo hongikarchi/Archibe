@@ -89,13 +89,14 @@ def read_env_file(path: Path) -> dict[str, str]:
 
 # --------------------------------------------------------------------- meta
 def fetch_meta() -> int:
-    import psycopg2
+    from tools.canonical_v2_neon_loader import open_database
 
     rows = load_confirmed()
     ids = [r["canonical_bld_id"] for r in rows]
     env = read_env_file(ROOT / ".env.make-web")
-    conn = psycopg2.connect(
+    conn = open_database(
         host=env["BUILDINGS_DB_HOST"],
+        port=env.get("BUILDINGS_DB_PORT", "5432"),
         dbname=env["BUILDINGS_DB_NAME"],
         user=env["BUILDINGS_DB_USER"],
         password=env["BUILDINGS_DB_PASSWORD"],

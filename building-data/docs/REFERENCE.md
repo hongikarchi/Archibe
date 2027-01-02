@@ -2,7 +2,8 @@
 
 Schema, vocabularies, pipeline architecture, tools, and runbooks. Operating
 rules are in `AGENTS.md`; pipeline + DB state in `docs/dashboard.html`. The live
-database `archi_data` is on AWS since 2026-12-26; Neon is for development.
+database `archi_data` is on AWS since 2026-12-26; development uses a local one
+(`docs/runbooks/local-setup.md` at the repository root).
 
 ## 1. Pipeline architecture
 

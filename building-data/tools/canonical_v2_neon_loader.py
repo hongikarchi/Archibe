@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create and load the fresh canonical_v2_buildings Neon table.
+"""Create and load the canonical_v2_buildings table.
 
 This tool intentionally lives under tools/, not upload/. Project guardrails
 forbid modifying or running upload/*.py in Codex ops sessions.
@@ -7,7 +7,7 @@ forbid modifying or running upload/*.py in Codex ops sessions.
 Safe modes:
   --emit-sql          print schema SQL only
   --check-env         report whether required DB env is present, no connection
-  --inspect-table     read-only count/schema summary from Neon
+  --inspect-table     read-only count/schema summary
   --dry-run-upsert    open DB transaction, create/upsert, then ROLLBACK
 
 Live-write modes require --confirm-db-write:
@@ -26,6 +26,7 @@ from typing import Any
 import psycopg2
 import psycopg2.extras
 from dotenv import load_dotenv
+from psycopg2.extensions import make_dsn, parse_dsn
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -314,14 +315,25 @@ def _env_report() -> dict[str, Any]:
     }
 
 
+def open_database(dsn: str | None = None, **settings: Any):
+    """psycopg2.connect for every tool in building-data/. Refuses Neon, which the project no longer uses."""
+    hosts = parse_dsn(make_dsn(dsn, **settings)).get("host") or os.environ.get("PGHOST", "")
+    if any(host.strip().rstrip(".").lower().endswith(".neon.tech") for host in hosts.split(",")):
+        raise SystemExit(
+            "refused, nothing was connected: this database address is on Neon (*.neon.tech), which the project "
+            "no longer uses. Develop on the database on your own computer: docs/runbooks/local-setup.md"
+        )
+    return psycopg2.connect(dsn, **settings)
+
+
 def _connect():
     report = _env_report()
     if report["has_database_url"]:
-        return psycopg2.connect(os.environ[report["database_url_key"]])
+        return open_database(os.environ[report["database_url_key"]])
     if report["missing_discrete_keys"]:
         missing = ", ".join(report["missing_discrete_keys"])
         raise SystemExit(f"missing DB env keys: {missing}; set DATABASE_URL or DB_* keys")
-    return psycopg2.connect(
+    return open_database(
         host=os.environ["DB_HOST"],
         port=int(os.environ["DB_PORT"]),
         user=os.environ["DB_USER"],

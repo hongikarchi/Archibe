@@ -9,7 +9,7 @@ Why this exists
 ---------------
 AnalysisSession.like_vectors was changed to store only {id, round} (~20 B/entry)
 instead of {embedding: [384 floats], round} (~3 kB/entry) so that every swipe
-no longer reads and writes an O(n) growing float payload over the remote Neon
+no longer reads and writes an O(n) growing float payload over the DB
 connection.  Embeddings are pre-computed and immutable, so they can be fetched
 on demand from the Django cache (Redis in prod / LocMem local) or, on cache miss,
 batch-fetched from the buildings DB.

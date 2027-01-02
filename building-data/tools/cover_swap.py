@@ -271,12 +271,12 @@ def save(path: Path, rows: list[dict]) -> None:
 
 
 def connect(dsn_env: str):
-    import psycopg2
+    from canonical_v2_neon_loader import open_database
 
     dsn = os.environ.get(dsn_env)
     if not dsn:
         raise SystemExit(f"environment variable {dsn_env} is empty")
-    return psycopg2.connect(dsn)
+    return open_database(dsn)
 
 
 def main(argv: list[str] | None = None) -> int:

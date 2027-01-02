@@ -9,6 +9,8 @@ import { useGoogleLogin } from '@react-oauth/google'
 import type { CSSProperties } from 'react'
 import type { UseGoogleLoginOptionsAuthCodeFlow } from '@react-oauth/google'
 import { useTranslation } from '../i18n/index.ts'
+import { inAppBrowser } from '../utils/inAppBrowser.ts'
+import OpenInBrowser from './OpenInBrowser.tsx'
 
 function Spinner() {
   return (
@@ -65,6 +67,9 @@ export default function GoogleLoginButton({ onSuccess, onError, onNonOAuthError,
     onError,
     onNonOAuthError,
   })
+
+  const inApp = inAppBrowser(navigator.userAgent)
+  if (inApp) return <OpenInBrowser inApp={inApp} />
 
   const baseStyle: CSSProperties = {
     minHeight: 46,

@@ -949,6 +949,21 @@ export const locales = {
       submit:      '시작하기',
       failed:      '프로필을 저장하지 못했어요. 다시 시도해주세요.',
     },
+    inApp: {
+      body:       '이 앱 안에서는 구글 로그인을 할 수 없어요. 사파리나 크롬에서 열면 로그인할 수 있어요.',
+      bodyLinking: '이 앱 안에서는 구글 계정을 연결할 수 없어요. 사파리나 크롬에서 열고, 지금 쓰는 방법으로 먼저 로그인한 다음 연결해 주세요.',
+      open:       '브라우저로 열기',
+      copy:       '링크 복사',
+      copied:     '복사했어요',
+      copyFailed: '주소를 길게 눌러 복사해 주세요.',
+      address:    '이 페이지 주소',
+      menu: {
+        meta:         '열리지 않으면 오른쪽 위 ⋯ 메뉴에서 ‘외부 브라우저에서 열기’를 눌러 주세요.',
+        kakaoAndroid: '열리지 않으면 ⋮ 메뉴에서 ‘다른 브라우저로 열기’를 눌러 주세요.',
+        kakaoIos:     '열리지 않으면 공유 버튼을 누르고 ‘Safari로 열기’를 선택해 주세요.',
+        x:            '복사한 링크를 사파리 주소창에 붙여 넣어 주세요. 화면의 공유 버튼에서 사파리를 골라도 돼요.',
+      },
+    },
     login: {
       tagline: '스와이프로 찾는 나의 건축 취향',
       google:  'Google로 계속하기',
@@ -2226,6 +2241,21 @@ export const locales = {
       roleAria:    'Select your objective',
       submit:      'Get started',
       failed:      'Could not save your profile. Please try again.',
+    },
+    inApp: {
+      body:       'Google sign-in does not work inside this app. Open this page in Safari or Chrome to sign in.',
+      bodyLinking: 'You cannot connect Google inside this app. Open this page in Safari or Chrome, sign in the way you do now, then connect Google.',
+      open:       'Open in browser',
+      copy:       'Copy link',
+      copied:     'Copied',
+      copyFailed: 'Press and hold the address to copy it.',
+      address:    'Address of this page',
+      menu: {
+        meta:         'If nothing opens, tap ⋯ at the top right and choose “Open in external browser”.',
+        kakaoAndroid: 'If nothing opens, tap the ⋮ menu and choose “Open in other browser”.',
+        kakaoIos:     'If nothing opens, tap the share button and choose “Open in Safari”.',
+        x:            'Paste the copied link into Safari. You can also pick Safari from the share button on this screen.',
+      },
     },
     login: {
       tagline: 'Find your architectural taste by swiping',

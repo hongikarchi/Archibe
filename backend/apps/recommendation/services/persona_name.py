@@ -141,25 +141,31 @@ def decide_persona_name(facts_rows, arch):
     }
 
 
+def fetch_name_rows(ids):
+    """{id: (atmosphere, typology_primary, material_visual)} of the publishable ones. Raises."""
+    if not ids:
+        return {}
+    with connections['buildings'].cursor() as cur:
+        cur.execute(
+            """
+            SELECT canonical_bld_id, atmosphere, typology_primary, material_visual
+            FROM canonical_v2_buildings
+            WHERE canonical_bld_id = ANY(%s)
+              AND is_publishable = true
+            """,
+            [list(ids)],
+        )
+        return {row[0]: row[1:] for row in cur.fetchall()}
+
+
 def persona_name_for(liked_ids, arch):
     """The name of one board. Never fails: without building rows it is still a name."""
     ids = list(dict.fromkeys(liked_ids_of(liked_ids)))
     rows = []
-    if ids:
-        try:
-            with connections['buildings'].cursor() as cur:
-                cur.execute(
-                    """
-                    SELECT atmosphere, typology_primary, material_visual
-                    FROM canonical_v2_buildings
-                    WHERE canonical_bld_id = ANY(%s)
-                      AND is_publishable = true
-                    """,
-                    [ids],
-                )
-                rows = cur.fetchall()
-        except Exception:
-            logger.exception('Persona name: building tags not read')
+    try:
+        rows = fetch_name_rows(ids).values()
+    except Exception:
+        logger.exception('Persona name: building tags not read')
     return decide_persona_name(rows, arch)
 
 

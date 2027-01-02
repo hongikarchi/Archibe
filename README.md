@@ -33,13 +33,14 @@ their handle on the first feature branch.
 
 Then set up your environment — **Windows and macOS are both supported; use the
 `make` targets, which pick the right Python per OS** (on Windows `python3` is a
-Store stub that runs nothing). Step-by-step, including Neon child-branch rules,
+Store stub that runs nothing). Step-by-step, including the local database,
 `.env` fields and the local-migrate / local-test commands:
 [`docs/runbooks/local-setup.md`](docs/runbooks/local-setup.md).
 
 ```bash
-cp backend/.env.example backend/.env     # fill in DB / LLM keys from the admin
+cp backend/.env.example backend/.env     # LLM keys from the admin; the DB values fit
 cp frontend/.env.example frontend/.env
+make db                                  # PostgreSQL in Docker
 make setup                               # deps + migrate + superuser + npm install
 make dev                                 # backend http://localhost:8001 + frontend http://localhost:5174
 ```

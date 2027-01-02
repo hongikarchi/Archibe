@@ -1,4 +1,4 @@
--- Local trial only (compose.joined-local.yml). Runs once, on an empty server.
+-- Local only: the development database (compose.dev.yml) and the trial (compose.joined-local.yml). Runs once, on an empty server.
 -- One instance, two databases, one login per job: docs/research/2026-12-aws-move/all-on-aws.md, section 3.
 
 -- Stand-in for Amazon RDS: its admin is not a superuser, but may create roles and databases.

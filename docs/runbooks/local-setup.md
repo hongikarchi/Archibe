@@ -2,7 +2,7 @@
 
 **Audience**: a new collaborator or agent setting up this repo. Both operating systems are supported; every command below goes through `make`, which picks the right Python for your OS (the Windows `python3` is a Microsoft Store stub that prints "Python" and runs nothing — the Makefile detects and avoids it).
 
-Prerequisites: git, GitHub CLI (`gh auth login`), Node 20, Python 3.12 (3.11 works locally; CI and prod use 3.12 per `backend/.python-version`), `make` (macOS: Xcode CLT; Windows: Git Bash + `make` from Chocolatey/Scoop, or run the commands inside WSL).
+Prerequisites: git, GitHub CLI (`gh auth login`), Node 20, Python 3.12 (3.11 works locally; CI and prod use 3.12 per `backend/.python-version`), `make` (macOS: Xcode CLT; Windows: Git Bash + `winget install ezwinports.make`), Docker Desktop (running; on Windows with its default WSL 2 engine).
 
 ---
 
@@ -23,41 +23,56 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Fill `backend/.env` from the values the admin gives you. Rules:
-- `DB_*` must point at a **Neon child branch** of `production`, never at the production endpoint (its hostname contains `broad-hat`). The admin provisions one with `neonctl branches create --name local-dev-N --parent production --project-id holy-pond-45504245`. The app DB (`user_data`) and the buildings DB (`archi_data`) may live on different child branches; copy both host values as given.
-- `DB_USER=make_web_app` (runtime role, no DDL). `BUILDINGS_DB_USER=make_web` (SELECT-only). Never put `neondb_owner` in `.env`.
-- Admin dashboard: with `DJANGO_DEBUG=True` and a non-production `DB_HOST`, any logged-in user gets admin access locally — no `ADMIN_EMAILS` / `grant_admin` needed. Production keeps the full gate (`backend/apps/admin_dashboard/permissions.py`).
-- `REDIS_URL` empty locally (LocMemCache fallback). LLM keys optional until you touch search/report code.
-- `frontend/.env`: `VITE_API_BASE_URL=http://localhost:8001`, `VITE_GOOGLE_CLIENT_ID`, and `VITE_DEV_LOGIN_SECRET` matching the backend `DEV_LOGIN_SECRET` (dev-login button only renders in `import.meta.env.DEV`).
+The database values in `backend/.env` already fit the database on your own computer (§4); leave them. Rules for the rest:
+- `DB_*` and `BUILDINGS_DB_*` never point at the live database.
+- Admin dashboard: with `DJANGO_DEBUG=True` and a non-production `DB_HOST`, any logged-in user gets admin access locally, without `ADMIN_EMAILS` / `grant_admin`. Production keeps the full gate (`backend/apps/admin_dashboard/permissions.py`).
+- `REDIS_URL` empty locally (LocMemCache fallback). LLM keys, from the admin, are optional until you touch search/report code.
+- `frontend/.env`: `VITE_API_BASE_URL=http://localhost:8001`, `VITE_GOOGLE_CLIENT_ID`, and `VITE_DEV_LOGIN_SECRET` matching the backend `DEV_LOGIN_SECRET` (any string you make up; the dev-login button only renders in `import.meta.env.DEV`).
 
 ## 3. Install dependencies and run
 
-```bash
-make setup        # backend venv deps + migrate (needs owner creds for DDL, see §4) + superuser + npm install
-make dev          # backend :8001 + frontend :5174 together (fails loudly if a port is already bound)
-make backend      # backend only
-make frontend     # frontend only
-```
-
-Windows note: create the venv as `backend/.venv` so the Makefile finds `.venv/Scripts/python.exe`:
+Create the venv as `backend/.venv`, where the Makefile looks for it:
 
 ```bash
-cd backend && py -3.12 -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt
+(cd backend && py -3.12 -m venv .venv)         # Windows
+(cd backend && python3.12 -m venv .venv)       # macOS
 ```
 
-macOS: `cd backend && python3.12 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`.
-
-## 4. Keep your local DB schema current
-
-Git moves migration *files*; your local DB schema only changes when you migrate. Nothing auto-migrates (local or prod). After every `tools/git-sync-develop.sh` that brought migrations:
+Then, on both:
 
 ```bash
-make migrate-local        # prompts for the neondb_owner password (read -s; never written anywhere); DDL hits your child branch only
+make db           # start the database; the first time it downloads the image and makes both databases
+make setup        # backend deps + migrations + superuser + npm install
+make db-load FILE=~/Downloads/archi_data.dump    # real buildings; without the file: make db-sample
+make dev          # backend :8001 + frontend :5174 together (on macOS it stops when a port is taken)
 ```
 
-The target keeps `DB_HOST`/`DB_NAME` from your `.env` and injects `DB_USER=neondb_owner` inline for that one command (`settings.py` loads `.env` with `override=False`, so inline env wins). Your `.env` stays on `make_web_app`.
+`make backend` and `make frontend` start one of the two.
 
-Symptoms of a stale local schema: `column X does not exist` 500s, `app-test` "unapplied migrations" gate, orphan NOT NULL columns on `recommendation_analysissession` (local-only; fix via `neondb_owner`, never on prod — see memory `project_local_orphan_columns`).
+## 4. The development database
+
+PostgreSQL 17 with pgvector in Docker, for you alone: `backend/compose.dev.yml`. It listens on `127.0.0.1:15432` only. The data is in the Docker volume `archi-dev_data` and survives stopping, restarts and updates. All checkouts and worktrees on your computer share it.
+
+| Command | Does |
+|---|---|
+| `make db` | starts it; also after a restart of the computer |
+| `make db-stop` | stops it, the data stays |
+| `make migrate-local` | applies new migrations; needed after every `tools/git-sync-develop.sh` that brought some. Nothing migrates by itself |
+| `make db-load FILE=…` | replaces all building tables with those of the file. Accounts and swipes stay. A damaged file changes nothing |
+| `make db-sample` | replaces them with 2,400 made-up buildings (their pictures do not exist) |
+| `docker compose -f backend/compose.dev.yml down -v` | **deletes everything in it**, to begin again with `make db` |
+
+Restart the backend after `db-load` and `db-sample`: it keeps building data in memory.
+
+The logins are the ones of production, made by `backend/trial-init.sql`: the app signs in as `make_web_app` (rows only, no DDL) and reads buildings as `make_web` (SELECT only). So a plain `manage.py migrate` is refused; `make migrate-local` signs in as `trial_admin` for that one command. The password is `local` for all of them.
+
+Symptoms of an old schema: `column X does not exist` 500s, the `app-test` "unapplied migrations" gate.
+
+**The file `archi_data.dump`** holds building data only, no accounts. Ask the admin for it. It never goes into git or to a public place. The admin makes it from any database with the building tables, with `pg_dump` 17 or older:
+
+```bash
+pg_dump -Fc -Z 9 --no-owner --no-acl -d archi_data -f archi_data.dump
+```
 
 ## 5. Tests and checks
 
@@ -68,7 +83,13 @@ Symptoms of a stale local schema: `column X does not exist` 500s, `app-test` "un
 ./tools/check-frontend.sh
 ```
 
-Which database the tests use, and how to run them on a PostgreSQL on this computer: `backend/AGENTS.md` § Tests and checks. CI (`.github/workflows/ci.yml`) is the canonical gate: Python 3.12, pgvector/pg16, `makemigrations --check`, pytest, eslint, build.
+To run them on the database of §4 (in one of their own, `test_user_data`, dropped afterwards):
+
+```bash
+cd backend && TEST_ON_POSTGRES=1 DB_HOST=127.0.0.1 DB_PORT=15432 DB_NAME=user_data DB_USER=trial_admin DB_PASSWORD=local DB_SSLMODE=disable .venv/Scripts/python -m pytest -n 4
+```
+
+More on both ways: `backend/AGENTS.md` § Tests and checks. CI (`.github/workflows/ci.yml`) is the canonical gate: Python 3.12, pgvector/pg16, `makemigrations --check`, pytest, eslint, build.
 
 ## 6. Branch workflow (summary — full rules in `AGENTS.md`/`CLAUDE.md` HARD RULES and `CONTRIBUTING.md`)
 
@@ -82,7 +103,17 @@ gh pr create --base develop               # the PR template fills the checklist
 
 Never commit on `main`/`develop`; never `--force`, `--no-verify`, `rebase -i`, `reset --hard` on shared branches. If another session or person is active in the same checkout, do not switch branches under them.
 
-## 7. OS differences cheat sheet
+## 7. Switching from a Neon branch
+
+A `backend/.env` that points at a Neon child branch goes on working until you switch, and `make migrate-local` still asks for the `neondb_owner` password there. To switch:
+
+1. Install Docker Desktop and start it.
+2. In `backend/.env`, replace the twelve `DB_*` and `BUILDINGS_DB_*` lines with those of `backend/.env.example`. Keep everything else.
+3. `make db`, `make migrate-local`, `make db-load FILE=…` (or `make db-sample`), then start the app as before.
+
+Accounts, boards and swipes of the Neon branch do not come along: sign in again.
+
+## 8. OS differences cheat sheet
 
 | Topic | Windows (Git Bash) | macOS |
 |---|---|---|
@@ -90,10 +121,10 @@ Never commit on `main`/`develop`; never `--force`, `--no-verify`, `rebase -i`, `
 | Shell for `make` | Git Bash (Makefile sets `SHELL := /bin/bash`) or WSL | Terminal |
 | Git path conversion | `git show origin/develop:path` may be mangled by MSYS; prefix `MSYS_NO_PATHCONV=1` | n/a |
 | Symlinks | need Developer Mode + `git config core.symlinks true`; not relied on in this repo | native |
-| Port check in `make dev` | needs `lsof` (Git Bash lacks it → install or skip `make dev`, run `make backend` + `make frontend`) | built in |
+| Port check in `make dev` | skipped without `lsof` (Git Bash lacks it): make sure yourself that no old server runs | built in |
 | Reduced-motion | Windows "show animations" OFF makes Chromium disable smooth scroll; interaction motion ignores it by design | — |
 
-## 8. Where things are
+## 9. Where things are
 
 | Need | Location |
 |---|---|

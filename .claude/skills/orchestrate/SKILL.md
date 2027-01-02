@@ -105,7 +105,7 @@ If the workflow's `built` list shows any `backend/apps/*/migrations/` file, conf
 ```bash
 cd backend && python manage.py showmigrations 2>&1 | grep -E '\[ \]'
 ```
-No output → proceed. Any `[ ]` → run `make migrate-local` (prompts for the `neondb_owner` password — the runtime DB user has no DDL, INFRA-DB-1, so a bare `manage.py migrate` fails), then restart the backend. (Belt-and-suspenders; postmortem `190c830`.)
+No output → proceed. Any `[ ]` → run `make migrate-local` (the runtime DB user has no DDL, INFRA-DB-1, so a bare `manage.py migrate` fails), then restart the backend. (Belt-and-suspenders; postmortem `190c830`.)
 
 ### Step 4 — Commit (local only)
 Run the **`git-commit` skill** in the main session. Stages with secret exclusions, builds a caveman conventional-commit message, commits on the feature branch. Never pushes.

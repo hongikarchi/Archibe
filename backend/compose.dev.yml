@@ -1,0 +1,28 @@
+# The development database on your own computer: PostgreSQL with both databases, reachable only from this computer.
+# Use it through make: db, db-stop, migrate-local, db-load, db-sample. Guide: docs/runbooks/local-setup.md.
+# The passwords are throwaway values for 127.0.0.1. Every checkout on the computer shares this one database.
+name: archi-dev
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.2-pg17   # as in compose.aws-local.yml; for x86 and Apple silicon
+    environment:
+      POSTGRES_USER: local
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: user_data
+    ports: ['127.0.0.1:15432:5432']
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./trial-init.sql:/docker-entrypoint-initdb.d/init.sql:ro   # databases, logins and rights; runs once, on an empty volume
+    shm_size: 512m   # the vector index is built here
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, local, -d, archi_data]
+      interval: 2s
+      retries: 30
+
+  sample:   # made-up buildings, only through `make db-sample`
+    extends: {file: compose.joined-local.yml, service: loader}
+    profiles: [sample]
+
+volumes:
+  data:

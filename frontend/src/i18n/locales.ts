@@ -533,6 +533,10 @@ export const locales = {
         coral: '실험적이고 역동적인 쪽에 끌려서 산호색이 됐어요.',
         violet: '실험적이고 차분한 쪽에 끌려서 보라색이 됐어요.',
       },
+      garden: {
+        vine: '정원이 있는 곳을 자주 골라서 덩굴이 자랐어요.',
+        little: '정원도 종종 골라서 풀이 조금 돋았어요.',
+      },
       side: {
         mailbox: '집을 유난히 많이 골라서 우편함을 세웠어요.',
         easel: '전시관을 자주 골라서 그림을 놓았어요.',
@@ -1874,6 +1878,10 @@ export const locales = {
         mint: 'Drawn to the man-made and calm, so it turned mint.',
         coral: 'Drawn to the experimental and dynamic, so it turned coral.',
         violet: 'Drawn to the experimental and calm, so it turned violet.',
+      },
+      garden: {
+        vine: 'Often picks places with gardens, so vines grew all over.',
+        little: 'Picks a garden now and then, so a little grass sprouted.',
       },
       side: {
         mailbox: 'Picks homes again and again, so it put up a mailbox.',

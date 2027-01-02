@@ -3,6 +3,7 @@ import { useImageTelemetry } from '../hooks/useImageTelemetry.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { useCardSize } from '../hooks/useCardSize.ts'
 import { preloadPhoto } from '../utils/preloadPhoto.ts'
+import fb from './TasteFeedback.module.css'
 import type { SwipeCardData } from '../types/api.ts'
 
 /**
@@ -622,7 +623,7 @@ export default function SwipeCard({ card, onGalleryClose }: SwipeCardProps) {
               {card.image_title}
             </h2>
             {architects && (
-              <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, margin: '0 0 12px', fontStyle: 'italic', flexShrink: 0 }}>
+              <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, margin: '0 0 8px', fontStyle: 'italic', flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {architects}
               </p>
             )}
@@ -639,20 +640,12 @@ export default function SwipeCard({ card, onGalleryClose }: SwipeCardProps) {
             </div>
             {gallery.length > 0 && (
               <button
-                className="pressable"
+                className={`pressable ${fb.galBtn}`}
                 onPointerDown={e => e.stopPropagation()}
                 onPointerUp={e => e.stopPropagation()}
                 onClick={e => { e.stopPropagation(); openGallery() }}
-                style={{
-                  marginTop: 12, width: '100%', padding: '10px 16px', borderRadius: 'var(--radius-pill)',
-                  background: 'rgba(255,255,255,0.09)', border: '1px solid rgba(255,255,255,0.18)',
-                  color: '#fff', fontSize: 12, fontWeight: 600,
-                  cursor: 'pointer', fontFamily: 'inherit',
-                  flexShrink: 0,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                }}
               >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2"/>
                   <circle cx="8.5" cy="8.5" r="1.5"/>
                   <polyline points="21 15 16 10 5 21"/>

@@ -558,7 +558,8 @@ card-info-layout: "flex / justify-content: space-between"
 - Back face: full-bleed horizontal-scrolling gallery of sub-images.
 - `scroll-snap-type: x mandatory` for clean image-per-frame snapping.
 - Left/Right chevron arrows (32px, dark blur) as a visual affordance.
-- Bottom action: "View Gallery · N photos" pill with a 4-stop gradient backdrop.
+- Bottom action: "View N photos" (사진 N장 보기), a white pill: 50px, full width, ink
+  text (`#0B0C0E`) 16px bold, 18px icon, in every theme. Same in the chat result card.
 
 ```yaml
 flip-perspective: 1200px
@@ -612,8 +613,7 @@ Front:
 }
 ```
 
-Back (the "View Gallery · N photos" action on the gallery face follows the same
-principle):
+Back (the fade behind the photo button):
 ```css
 .back-action {
   background: linear-gradient(to top,
@@ -622,22 +622,13 @@ principle):
     rgba(0,0,0,0.18) 80%,
     transparent 100%);
 }
-/* no pill background — "View Gallery · 6 photos" is text, placed directly on the gradient */
-.back-action button {
-  background: transparent;
-  border: 0;
-  color: #fff;
-  font-weight: 600;
-}
 ```
 
 Core principles:
-- All white text on the card sits **on top of the bottom black gradient** (front
-  title/architects/info, back action label alike).
+- All white text on the card sits **on top of the bottom black gradient**.
 - No separate panel/scrim/chip background — the gradient is the only legibility
   aid.
-- Even a button, if it is text, is placed directly on the gradient with no pill
-  bg.
+- The photo button is the one filled shape on it (2027-01-02; before, plain text).
 
 ### 8.7 Board Card (Boards canonical)
 A board on the profile, and a person's board in the social list, is an **arch card**.
@@ -716,6 +707,7 @@ received, work uploaded.
   desktop too).
 - **Duration**: **3s** default (the longer-toast option is 5s).
 - **Style**: ink pill with white bold text, no border or blur.
+- While the swipe pill (§8.18) shows, the toast sits 54px higher, above it.
 
 ```yaml
 toast-position:       "bottom-center"
@@ -757,7 +749,7 @@ cards, saved reports, social cards and profile boards.
   smaller instead.
 - Colors: §1.5. The happy face (curved eyes) is only for good news about taste: taste
   found, ten likes, limit reached. The sad face slumps and is only for "analysis failed".
-- One arch per view, except lists where each card has its own.
+- One arch per view, except lists where each card has its own and the swipe pill (§8.18).
 - It moves slowly and in small steps (sway, peek, walk). With
   `prefers-reduced-motion: reduce` it stands still.
 - It is decoration for screen readers (`aria-hidden`), unless it is the only content.
@@ -792,7 +784,8 @@ found, ten likes collected, limit reached, analysing, failed):
 - `--accent-1-fill` card, `--radius-lg`, same size as the photo card; a strip of the
   darker shade as ground; the arch on it.
 - Centered Jua title (`--fs-display`) and one 16px line, both white.
-- Buttons at the bottom, 14px from the sides: white primary, plus one quieter button.
+- Buttons at the bottom, 14px from the sides: white primary right, and left of it one quieter
+  button in `rgba(255,255,255,.2)` with white text.
 - Two plain cards peek out below it, lighter shades of the same accent.
 - Eyes: happy for "taste found", "ten likes" and "limit reached", sad for "failed", open for
   "analysing".
@@ -809,7 +802,7 @@ is 16px; titles and running text sit 22px from the edge.
 |---|---|
 | **Search, first screen** | Left-aligned title (`--fs-hero`), one 16px muted line, the arch walking along the top of the input. Input: accent pill at the bottom, white text, black round send button |
 | **Chat result** | User bubble in the accent, right. Recognised words as chips, then an underlined "word is wrong" link. The arch leans in with a short speech bubble (`--color-surface-2`). Three photo cards, then the strong button |
-| **Swipe** | Progress bar under the top bar, photo card deck (§8.6) |
+| **Swipe** | Progress bar under the top bar, photo card deck (§8.6), swipe pill (§8.18) |
 | **Taste found** | Stage card with the full progress bar above it |
 | **Result cards** | Page background `--color-tint-page`. Three cards side by side, 10px apart, the next one peeking in: scene + name + description + spectrum; accent card with the pattern text; closing scene card with the save button |
 | **Report** | One scroll on `--color-tint-page`, the top bar stays in place: scene with a button that saves the picture (own report only), then white and accent sections. Name (`--fs-display`), persona arch sentence (§8.12), spectrum, pattern, buildings |
@@ -832,6 +825,23 @@ then "링크 복사" and "공유하기". On a small screen the sheet may use the
   lines are left out. Email, Instagram and website are not on the card.
 - **Back**: `--accent-1-fill`, one Jua sentence, the QR code on a white panel with the
   basic arch standing on it. The code is dark on white in every theme so cameras can read it.
+
+### 8.18 Swipe Pill
+Decided 2027-01-02. The accent button above the tab bar while swiping (`FinishReportButton`):
+"리포트 보기" on Taste, "취향 분석하기" on Discover.
+
+- **Open**: 50px high, as wide as the tab bar, white 16px bold text, 8px above the capsule.
+  The basic arch (46px, grey on dark themes) stands behind it, 28px from the left; only its
+  head and eyes show over the edge. Pages reserve 58px for the pill.
+- **Folded**: after about 2 seconds the pill shrinks to the right and disappears, and only the
+  arch stays at the bottom right. The arch moves sideways only, never up or down.
+- Pressing the arch opens the pill again; only the open pill does the action. It also opens by
+  itself once when the progress bar reaches 100%.
+- It stays open while it works ("취향 분석 중", "리포트 준비 중", spinner, full color), while it has
+  keyboard focus, and when no card is left, because it is then the only thing to do.
+- With `prefers-reduced-motion: reduce` it changes without motion.
+- Arrows in button text are only for the two buttons of a card that is swiped left or right.
+- The first-use guide ends in the same blue pill, "시작하기", without an arch.
 
 ---
 

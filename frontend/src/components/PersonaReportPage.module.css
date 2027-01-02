@@ -180,6 +180,9 @@
   font-size: var(--fs-body);
   line-height: 1.65;
 }
+/* .aiLine + … only matches while the pattern paragraph is hidden. */
+.aiLine + .description { margin-top: 12px; }
+.description + .tags { margin-top: 16px; }
 /* White chip on an accent ground, here and on the result card. */
 .whiteChip {
   padding: 3px 13px;

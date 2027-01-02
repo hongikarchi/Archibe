@@ -3,7 +3,7 @@
  * and the logged-out profile page.
  */
 import { TYPE_CODES } from '../constants/personalityTypes.ts'
-import { splitTypeName } from './pentagon.ts'
+import { splitTypeName } from './personality.ts'
 
 export interface RoleOption { value: string; label_en?: string; label_ko?: string }
 

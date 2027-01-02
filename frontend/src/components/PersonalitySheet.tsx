@@ -1,28 +1,27 @@
 import Modal from './Modal.tsx'
 import Arch from './Arch.tsx'
-import PentagonChart from './PentagonChart.tsx'
-import EmptyPentagon from './EmptyPentagon.tsx'
+import TypeBars from './TypeBars.tsx'
 import { TYPE_CODES } from '../constants/personalityTypes.ts'
 import { useTranslation } from '../i18n/index.ts'
-import { splitTypeName } from '../utils/pentagon.ts'
+import { splitTypeName } from '../utils/personality.ts'
 import { specialArchOf } from '../utils/specialArch.ts'
-import s from './PentagonSheet.module.css'
+import s from './PersonalitySheet.module.css'
 
 /*
- * PentagonSheet — the sheet the special arch band on a profile opens
+ * PersonalitySheet — the sheet the special arch band on a profile opens
  * (DESIGN.md §8.14). With `vector`: the type in words, why the arch looks like
- * this, and the pentagon. Without: "not assessed yet".
+ * this, and the type bars. Without: "not assessed yet".
  */
-interface PentagonSheetProps {
+interface PersonalitySheetProps {
   vector: number[] | null
   typeCode?: string
-  /** Viewer's own values, dashed over another person's shape. */
+  /** Viewer's own values, marked on another person's bars. */
   compare?: number[] | null
   action?: { label: string; onClick: () => void } | null
   onClose: () => void
 }
 
-export default function PentagonSheet({ vector, typeCode, compare = null, action, onClose }: PentagonSheetProps) {
+export default function PersonalitySheet({ vector, typeCode, compare = null, action, onClose }: PersonalitySheetProps) {
   const { t } = useTranslation()
   const code = typeCode && TYPE_CODES.includes(typeCode) ? typeCode : null
   const name = code
@@ -40,7 +39,7 @@ export default function PentagonSheet({ vector, typeCode, compare = null, action
       title={vector ? title : t('profilePersonality.notAssessedTitle')}
       className={s.sheet}
     >
-      {vector ? (
+      {vector && (
         <>
           <p className={s.sub}>{[trait, typeCode].filter(Boolean).join(', ')}</p>
           {code && (
@@ -56,16 +55,11 @@ export default function PentagonSheet({ vector, typeCode, compare = null, action
               </div>
             </>
           )}
-          <div className={s.chart}>
-            <PentagonChart vector={vector} compare={compare} plain />
-          </div>
-          {compare && <p className={s.legend}>{t('profilePersonality.legend')}</p>}
         </>
-      ) : (
-        <div className={s.empty}>
-          <EmptyPentagon />
-        </div>
       )}
+      <div className={s.bars}>
+        <TypeBars vector={vector} compare={compare} />
+      </div>
       {action && (
         <button type="button" className={s.action} onClick={action.onClick}>
           {action.label}

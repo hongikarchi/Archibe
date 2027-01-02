@@ -12,10 +12,10 @@ import { useCardSize } from '../hooks/useCardSize.ts'
 import { QUESTIONS } from '../constants/assessmentQuestions.ts'
 import { TYPE_CODES } from '../constants/personalityTypes.ts'
 import { useGoBack } from '../hooks/useGoBack.ts'
-import { personalityVector, splitTypeName } from '../utils/pentagon.ts'
+import { personalityVector, splitTypeName } from '../utils/personality.ts'
 import { useTranslation } from '../i18n/index.ts'
 import { submitAssessment } from '../api/personality.ts'
-import PentagonChart from '../components/PentagonChart.tsx'
+import TypeBars from '../components/TypeBars.tsx'
 import AssessmentCard from '../components/AssessmentCard.tsx'
 import SwipeDeck from '../components/SwipeDeck.tsx'
 import SwipeGestureFrame from '../components/SwipeGestureFrame.tsx'
@@ -194,11 +194,13 @@ export default function AssessmentPage() {
         <PageLogoHeader padding="0 0 6px" marginBottom={8} />
 
         <div className={styles.resultBody}>
-          {/* Type name and pentagon on an accent card (DESIGN.md §8.14). */}
+          {/* Type name and bars on an accent card (DESIGN.md §8.14). */}
           <section className={styles.resultCard}>
             <h1 className={styles.typeTitle}>{title}</h1>
             <p className={styles.typeSub}>{[trait, result.type_code].filter(Boolean).join(', ')}</p>
-            <PentagonChart vector={personalityVector(result)} />
+            <div className={styles.typeBars}>
+              <TypeBars vector={personalityVector(result)} onAccent />
+            </div>
           </section>
 
           <button

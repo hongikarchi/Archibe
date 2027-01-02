@@ -53,22 +53,12 @@ div.sheet[role='dialog'] > h2 {
   font-weight: var(--fw-bold);
 }
 
-.chart {
-  display: flex;
-  justify-content: center;
-  margin: 8px 0 12px;
+.bars {
+  margin: 22px 0 20px;
 }
 
-.legend {
-  margin: 0 0 16px;
-  text-align: center;
-  font-size: var(--fs-body);
-}
-
-.empty {
-  width: 220px;
-  height: 220px;
-  margin: 14px auto 18px;
+.bars:last-child {
+  margin-bottom: 0;
 }
 
 .action {

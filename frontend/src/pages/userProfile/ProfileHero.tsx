@@ -1,8 +1,8 @@
 import { Fragment, useState, useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import PentagonSheet from '../../components/PentagonSheet.tsx'
+import PersonalitySheet from '../../components/PersonalitySheet.tsx'
 import ProfileArch from '../../components/profile/ProfileArch.tsx'
-import { personalityVector, type Axes } from '../../utils/pentagon.ts'
+import { personalityVector, type Axes } from '../../utils/personality.ts'
 import { uploadAvatar } from '../../api/profiles.ts'
 import { useRoleText } from '../../hooks/useRoleText.ts'
 import { useTranslation } from '../../i18n/index.ts'
@@ -266,7 +266,7 @@ export default function ProfileHero({
         <div style={{ marginBottom: 12 }}>{photo}</div>
 
         {sheetOpen && (
-          <PentagonSheet
+          <PersonalitySheet
             vector={vector}
             typeCode={personality?.type_code}
             compare={compare}

@@ -25,12 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import psycopg2  # noqa: E402
 import psycopg2.extras  # noqa: E402
 from psycopg2 import sql  # noqa: E402
 from psycopg2.extensions import ISOLATION_LEVEL_REPEATABLE_READ  # noqa: E402
 
-from tools.canonical_v2_neon_loader import _connect  # noqa: E402
+from tools.canonical_v2_neon_loader import _connect, open_database  # noqa: E402
 
 
 TABLE = "canonical_v2_buildings"
@@ -134,7 +133,7 @@ def _connect_prefer_select_only() -> tuple[Any, str]:
         raise SystemExit(
             ".env.make-web exists but is incomplete: " + ", ".join(missing)
         )
-    connection = psycopg2.connect(
+    connection = open_database(
         host=values["BUILDINGS_DB_HOST"],
         port=int(values.get("BUILDINGS_DB_PORT", "5432")),
         dbname=values["BUILDINGS_DB_NAME"],

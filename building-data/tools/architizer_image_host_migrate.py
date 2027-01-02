@@ -6,7 +6,7 @@ imgix params (w/q/auto/cs) are ignored by the new host, which would return multi
 
 Default is a dry-run: run every UPDATE inside one transaction, verify, then ROLLBACK.
 --apply --confirm-db-write COMMITs. Before committing, the old values of every touched row are
-written to a JSONL backup (reversible). --dsn-env targets another DB (e.g. a dev branch).
+written to a JSONL backup (reversible). --dsn-env targets another DB (e.g. the local one).
 """
 from __future__ import annotations
 
@@ -32,15 +32,13 @@ REPLACEMENT = NEW_PREFIX + r"\1" + NEW_QUERY
 
 
 def connect(dsn_env: str | None):
-    import psycopg2
+    from canonical_v2_neon_loader import _connect, open_database
 
     if dsn_env:
         dsn = os.environ.get(dsn_env)
         if not dsn:
             raise SystemExit(f"env var {dsn_env} is empty")
-        return psycopg2.connect(dsn)
-    from canonical_v2_neon_loader import _connect
-
+        return open_database(dsn)
     return _connect()
 
 

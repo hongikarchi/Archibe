@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the make_web precompute tables (algo-support request R1-R3).
 
-Creates/refreshes three sibling tables in Neon `archi_data`, all derived from
+Creates/refreshes three sibling tables in `archi_data`, all derived from
 `is_publishable = true` rows of canonical_v2_buildings:
 
   canonical_v2_tag_stats       (axis, tag) -> doc_freq, total_n, idf

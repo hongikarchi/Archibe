@@ -64,7 +64,7 @@ PostgreSQL 17 with pgvector in Docker, for you alone: `backend/compose.dev.yml`.
 
 Restart the backend after `db-load` and `db-sample`: it keeps building data in memory.
 
-The logins are the ones of production, made by `backend/trial-init.sql`: the app signs in as `make_web_app` (rows only, no DDL) and reads buildings as `make_web` (SELECT only). So a plain `manage.py migrate` is refused; `make migrate-local` signs in as `trial_admin` for that one command. The password is `local` for all of them.
+The logins are the ones of production, made by `backend/trial-init.sql`: the app signs in as `make_web_app` (rows only, no DDL) and reads buildings as `make_web` (SELECT only). So a plain `manage.py migrate` is refused; `make migrate-local` signs in as `trial_admin` for that one command. The tools in `building-data/` write buildings as `make_db_loader`; their settings are in `building-data/.env.example`. The password is `local` for all of them.
 
 Symptoms of an old schema: `column X does not exist` 500s, the `app-test` "unapplied migrations" gate.
 
@@ -105,10 +105,10 @@ Never commit on `main`/`develop`; never `--force`, `--no-verify`, `rebase -i`, `
 
 ## 7. Switching from a Neon branch
 
-A `backend/.env` that points at a Neon child branch goes on working until you switch, and `make migrate-local` still asks for the `neondb_owner` password there. To switch:
+A `backend/.env` that points at a Neon child branch goes on working until you switch, but `make migrate-local` and the tools in `building-data/` refuse it. To switch:
 
 1. Install Docker Desktop and start it.
-2. In `backend/.env`, replace the twelve `DB_*` and `BUILDINGS_DB_*` lines with those of `backend/.env.example`. Keep everything else.
+2. In `backend/.env`, replace the twelve `DB_*` and `BUILDINGS_DB_*` lines with those of `backend/.env.example`. Keep everything else. If you have a `building-data/.env` or `building-data/.env.make-web`, do the same there with its own `.example` file, and remove `DATABASE_URL` and `DB_URL`.
 3. `make db`, `make migrate-local`, `make db-load FILE=…` (or `make db-sample`), then start the app as before.
 
 Accounts, boards and swipes of the Neon branch do not come along: sign in again.

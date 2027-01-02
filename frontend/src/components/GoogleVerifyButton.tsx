@@ -9,6 +9,8 @@ import { useGoogleLogin } from '@react-oauth/google'
 import type { ReactNode } from 'react'
 import type { UseGoogleLoginOptionsAuthCodeFlow } from '@react-oauth/google'
 import { useTranslation } from '../i18n/index.ts'
+import { inAppBrowser } from '../utils/inAppBrowser.ts'
+import OpenInBrowser from './OpenInBrowser.tsx'
 import btn from './Button.module.css'
 import w from './Window.module.css'
 
@@ -42,9 +44,17 @@ export default function GoogleVerifyButton({ onSuccess, onError, onNonOAuthError
     onNonOAuthError,
   })
 
+  const inApp = inAppBrowser(navigator.userAgent)
+
   if (renderTrigger) {
-    return renderTrigger({ onClick: () => googleLogin(), loading: !!loading, disabled: !!disabled })
+    // In an app's own browser the trigger opens the gate sheet, which shows the notice.
+    const onClick = inApp
+      ? () => window.dispatchEvent(new CustomEvent('archithon:verify-required', { detail: { reason: 'old-id' } }))
+      : () => googleLogin()
+    return renderTrigger({ onClick, loading: !!loading, disabled: !!disabled })
   }
+
+  if (inApp) return <OpenInBrowser inApp={inApp} linking />
 
   return (
     <button type="button" className={btn.cta} onClick={() => googleLogin()} disabled={disabled}>

@@ -733,7 +733,7 @@ icon turned into a character, and it replaces the AI-made building picture on re
 cards, saved reports, social cards and profile boards.
 
 - **Two kinds, one component.** The **persona arch** (페르소나 아치) belongs to one report:
-  body, something on its head and an object beside it, put together from pre-drawn parts by
+  body, greenery on its head (vines or a little grass) and an object beside it, put together from pre-drawn parts by
   rule, never by an image AI. The **basic arch** (기본 아치) is the black one. Do not call
   either of them "내 아치".
 - Persona arch: report, result cards, board cards in the social list and on the profile,
@@ -741,7 +741,8 @@ cards, saved reports, social cards and profile boards.
   boards without a report.
 - Which parts a report gets is decided on the server and stored with the report. The rules:
   `docs/decisions/2026-12-31-persona-arch-rules.md`. No value or an unknown body draws the
-  basic arch; an unknown thing on the head or beside it is left out.
+  basic arch; an unknown thing on the head or beside it is left out. Since 2027-01-02 the other
+  six head parts are hidden on screen only (`readPersonaArch`).
 - A new part needs a drawing, a rule, a sentence in Korean and English, and the user's OK.
 - The object beside the arch stands still while the arch walks; arch and shadow then
   move left by 8% of the scene width so the object fits.

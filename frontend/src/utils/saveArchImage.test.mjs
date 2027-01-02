@@ -20,9 +20,9 @@ test('the basic arch stands in the middle, its drawing box at the computed place
   assert.ok(Math.abs((3.9 + 16.2 - y) * unit - bottom) < 1e-6)
 })
 
-test('a side object moves the arch left and a tall head part shrinks it', () => {
-  const parts = { v: 1, body: 'wood', head: 'pinwheel', side: 'bench' }
-  const tall = squareLayout(parts)
-  assert.ok(tall.centre < 540)
-  assert.ok(tall.width < squareLayout(null).width)
+test('a side object moves the arch left; a shown head part leaves its size', () => {
+  const parts = { v: 1, body: 'wood', head: 'little', side: 'bench' }
+  const layout = squareLayout(parts)
+  assert.ok(layout.centre < 540)
+  assert.equal(layout.width, squareLayout(null).width)
 })

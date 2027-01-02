@@ -23,6 +23,10 @@ export interface PersonaArch {
 const has = (table: object, key: unknown): boolean =>
   typeof key === 'string' && Object.prototype.hasOwnProperty.call(table, key)
 
+// Only these heads are drawn. Put roof, chimney, antenna, castle, pinwheel and bird back
+// here to return to v1 (their drawings stay in archParts.tsx).
+const SHOWN_HEADS: readonly unknown[] = ['vine', 'little']
+
 /** The parts of a raw `persona_arch` value, or null (= basic arch, no description). */
 export function readPersonaArch(value: unknown): PersonaArch | null {
   if (!value || typeof value !== 'object') return null
@@ -34,7 +38,7 @@ export function readPersonaArch(value: unknown): PersonaArch | null {
   return {
     body: body as ArchBody,
     color: body === 'color' ? raw.color as ArchColor : null,
-    head: has(ARCH_HEAD_RISE, raw.head) ? raw.head as ArchHead : null,
+    head: SHOWN_HEADS.includes(raw.head) ? raw.head as ArchHead : null,
     side: (ARCH_SIDES as readonly unknown[]).includes(raw.side) ? raw.side as ArchSide : null,
   }
 }
@@ -49,12 +53,13 @@ export function sceneOf(parts: PersonaArch): { sky: string; ground: string; shad
   return { sky, ground, shadow }
 }
 
-/** Why the arch looks as it does: a body text, then a side text. The head is not mentioned. */
+/** Why the arch looks as it does: a body text, then a garden (head) text and a side text. */
 export function personaArchSentence(parts: PersonaArch, language: string): string {
   if (parts.body === 'basic') return ''
   const words = locales[language === 'en' ? 'en' : 'ko'].personaArch
   const body = parts.body === 'color' ? words.colorBody[parts.color] : words.body[parts.body]
-  return parts.side ? `${body} ${words.side[parts.side]}` : body
+  const garden = parts.head && (words.garden as Partial<Record<ArchHead, string>>)[parts.head]
+  return [body, garden, parts.side && words.side[parts.side]].filter(Boolean).join(' ')
 }
 
 /** Description of a raw `persona_arch` value; '' for the basic arch. */

@@ -21,6 +21,12 @@ describe('readPersonaArch', () => {
     assert.deepEqual(readPersonaArch(arch('wood', 'mint', 'constructor', 'constructor')), { body: 'wood', color: null, head: null, side: null })
     assert.deepEqual(readPersonaArch(arch('wood', null, 'hat', 'car')), { body: 'wood', color: null, head: null, side: null })
   })
+  test('reads a hidden head as null and keeps the other parts', () => {
+    for (const head of ['roof', 'chimney', 'antenna', 'castle', 'pinwheel', 'bird']) {
+      assert.deepEqual(readPersonaArch(arch('color', 'mint', head, 'plant')), { body: 'color', color: 'mint', head: null, side: 'plant' }, head)
+    }
+    assert.equal(readPersonaArch(arch('wood', null, 'little', null)).head, 'little')
+  })
 })
 
 describe('sceneOf', () => {
@@ -32,8 +38,10 @@ describe('sceneOf', () => {
 
 describe('personaArchSentence', () => {
   const cases = [
-    [arch('wood', null, 'vine', 'suitcase'), '나무를 유독 좋아해서 나무 옷을 입었어요. 호텔이나 식당을 자주 골라서 여행 가방을 챙겼어요.',
-      'Extra fond of wood, so it wears a wooden coat. Often picks hotels or restaurants, so it packed a suitcase.'],
+    [arch('wood', null, 'vine', 'suitcase'), '나무를 유독 좋아해서 나무 옷을 입었어요. 정원이 있는 곳을 자주 골라서 덩굴이 자랐어요. 호텔이나 식당을 자주 골라서 여행 가방을 챙겼어요.',
+      'Extra fond of wood, so it wears a wooden coat. Often picks places with gardens, so vines grew all over. Often picks hotels or restaurants, so it packed a suitcase.'],
+    [arch('glass', null, 'little', null), '유리를 유독 좋아해서 투명하게 반짝여요. 정원도 종종 골라서 풀이 조금 돋았어요.',
+      'Extra fond of glass, so it sparkles crystal clear. Picks a garden now and then, so a little grass sprouted.'],
     [arch('concrete', null, 'castle', null), '콘크리트를 유독 좋아해서 단단하게 굳혔어요.', 'Extra fond of concrete, so it set good and solid.'],
     [arch('color', 'coral', null, 'cone'), '실험적이고 역동적인 쪽에 끌려서 산호색이 됐어요. 역이나 다리를 자주 골라서 교통 콘을 세웠어요.',
       'Drawn to the experimental and dynamic, so it turned coral. Often picks stations or bridges, so it put out a traffic cone.'],
@@ -55,6 +63,15 @@ describe('personaArchSentence', () => {
           const both = describePersonaArch({ ...value, side }, lang)
           assert.ok(both.startsWith(`${alone} `) && both.endsWith('.') && !both.includes('undefined'), both)
         }
+      }
+    }
+  })
+  test('both garden heads have a text in both languages', () => {
+    for (const lang of ['ko', 'en']) {
+      const alone = describePersonaArch(arch('wood'), lang)
+      for (const head of ['vine', 'little']) {
+        const text = describePersonaArch(arch('wood', null, head), lang)
+        assert.ok(text.startsWith(`${alone} `) && text.endsWith('.') && !text.includes('undefined'), text)
       }
     }
   })

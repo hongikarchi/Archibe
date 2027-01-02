@@ -2,6 +2,7 @@
 
 **작성** 2026-12-31 · **Status:** 사용자 최종 승인 (2026-12-31) · **이슈** hongikarchi/Archibe#641
 **시안** https://claude.ai/artifact/DGVnanFQXJ2ZWiMaQJoMnT (비공개)
+**바뀐 점 (2027-01-02, hongikarchi/Archibe#681)** 머리 장식은 덩굴과 풀만 보인다. 나머지 여섯 개는 화면에서만 숨겼다 (§3 머리, §5).
 **코드** 규칙은 `backend/apps/recommendation/services/persona_arch.py`, 그림은 `frontend/src/components/archParts.tsx`
 
 ## 1. 이름
@@ -49,6 +50,8 @@ AI 그림이 아니라 미리 그린 부품을 규칙으로 합친다. 같은 �
 4. 아래 중 점수가 가장 뚜렷한 것 하나: `scale` +0.30 이상 **성곽**, `energy` +0.30 이상 **바람개비**, `energy` -0.30 이하 **새**
 5. 없음
 
+**2027-01-02부터 화면에는 1번과 2번만 보인다.** 서버는 3번과 4번도 전처럼 정해서 저장하고, 화면이 이 여섯 장식을 "없음"으로 읽는다. 사람마다 갖는 특별 아치(#652)가 머리 장식을 쓰게 되어 두 아치가 서로 달라 보이게 하려는 것이다. 되돌리려면 `frontend/src/utils/personaArch.ts`의 보이는 머리 목록에 다시 넣는다. 저장된 값과 그림은 그대로라 예전 리포트도 바로 돌아온다.
+
 ### 소품 (옆에 하나, 기본 아치에는 두지 않음)
 좋아한 건물의 `program`이 아래 종류 중 하나에 몰려 있으면 그 소품을 둔다. 2개 이상, 좋아한 건물의 40% 이상, 전체 평균의 1.2배 이상이어야 하고, 여러 개면 평균의 배수가 가장 큰 것을 고른다.
 
@@ -95,8 +98,8 @@ Healthcare와 Other에는 소품이 없다.
 ## 5. 설명 문구
 생김새가 아니라 **왜 그렇게 생겼는지**를 말한다 (2026-12-31 사용자 최종 승인). AI는 쓰지 않는다. 리포트 이름 아래, 결과 카드, 공유 문구에 쓴다.
 
-- 몸통 문구 + 빈칸 하나 + 소품 문구. 소품이 없으면 몸통 문구만.
-- 머리는 말하지 않는다. 기본 아치는 문구가 없다.
+- 몸통 문구 + 정원 문구 + 소품 문구를 빈칸 하나로 잇는다. 없는 것은 뺀다.
+- 머리에서는 정원(덩굴, 풀)만 말한다 (2027-01-02). 기본 아치는 문구가 없다.
 - 재료는 "유독"이라고 쓴다. 몸통은 평균과 비교해서 고르므로 "가장 많이"는 사실과 다를 수 있다.
 - 공유하면 다른 사람도 읽으므로 "당신"이라고 쓰지 않는다.
 - `plaster`는 회벽을 좋아한 경우와 뚜렷한 재료가 없는 경우에 같은 문구를 쓴다.
@@ -116,6 +119,11 @@ Healthcare와 Other에는 소품이 없다.
 | `mint` | 인공 재료와 차분한 쪽에 끌려서 민트색이 됐어요. | Drawn to the man-made and calm, so it turned mint. |
 | `coral` | 실험적이고 역동적인 쪽에 끌려서 산호색이 됐어요. | Drawn to the experimental and dynamic, so it turned coral. |
 | `violet` | 실험적이고 차분한 쪽에 끌려서 보라색이 됐어요. | Drawn to the experimental and calm, so it turned violet. |
+
+| 부품 | ko | en |
+|---|---|---|
+| `vine` | 정원이 있는 곳을 자주 골라서 덩굴이 자랐어요. | Often picks places with gardens, so vines grew all over. |
+| `little` | 정원도 종종 골라서 풀이 조금 돋았어요. | Picks a garden now and then, so a little grass sprouted. |
 
 | 부품 | ko | en |
 |---|---|---|

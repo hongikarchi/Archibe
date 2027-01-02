@@ -19,6 +19,7 @@ import MigrationSection from './MigrationSection.tsx'
 import CiSection from './CiSection.tsx'
 import FlagsSection from './FlagsSection.tsx'
 import StatsSection from './StatsSection.tsx'
+import VisitsSection from './VisitsSection.tsx'
 import AuditSection from './AuditSection.tsx'
 import ServicesSection from './ServicesSection.tsx'
 import ContestsSection from './ContestsSection.tsx'
@@ -58,6 +59,9 @@ export default function AdminPage() {
         <MigrationSection section={migrations} />
         <FlagsSection section={flags} />
         <StatsSection section={stats} />
+        <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
+          <VisitsSection />
+        </div>
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>{t('admin.tools.title')}</h2>
           <button type="button" className={styles.linkRow} onClick={() => navigate('/admin/db-check')}>

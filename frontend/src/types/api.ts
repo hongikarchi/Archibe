@@ -3,6 +3,8 @@
 export interface Paginated<T> { results: T[]; count: number }
 export interface AdminFlag { key: string; label_ko: string; description_ko: string; value: boolean | string }
 export interface AdminMigrations { count: number; unapplied: string[] }
+export interface AdminVisitCounts { source: string; visit: number; login: number; report: number; follow: number }
+export interface AdminVisitsResponse { enabled: boolean; days: number; totals: AdminVisitCounts[]; daily: (AdminVisitCounts & { day: string })[] }
 export interface AdminFlagsResponse { flags: AdminFlag[] }
 export interface AdminServicesResponse { services: Record<string, unknown>[]; fetched_at: string }
 export interface PeopleDiscoveryResponse { results: Record<string, unknown>[]; has_more: boolean; next_cursor: string | null }

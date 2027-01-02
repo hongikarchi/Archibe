@@ -14,6 +14,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { getMe } from '../api/auth.ts'
+import { countSignIn } from '../api/visits.ts'
 import { setAdminStatus } from './useAdminStatus.ts'
 import { setConsentRequired } from './useConsentRequired.ts'
 
@@ -57,6 +58,7 @@ export async function loadMessagingFeature() {
     setFlags(me?.features?.messaging === true, me?.features?.follow === true, true)
     // ADMIN-DASH-1: same /auth/me/ answer also carries `is_admin` (UX gate only).
     setAdminStatus(me?.is_admin === true)
+    countSignIn(me?.is_admin === true)
     // Catches a user who was already logged in when the terms changed.
     setConsentRequired(me?.consent_required === true)
   } catch {

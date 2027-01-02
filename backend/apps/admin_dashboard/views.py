@@ -9,6 +9,7 @@ import logging
 import os
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connections
 from django.db.migrations.executor import MigrationExecutor
@@ -16,6 +17,8 @@ from django.utils import timezone
 from rest_framework import status as http_status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.visits.models import SOURCES, STEPS, VisitCount, korean_today
 
 from .audit import log_admin_action
 from .flags import get_flags
@@ -39,6 +42,7 @@ _SERVICES_ERROR_TTL = 60  # degraded fetch is retried soon; don't pin failures f
 _SERVICES_REFRESH_KEY = 'admin:services:refresh'
 _SERVICES_REFRESH_INTERVAL = 30  # longer than a fetch (OVERALL_TIMEOUT), so one key also keeps refreshes single
 _NOTE_MAX_LEN = 200
+_VISIT_DAYS = 30
 
 _DEFAULT_PAGE_SIZE = 50
 _MAX_PAGE_SIZE = 100
@@ -162,6 +166,33 @@ class StatsView(AdminDashboardView):
             }
             cache.set(_STATS_CACHE_KEY, data, _STATS_TTL)
         return Response(data)
+
+
+class VisitsView(AdminDashboardView):
+    """GET visits/ -- visit counts per social channel, last 30 Korean days. Not cached.
+
+    `totals` has every source (zeros included); `daily` only the day + source pairs with a
+    row, newest day first. What is counted: apps/visits/models.py.
+    """
+
+    def get(self, request):
+        since = korean_today() - timedelta(days=_VISIT_DAYS - 1)
+        totals = {source: dict.fromkeys(STEPS, 0) for source in SOURCES}
+        daily = {}
+        rows = VisitCount.objects.filter(day__gte=since).values_list('day', 'source', 'step', 'count')
+        for day, source, step, count in rows:
+            totals[source][step] += count
+            daily.setdefault((day, source), dict.fromkeys(STEPS, 0))[step] = count
+        newest_first = sorted(daily, key=lambda k: (-k[0].toordinal(), SOURCES.index(k[1])))
+        return Response({
+            'enabled': settings.VISIT_COUNTS_ENABLED,
+            'days': _VISIT_DAYS,
+            'totals': [{'source': source, **totals[source]} for source in SOURCES],
+            'daily': [
+                {'day': day.isoformat(), 'source': source, **daily[day, source]}
+                for day, source in newest_first
+            ],
+        })
 
 
 def _int_param(raw, default, lo, hi):

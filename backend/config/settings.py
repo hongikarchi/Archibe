@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'apps.messaging',
     'apps.admin_dashboard',
     'apps.feedback',
+    'apps.visits',
 ]
 
 MIDDLEWARE = [
@@ -283,6 +284,9 @@ REST_FRAMEWORK = {
         # TASTE-FEEDBACK-1: card/query report writes (registry; effective value = class attr
         # in apps/feedback/throttling.py).
         'feedback': '30/min',
+        # VISIT-SOURCES-669: visit step counts, per IP (registry; effective value = class attr
+        # in apps/visits/throttling.py).
+        'visit_count': '120/min',
         # Global fallback rates (applied to views that reference these scopes directly).
         'anon': '60/min',
         'user': '300/min',
@@ -582,6 +586,10 @@ MESSAGING_ENABLED = os.getenv('MESSAGING_ENABLED', 'false').lower() == 'true'
 # Independent of MESSAGING_ENABLED (opening a conversation needs both; block/report
 # stay reachable when either is on). Schema/migrations are applied regardless.
 FOLLOW_ENABLED = os.getenv('FOLLOW_ENABLED', 'false').lower() == 'true'
+
+# VISIT-SOURCES-669: default OFF, POST /visits/ answers 404 and nothing is counted. Turn on
+# only after the changed privacy policy has been announced and is in force.
+VISIT_COUNTS_ENABLED = os.getenv('VISIT_COUNTS_ENABLED', 'false').lower() == 'true'
 
 # Whether account deletion and purge_personal_data delete stored objects. ON in
 # production only (deploy/server/settings.py): a database copied from production

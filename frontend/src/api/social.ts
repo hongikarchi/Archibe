@@ -19,6 +19,7 @@
 
 import { callApi } from './core.ts'
 import { verifyGatedWrite } from './messaging.ts'
+import { countStep } from './visits.ts'
 import type { BoardLikersResponse, FollowStatus } from '../types/api.ts'
 import { followStatusInflight, followStatusKey, withFollowStatusWrite } from './followStatusInflight.ts'
 
@@ -45,7 +46,9 @@ export function joinFollowStatus(userId: number | string, blockSeq?: number | st
 
 export async function followUser(userId: number | string): Promise<FollowStatus> {
   const path = followPath(userId)
-  return await withFollowStatusWrite(userId, () => verifyGatedWrite('POST', path))
+  const status = await withFollowStatusWrite(userId, () => verifyGatedWrite('POST', path))
+  countStep('follow')
+  return status
 }
 
 export async function unfollowUser(userId: number | string): Promise<null> {

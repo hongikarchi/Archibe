@@ -62,8 +62,9 @@ new pictures.
 
 ## Counts with 5,000 texts
 
-3,494 publishable of 46,767; 52,658 pictures; 1,017 new offices, 912 present ones get buildings. Without a city 127, without a
-typology 83. With all texts: about 30,000 publishable.
+3,494 publishable of 46,767; 52,658 pictures; 1,017 new offices, 912 present ones get buildings. Without a city 210, without a
+typology 83. With all texts: about 30,000 publishable. SHA-256 of this `manifest.json`, which holds those of the files:
+`16a13e83b540abecb2f45547b735320cc23c05484ceeb3ab4cdc4b9519cb970d`.
 
 | Reason to stay out (first one that applies) | Buildings |
 |---|---|

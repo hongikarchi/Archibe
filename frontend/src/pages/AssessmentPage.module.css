@@ -131,6 +131,11 @@
   font-size: var(--fs-emphasis);
 }
 
+.typeBars {
+  align-self: stretch;
+  padding: 0 18px;
+}
+
 /* Submit retry, primary and quiet actions: pills. */
 .submitBtn,
 .ctaBtn,

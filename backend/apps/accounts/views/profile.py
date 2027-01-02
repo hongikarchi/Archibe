@@ -173,7 +173,7 @@ class UserProfileDetailView(APIView):
         data['boards'] = _build_boards_field(profile, is_owner, page=page, page_size=page_size)
 
         # Personality field: all 5 axes included — axis_5 (bonus) is needed for
-        # the pentagon SVG shape in the profile overlay comparison view.
+        # the decision line of the type sheet (DESIGN.md §8.14).
         # FULL-PRIVACY-1: non-owner viewers only see this when the profile
         # owner has discovery_opt_in=True; the owner always sees their own
         # personality regardless of the toggle (it's a public-visibility

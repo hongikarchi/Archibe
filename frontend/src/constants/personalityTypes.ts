@@ -19,5 +19,5 @@ export const TYPE_CODES = [
 
 // Localized at render sites via i18n key `personality.axis.<key>`
 // (frontend/src/i18n/locales.js). AXIS_LABELS (Korean literals) is retired —
-// PentagonChart.jsx now maps AXIS_KEYS through useTranslation()'s t().
+// TypeBars.tsx maps AXIS_KEYS through useTranslation()'s t().
 export const AXIS_KEYS = ['workStyle', 'role', 'collaboration', 'approach', 'decisionSpeed']

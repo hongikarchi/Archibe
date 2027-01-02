@@ -603,6 +603,13 @@ export const locales = {
         approach:     '접근태도',
         decisionSpeed: '결정속도',
       },
+      pole: {
+        workStyle:     { minus: '실무', plus: '개념' },
+        role:          { minus: '서포터', plus: '리더' },
+        collaboration: { minus: '독립', plus: '협업' },
+        approach:      { minus: '전통', plus: '혁신' },
+        decisionSpeed: { minus: '즉흥', plus: '신중' },
+      },
       typeFallback: '나만의 건축 성향',
       types: {
         CLON: '개념적 협업 리더 — 혁신형',
@@ -652,9 +659,6 @@ export const locales = {
         RSDN: '혼자 집중해서 새로운 재료와 방식을 시험해요. 직접 만든 결과물로 팀에 보탬이 돼요.',
         RSDT: '맡은 일을 차분하고 꼼꼼하게 해내요. 믿을 수 있는 방법으로 팀의 바탕을 다져요.',
       },
-    },
-    personCard: {
-      axisAria: '성향 오각형 차트',
     },
     likers: {
       title: '좋아한 사람',
@@ -1335,7 +1339,10 @@ export const locales = {
       takeAssessment: '성향 진단하기',
       retake:         '다시 진단하기',
       typeSuffix:     '{type} 유형',
-      legend:         '색칠한 모양은 상대방, 점선은 나예요',
+      legend:         '동그라미는 나의 성향이에요',
+      viewerSide:     '나는 {value}',
+      oneOfSixteen:   '네 가지가 모여 16가지 유형 중 하나가 돼요.',
+      decisionNote:   '결정은 {word} 쪽이에요. 유형에는 들어가지 않아요.',
       archTitle:      '아치가 이렇게 생긴 이유',
       checkMine:      '나의 성향 확인해보기 →',
       openDetail:     '성향 자세히 보기',
@@ -1974,6 +1981,13 @@ export const locales = {
         approach:     'Approach',
         decisionSpeed: 'Decision speed',
       },
+      pole: {
+        workStyle:     { minus: 'Practical', plus: 'Conceptual' },
+        role:          { minus: 'Supporter', plus: 'Leader' },
+        collaboration: { minus: 'Independent', plus: 'Collaborative' },
+        approach:      { minus: 'Traditional', plus: 'Innovative' },
+        decisionSpeed: { minus: 'Spontaneous', plus: 'Deliberate' },
+      },
       typeFallback: 'Your architecture personality',
       types: {
         CLON: 'Conceptual Collaborative Leader — Innovator',
@@ -2023,9 +2037,6 @@ export const locales = {
         RSDN: 'Tests new materials and methods with solo focus. Adds to the team with results made firsthand.',
         RSDT: "Carries out assigned work calmly and carefully. Firms up the team's foundation with reliable methods.",
       },
-    },
-    personCard: {
-      axisAria: 'Personality pentagon chart',
     },
     likers: {
       title: 'People who liked this',
@@ -2674,7 +2685,10 @@ export const locales = {
       takeAssessment: 'Take the personality assessment',
       retake:         'Retake assessment',
       typeSuffix:     '{type} type',
-      legend:         'The filled shape is them, the dashed line is you',
+      legend:         'The circle is you',
+      viewerSide:     'you: {value}',
+      oneOfSixteen:   'Together, the four make one of 16 types.',
+      decisionNote:   'Decisions lean {word}. This is not part of the type.',
       archTitle:      'Why the arch looks like this',
       checkMine:      'Check my personality →',
       openDetail:     'See personality details',

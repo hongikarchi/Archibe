@@ -76,7 +76,7 @@ theme's own accent**, so they are orange in Ayu Light and pink in SynthWave '84.
 
 White on a fill and text on a tint must reach 4.5:1 in every theme.
 
-A darker shade of the accent (the ground on an accent card, the pentagon) is mixed from
+A darker shade of the accent (the ground on an accent card, the type bars) is mixed from
 the fill, so it follows the theme: `color-mix(in srgb, var(--accent-1-fill) 80%, #000)`,
 and 64% for the shadow under the arch.
 
@@ -696,11 +696,10 @@ everything else is a sheet.** `window.confirm` and `window.alert` are not used.
 - Copy: the title is the question or the result, one or two short sentences below it, 해요 tone.
 - A sheet is at most 85vh high, has a 36×4px handle on a phone and slides up in `--motion-flip`
   with `--motion-ease`. A window that holds unsaved work (photo crop) ignores a tap outside.
-- Exceptions: the business card (§8.17) keeps a 24px title so the card fits; the pentagon (§8.14)
-  keeps its own ground.
+- Exceptions: the business card (§8.17) keeps a 24px title so the card fits.
 
 Sheets today: save board, e-mail check, close account, photo edit, work, report a person, both
-report sheets, pentagon, business card. Dialogs: regenerate report, delete board, leave discovery,
+report sheets, personality type, business card. Dialogs: regenerate report, delete board, leave discovery,
 stop swiping, first skip, new conversation, refresh with unsaved input, unfollow, block, report
 received, work uploaded.
 
@@ -768,21 +767,24 @@ cards, saved reports, social cards and profile boards.
 10px high, pill, `--accent-tint` track, `--accent-1-fill` bar. Label left and percent
 right above it, both 14px.
 
-### 8.14 Personality Pentagon
+### 8.14 Personality Type
 Tapping the special arch band at the top of a profile (§8.16) opens a bottom sheet: type name
 in words, what the type means, why the arch looks as it does (small arch and two sentences on
-`--color-surface-2`), the labelled pentagon and "다시 진단하기". The sheet has the normal sheet
-background (2027-01-02; it was all accent before); the pentagon is an `--accent-tint` frame with
-the person's shape in `--accent-1-fill`. The profile photo no longer flips (2027-01-02, the
-special arch took the pentagon's place); tapping it only changes the photo.
+`--color-surface-2`), the type bars and "다시 진단하기". The profile photo does not flip; tapping
+it only changes the photo.
 
-The result screen of the assessment still shows the pentagon on an accent card: a darker shade
-of it (§1.2) for the frame, white for the shape.
-
-- **Not assessed yet**: the sheet shows an empty pentagon with a grey dashed outline, nothing inside.
-- **Another person**: their shape is filled, the viewer's own shape is a dashed outline over
-  it in the sheet. Without a visible result the band cannot be tapped, and
-  the page does not say why.
+**Type bars** (2027-01-02, they replaced a pentagon that read as a score and did not show where
+the 16 types come from):
+- Four rows in the order of the type name: 작업방식, 협업방식, 역할성향, 접근태도. Both words stand
+  above a 14px track; the fill grows from a centre line to the side the person leans to, and
+  that word is bold with its percent (50 to 100%).
+- Below them the four leaning words as pills joined by "+", the same words as the type name.
+- 결정속도 is not part of the type, so it has no bar, only a muted line.
+- **Another person**: a 20px ring on each track marks the viewer. Without a visible result the
+  band cannot be tapped, and the page does not say why.
+- **Not assessed yet**: the same tracks, empty, with both words muted.
+- The result screen of the assessment shows them on an accent card: a darker shade of it
+  (§1.2) for the track, white for the fill.
 
 ### 8.15 Arch Scene and Stage Cards
 **Scene** — a flat drawing in three layers: sky, a ground strip at the bottom (20 to 35%
@@ -960,7 +962,6 @@ pure layout/positioning and runtime-dynamic values.
 - [ ] Ayu Light and SynthWave '84: a look at every screen as it moves, since the mockups
       show only the light and dark GitHub themes.
 - [ ] Desktop layout (§7.2): the mockups are mobile only.
-- [ ] Pentagon for a person who has not taken the assessment.
 
 ---
 

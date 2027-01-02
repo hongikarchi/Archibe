@@ -6,7 +6,7 @@
 import { test, describe } from 'node:test'
 import assert from 'node:assert/strict'
 
-import { localizeReport } from './reportText.ts'
+import { isAiName, localizeReport } from './reportText.ts'
 
 describe('localizeReport', () => {
   test('per-field fallback: uses i18n[language] field when present, falls back to top-level field when a field is missing from the block', () => {
@@ -107,5 +107,16 @@ describe('localizeReport', () => {
 
   test('non-object report is returned unchanged', () => {
     assert.equal(localizeReport('not an object', 'ko'), 'not an object')
+  })
+})
+
+describe('isAiName', () => {
+  test('a report stored before name_source keeps the AI label', () => {
+    assert.equal(isAiName({ persona_type: 'x' }), true)
+  })
+  test('a tag-built name has none, also after localizing', () => {
+    const report = { name_source: 'tags', persona_type: 'x', i18n: { ko: { persona_type: 'y' } } }
+    assert.equal(isAiName(report), false)
+    assert.equal(isAiName(localizeReport(report, 'ko')), false)
   })
 })

@@ -24,13 +24,12 @@ from .taste_facts import compute_taste_facts, extract_axis_values
 logger = logging.getLogger('apps.recommendation')
 
 
-_REPORT_TEXT_FIELDS = ('persona_type', 'pattern_paragraph', 'description')
+_REPORT_TEXT_FIELDS = ('pattern_paragraph', 'description')
 
 
 def _extract_lang_block(raw, lang_key):
-    """Return a normalised {persona_type, pattern_paragraph,
-    description} dict from raw[lang_key], or None if that key is absent / not
-    a dict / missing any required field entirely (a dict present but missing
+    """Return a normalised {pattern_paragraph, description} dict from
+    raw[lang_key], or None if that key is absent / not a dict / missing any required field entirely (a dict present but missing
     one field still counts -- missing fields default to '')."""
     block = raw.get(lang_key) if isinstance(raw, dict) else None
     if not isinstance(block, dict):
@@ -206,10 +205,10 @@ def _call_persona_model(payload, lang):
         )
         raise RuntimeError(f'Persona report generation failed: {type(e).__name__}. Please try again later.')
 
-    # FULL-REPORT-BILINGUAL: raw is expected to be {"ko": {...3 fields}, "en":
-    # {...3 fields}, "dominant_programs": [...], ...}. Older model output (or
+    # FULL-REPORT-BILINGUAL: raw is expected to be {"ko": {...2 fields}, "en":
+    # {...2 fields}, "dominant_programs": [...], ...}. Older model output (or
     # a model that ignored the ko/en instruction) may instead be the flat
-    # pre-BACK-LLM-5-bilingual shape (the 3 text fields directly at the top
+    # pre-BACK-LLM-5-bilingual shape (the text fields directly at the top
     # level) -- treat that as the single `lang` the caller requested.
     ko_block = _extract_lang_block(raw, 'ko')
     en_block = _extract_lang_block(raw, 'en')
@@ -246,7 +245,6 @@ def _assemble_report(raw, ko_block, en_block, lang, payload, taste_facts):
 
     chosen = ko_block if lang == 'ko' else en_block
     report = {
-        'persona_type': chosen['persona_type'],
         'pattern_paragraph': chosen['pattern_paragraph'],
         'description': chosen['description'],
         'dominant_programs': (raw.get('dominant_programs') or []) if isinstance(raw, dict) else [],
@@ -319,13 +317,13 @@ def generate_persona_report(liked_building_ids, disliked_building_ids=None, lang
     FULL-REPORT-BILINGUAL (2026-09-27): ONE Gemini call now returns BOTH a
     Korean and an English version of the human-readable fields (see
     _report_prompts.build_persona_prompt). Both are stored under
-    report['i18n']['ko'] / ['en'] (3 text fields each) so the frontend can
+    report['i18n']['ko'] / ['en'] (2 text fields each) so the frontend can
     switch UI language instantly without another API call. The top-level
-    persona_type/pattern_paragraph/description keys are ALSO kept,
+    pattern_paragraph/description keys are ALSO kept,
     set to the `language`-matching version (fallback 'ko'), for backward
-    compatibility with existing consumers (SaveBoardModal default name,
-    share text, older frontend builds) that only
-    ever read the flat top-level fields.
+    compatibility with existing consumers that only ever read the flat
+    top-level fields. The persona name (persona_type) is not written here:
+    the view adds it from the liked buildings' tags (persona_name.py).
 
     Backward compatible: callers passing only `liked_building_ids` (the
     pre-BACK-LLM-5 call shape) still work -- disliked_building_ids defaults to

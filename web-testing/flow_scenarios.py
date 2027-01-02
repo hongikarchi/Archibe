@@ -121,8 +121,8 @@ SCENARIOS = [
          caption_ko="카드를 한 번 눌렀어요. 유형·국가·도시·재료 같은 정보가 펼쳐져요.",
          route=None, actions=[{"click": "xy=195,420"}, {"wait": 800}]),
     dict(id="14", slug="swipe-gallery", stage="swipe", title_ko="사진 갤러리",
-         caption_ko="‘갤러리 보기’를 눌렀어요. 건물 사진을 위아래로 넘겨볼 수 있어요.",
-         route=None, actions=[{"click": "text=갤러리 보기 >> visible=true >> nth=0", "force": True}, {"wait": 3500}]),
+         caption_ko="‘사진 보기’를 눌렀어요. 건물 사진을 위아래로 넘겨볼 수 있어요.",
+         route=None, actions=[{"click": "text=/사진 \\d+장 보기/ >> visible=true >> nth=0", "force": True}, {"wait": 3500}]),
     dict(id="15", slug="swipe-gallery-scrolled", stage="swipe", title_ko="갤러리 다음 사진",
          caption_ko="갤러리를 위로 넘겨 다음 사진을 봤어요.",
          route=None, actions=[{"swipe_gallery": "up"}, {"wait": 1500}]),
@@ -176,9 +176,9 @@ SCENARIOS = [
          caption_ko="탐색 탭이에요. 건물 사진 카드를 넘기며 마음에 드는 건물을 모아요.",
          route="/discovery", actions=[{"wait": 2500}]),
     dict(id="30", slug="discovery-gallery", stage="discovery", title_ko="탐색 갤러리",
-         caption_ko="카드의 ‘갤러리 보기’를 눌러 사진을 더 봤어요.",
+         caption_ko="카드의 ‘사진 보기’를 눌러 사진을 더 봤어요.",
          route=None, actions=[{"click": "xy=195,420"}, {"wait": 800},
-                              {"click": "text=갤러리 보기 >> visible=true >> nth=0", "force": True}, {"wait": 3000}]),
+                              {"click": "text=/사진 \\d+장 보기/ >> visible=true >> nth=0", "force": True}, {"wait": 3000}]),
 
     # --------------------------------------------------------------- 6 search
     dict(id="31", slug="search-empty", stage="search", title_ko="검색 첫 화면",

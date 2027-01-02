@@ -69,7 +69,7 @@ test('a deleted participant is shown as a deleted user', () => {
   assert.equal(peerName(null, t), 'messaging.unknownUser')
 })
 
-test('text taken from a report is marked as AI-written', () => {
+test('an AI-written persona name carries the mark', () => {
   assert.equal(isTitleFromPersona({ boardName: ' ', personaType: 'Quiet' }), true)
   assert.equal(isTitleFromPersona({ boardName: 'Mine', personaType: 'Quiet' }), false)
   assert.equal(isTitleFromPersona({ boardName: '', personaType: '' }), false)
@@ -80,4 +80,5 @@ test('text taken from a report is marked as AI-written', () => {
     { title: 'Board · Quiet (written by AI)', text: 'Quiet (written by AI)' })
   assert.equal(shareContent({ ...base, name: 'Quiet', personaType: 'Quiet' }).text, 'Quiet (written by AI)')
   assert.deepEqual(shareContent({ ...base, name: 'Mine' }), { title: 'Mine', text: 'Mine' })
+  assert.deepEqual(shareContent({ defaultName: 'Board', personaType: 'Quiet' }), { title: 'Board · Quiet', text: 'Quiet' })
 })

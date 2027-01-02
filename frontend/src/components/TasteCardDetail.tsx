@@ -58,12 +58,12 @@ export default function TasteCardDetail({ card, expanded, interactive, onOpenGal
           display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
         }}>{card.image_title}</h2>
         {m.axis_architects && (
-          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 'var(--fs-caption)', margin: '0 0 12px', fontStyle: 'italic', flexShrink: 0 }}>
+          <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 'var(--fs-caption)', margin: '0 0 8px', fontStyle: 'italic', flexShrink: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {m.axis_architects}
           </p>
         )}
-        <div style={{ height: 1, background: 'rgba(255,255,255,0.1)', marginBottom: 12, flexShrink: 0 }} />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 16px', flex: '0 1 auto', minHeight: 0 }}>
+        <div style={{ height: 1, background: 'rgba(255,255,255,0.1)', marginBottom: 8, flexShrink: 0 }} />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px 16px', flex: '0 1 auto', minHeight: 0 }}>
           <InfoRow label={t('swipe.detail.labels.type')}       value={use} />
           <InfoRow label={t('swipe.detail.labels.country')}    value={country} />
           <InfoRow label={t('swipe.detail.labels.city')}       value={m.axis_city} />
@@ -73,8 +73,8 @@ export default function TasteCardDetail({ card, expanded, interactive, onOpenGal
           <InfoRow label={t('swipe.detail.labels.material')}   value={material} />
         </div>
         {interactive && expanded && galleryCount > 0 && (
-          <button type="button" className={fb.galBtn} data-nodrag="" onClick={onOpenGallery}>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <button type="button" className={fb.galBtn} style={{ marginTop: 10 }} data-nodrag="" onClick={onOpenGallery}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="2" />
               <circle cx="8.5" cy="8.5" r="1.5" />
               <polyline points="21 15 16 10 5 21" />

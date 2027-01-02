@@ -35,8 +35,8 @@ describe('personaArchSentence', () => {
     [arch('wood', null, 'vine', 'suitcase'), '나무를 유독 좋아해서 나무 옷을 입었어요. 호텔이나 식당을 자주 골라서 여행 가방을 챙겼어요.',
       'Extra fond of wood, so it wears a wooden coat. Often picks hotels or restaurants, so it packed a suitcase.'],
     [arch('concrete', null, 'castle', null), '콘크리트를 유독 좋아해서 단단하게 굳혔어요.', 'Extra fond of concrete, so it set good and solid.'],
-    [arch('color', 'coral', null, 'cone'), '실험적이고 활기찬 쪽에 끌려서 산호색이 됐어요. 역이나 다리를 자주 골라서 교통 콘을 세웠어요.',
-      'Drawn to the experimental and lively, so it turned coral. Often picks stations or bridges, so it put out a traffic cone.'],
+    [arch('color', 'coral', null, 'cone'), '실험적이고 역동적인 쪽에 끌려서 산호색이 됐어요. 역이나 다리를 자주 골라서 교통 콘을 세웠어요.',
+      'Drawn to the experimental and dynamic, so it turned coral. Often picks stations or bridges, so it put out a traffic cone.'],
   ]
   for (const [value, ko, en] of cases) {
     test(en, () => {

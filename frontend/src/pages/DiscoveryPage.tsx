@@ -682,8 +682,8 @@ export default function DiscoveryPage({ showToast }) {
       height: 'var(--page-height)',
       overflow: 'hidden',
       background: 'var(--color-bg)',
-      // + 52px once the fixed bottom CTA shows (44px + 8px gap)
-      padding: `20px 16px calc(var(--tabbar-clearance) + ${showFinishCta ? 52 : 0}px)`,
+      // + 58px once the fixed bottom CTA shows (50px + 8px gap)
+      padding: `20px 16px calc(var(--tabbar-clearance) + ${showFinishCta ? 58 : 0}px)`,
     }}>
 
       <PageTopControls onRefresh={handleRefresh} refreshDisabled={refreshBlocked} />
@@ -699,7 +699,7 @@ export default function DiscoveryPage({ showToast }) {
       {/* Persistent "save taste and go to Taste" CTA — shown after the user
           left-swiped the trigger card. Same fixed pill as the Taste swipe page's
           finish button (sits above the TabBar); the page's bottom padding
-          reserves 52px so it never covers the card. */}
+          reserves 58px so it never covers the card. */}
       {showFinishCta && (
         <FinishReportButton
           onClick={handlePromoteToTaste}

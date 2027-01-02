@@ -74,7 +74,10 @@ export default function MainLayout({
       </div>
 
       {/* SwipePage — always mounted, shown/hidden via display */}
-      <div style={{ display: isSwipe && activeProject ? 'block' : 'none' }}>
+      <div
+        data-offscreen={isSwipe && activeProject ? undefined : ''}
+        style={{ display: isSwipe && activeProject ? 'block' : 'none' }}
+      >
         <Suspense fallback={isSwipe && activeProject ? <RouteFallback /> : null}>
         <SwipePage
           key={activeProjectId}

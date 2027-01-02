@@ -545,7 +545,8 @@ class TestGeneratePersonaReportGrounding:
         )
 
         report = report_text.generate_persona_report(['B1'])
-        assert report['persona_type'] == 'The Minimalist'
+        assert report['description'] == 'stub description text'
+        assert 'persona_type' not in report  # the model names nothing
         assert 'taste_facts' in report
 
 
@@ -571,12 +572,12 @@ class TestGeneratePersonaReportBilingual:
             ['B1', 'B2', 'B3', 'B4'], ['B5', 'B6'], language='en',
         )
 
-        assert report['i18n']['ko']['persona_type'] == '미니멀리스트'
-        assert report['i18n']['en']['persona_type'] == 'The Minimalist'
+        assert 'persona_type' not in report['i18n']['ko']
+        assert 'persona_type' not in report['i18n']['en']
         assert report['i18n']['ko']['pattern_paragraph'] == _STUB_BILINGUAL_REPORT['ko']['pattern_paragraph']
         assert report['i18n']['en']['pattern_paragraph'] == _STUB_BILINGUAL_REPORT['en']['pattern_paragraph']
         # Top-level (backward-compat) fields track the REQUESTED language ('en').
-        assert report['persona_type'] == 'The Minimalist'
+        assert report['description'] == _STUB_BILINGUAL_REPORT['en']['description']
         # dominant_* stay single top-level English arrays, unaffected by i18n split.
         assert report['dominant_programs'] == ['Housing']
         assert report['dominant_styles'] == ['Modernist']
@@ -593,8 +594,8 @@ class TestGeneratePersonaReportBilingual:
         )
 
         report = report_text.generate_persona_report(['B1'])  # language defaults to 'ko'
-        assert report['persona_type'] == '미니멀리스트'
-        assert report['i18n']['en']['persona_type'] == 'The Minimalist'
+        assert report['description'] == _STUB_BILINGUAL_REPORT['ko']['description']
+        assert report['i18n']['en']['description'] == _STUB_BILINGUAL_REPORT['en']['description']
 
     def test_missing_language_block_filled_from_other_with_warning(self, monkeypatch, caplog):
         from apps.recommendation.services import report_text
@@ -623,7 +624,7 @@ class TestGeneratePersonaReportBilingual:
             rec_logger.removeHandler(caplog.handler)
 
         assert report['i18n']['ko'] == report['i18n']['en']
-        assert report['i18n']['ko']['persona_type'] == 'The Minimalist'
+        assert report['i18n']['ko']['description'] == _STUB_BILINGUAL_REPORT['en']['description']
         assert any('ko block missing' in record.message for record in caplog.records)
 
     def test_empty_facts_keeps_llm_pattern_paragraph_in_both_languages(self, monkeypatch):
@@ -657,11 +658,11 @@ class TestGeneratePersonaReportBilingual:
 
         report = report_text.generate_persona_report(['B1'], language='ko')
 
-        assert report['persona_type'] == 'The Minimalist'
+        assert report['description'] == 'stub description text'
         # Old flat output only ever named one language -- both i18n slots get
         # filled with that same content rather than crashing on a missing key.
-        assert report['i18n']['ko']['persona_type'] == 'The Minimalist'
-        assert report['i18n']['en']['persona_type'] == 'The Minimalist'
+        assert report['i18n']['ko']['description'] == 'stub description text'
+        assert report['i18n']['en']['description'] == 'stub description text'
 
 
 # ---------------------------------------------------------------------------

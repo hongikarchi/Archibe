@@ -138,6 +138,7 @@ export interface ReportMeta {
 }
 export interface FinalReport {
   persona_type?: string
+  name_source?: string
   description?: string
   pattern_paragraph?: string
   dominant_programs?: string[]

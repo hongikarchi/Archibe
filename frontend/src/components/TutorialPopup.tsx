@@ -113,7 +113,8 @@ export default function TutorialPopup({ visible, onClose }: TutorialPopupProps) 
           </div>
         )}
 
-        <div style={{ height: 180 }} /> {/* Spacer to avoid middle card area */}
+        {/* Spacer to avoid middle card area; less on a low screen, for the button below */}
+        <div style={{ height: 'clamp(40px, calc(100dvh - 470px), 180px)' }} />
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
            <svg style={{ ...iconStyle, color: 'rgba(255,255,255,0.85)' }} width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -124,11 +125,23 @@ export default function TutorialPopup({ visible, onClose }: TutorialPopupProps) 
            <div style={subTextStyle}>{t('discovery.tutorial.tapCardSub')}</div>
         </div>
 
-        <div style={{ position: 'absolute', bottom: 40, color: 'rgba(255,255,255,0.4)', fontSize: 13, letterSpacing: '0.05em', fontWeight: 500, border: '1px solid rgba(255,255,255,0.1)', padding: '8px 20px', borderRadius: 999 }}>
-          {t('discovery.tutorial.continueHint')}
-        </div>
-
       </div>
+
+      {/* No onClick of its own: the click reaches the overlay, which closes once.
+          Outside the 400px column so it lines up with the TabBar. */}
+      <button
+        type="button"
+        style={{
+          position: 'absolute', left: 16, right: 16, bottom: 82,
+          minHeight: 50, maxWidth: 'var(--tabbar-max-width)', margin: '0 auto',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          border: 0, borderRadius: 'var(--radius-pill)',
+          background: 'var(--accent-1-fill)', color: '#fff',
+          fontFamily: 'inherit', fontSize: 16, fontWeight: 700, cursor: 'pointer',
+        }}
+      >
+        {t('discovery.tutorial.continueHint')}
+      </button>
     </div>
   )
 }

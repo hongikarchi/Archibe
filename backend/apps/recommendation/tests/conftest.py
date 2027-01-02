@@ -1,4 +1,6 @@
 """Fixtures for the recommendation tests. Environment and database: backend/conftest.py."""
+from unittest.mock import patch
+
 import pytest
 
 
@@ -56,6 +58,15 @@ def admin_client(db, settings):
     from apps.admin_dashboard.testing import make_operator_client
     client, _user = make_operator_client(settings)
     return client
+
+
+@pytest.fixture
+def mocked_report_keeps_its_name():
+    """The view names a report from tags (test_persona_name.py). For tests about
+    what happens to a name afterwards, the mocked report's own name stays."""
+    with patch('apps.recommendation.views.reports.persona_name_for'), \
+         patch('apps.recommendation.views.reports.apply_persona_name'):
+        yield
 
 
 @pytest.fixture(autouse=True)

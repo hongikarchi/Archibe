@@ -4,7 +4,7 @@ import type { FinalReport, AxisScoresMap } from '../types/api.ts'
 import { useReportRegenState } from '../hooks/useReportJobs.ts'
 import { useCardSize } from '../hooks/useCardSize.ts'
 import { useTranslation } from '../i18n/index.ts'
-import { localizeReport } from '../utils/reportText.ts'
+import { isAiName, localizeReport } from '../utils/reportText.ts'
 import { isLegacyAxisScores } from '../utils/axisScores.ts'
 import TasteSpectrum from './TasteSpectrum.tsx'
 import PageLogoHeader from './PageLogoHeader.tsx'
@@ -256,7 +256,7 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
             </div>
             <div className={s.firstBody}>
               <div className={s.rv} style={delay(0.1)}>
-                <h1 className={s.name}>{report.persona_type}</h1> <AiLabel short />
+                <h1 className={s.name}>{report.persona_type}</h1>{isAiName(report) && <> <AiLabel short /></>}
               </div>
               {archSentence && <p className={`${s.rv} ${s.archLine}`} style={delay(0.2)}>{archSentence}</p>}
               {legacy && <p className={`${s.rv} ${s.legacy}`}>{t('persona.legacySpectrum')}</p>}
@@ -310,7 +310,7 @@ export default function ResultCards({ project, backendId, ctaLabel, onCta }: Res
           >
             <div className={s.endText}>
               <h2 className={`${s.rv} ${s.title}`}>{t('results.doneTitle')}</h2>
-              <p className={`${s.rv} ${s.doneName}`} style={delay(0.1)}>{report.persona_type} <AiLabel short /></p>
+              <p className={`${s.rv} ${s.doneName}`} style={delay(0.1)}>{report.persona_type}{isAiName(report) && <> <AiLabel short /></>}</p>
               <p className={`${s.rv} ${s.doneBody}`} style={delay(0.2)}>{t('results.doneBody')}</p>
             </div>
             <div className={s.endScene}>

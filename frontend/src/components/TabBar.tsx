@@ -195,6 +195,8 @@ export default function TabBar() {
     }
     function onPointerDown(e: PointerEvent) {
       if (navRef.current && navRef.current.contains(e.target as Node)) return
+      // The finish pill docks to the bar: shrinking now would move it from under the finger.
+      if ((e.target as Element).closest?.('[data-finish-pill]')) return
       if (graceOver()) setCompact(true)
     }
     window.addEventListener('scroll', onScroll, true)

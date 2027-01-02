@@ -166,7 +166,7 @@ Primary scenario:
 3. Swipe 15-25 cards with mixed likes/dislikes.
 4. On first left swipe, confirm skip tutorial, then test cancel path in another run.
 5. Refresh during active session and confirm same or valid next card resumes.
-6. Continue until `Finish & View Report` or completed state appears.
+6. Continue until `View report` or completed state appears.
 
 Success:
 

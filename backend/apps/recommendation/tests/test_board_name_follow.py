@@ -20,6 +20,9 @@ NEW = {
 }
 
 
+pytestmark = pytest.mark.usefixtures('mocked_report_keeps_its_name')
+
+
 @pytest.fixture(autouse=True)
 def _clear_cache():
     cache.clear()

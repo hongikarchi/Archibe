@@ -70,27 +70,30 @@
   word-break: keep-all;
 }
 
+/* Gallery button of both card details (SwipeCard, TasteCardDetail): white in every theme. */
 .galBtn {
-  margin-top: 12px;
+  margin-top: 14px;
   width: 100%;
+  min-height: 50px;
   flex-shrink: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.09);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #fff;
+  color: #0B0C0E;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
   cursor: pointer;
   font-family: inherit;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   transition: background-color var(--motion-fast) var(--motion-ease);
 }
-.galBtn:hover { background: rgba(255, 255, 255, 0.16); }
+.galBtn:hover { background: color-mix(in srgb, #fff, #0B0C0E 8%); }
 .galBtn:focus-visible { outline: 2px solid var(--accent-1); outline-offset: 2px; }
+.galBtn svg { width: 18px; height: 18px; flex-shrink: 0; }
 
 .galClose {
   position: absolute;

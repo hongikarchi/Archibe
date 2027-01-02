@@ -1,0 +1,8 @@
+/* The scene takes the band's corner radius. */
+.band {
+  position: relative;
+  width: 100%;
+  height: 200px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-lg);
+}

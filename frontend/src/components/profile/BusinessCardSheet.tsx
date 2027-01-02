@@ -56,6 +56,7 @@ export default function BusinessCardSheet({ user, onClose }: BusinessCardSheetPr
         name={name}
         role={[role, user.affiliation].filter(Boolean).join(', ')}
         typeName={typeTitle(user.personality?.type_code, t)}
+        typeCode={user.personality?.type_code}
         hintId={hintId}
         flipped={flipped}
         onFlip={() => setFlipped(f => !f)}

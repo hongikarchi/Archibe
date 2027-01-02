@@ -33,6 +33,27 @@ export const ARCH_PALETTES = {
 } as const satisfies Record<string, ArchBodyColors>
 
 /*
+ * The special arch (utils/specialArch.ts): the four type palettes, and the basic arch
+ * for someone without a type. edge: the castle's band. bag, flap: the bag. roof, pane:
+ * the building peeking out of it. scene null = the default scene.
+ */
+export interface SpecialArchColors extends ArchBodyColors {
+  bag: string
+  flap: string
+  roof: string
+  pane: string
+  scene: ArchBodyColors['scene'] | null
+}
+
+export const SPECIAL_PALETTES = {
+  CN: { base: '#6DBDF3', edge: '#2F86C6', win: '#17406F', eye: '#FFFFFF', bag: '#FFD65C', flap: '#F0AE2E', roof: '#2F86C6', pane: '#6DBDF3', scene: ['#EEE6FF', '#CDBEF0', '#AC9DD3'] },
+  CT: { base: '#4B62C4', edge: '#2F4296', win: '#1A2559', eye: '#FFFFFF', bag: '#FFB27A', flap: '#EA864A', roof: '#2F4296', pane: '#4B62C4', scene: ['#DCE5FF', '#B5C6F0', '#93A6D4'] },
+  RN: { base: '#68BB62', edge: '#3C8A3F', win: '#1D4E2F', eye: '#FFFFFF', bag: '#FFF1B8', flap: '#E6C56A', roof: '#3C8A3F', pane: '#68BB62', scene: ['#FFE4D3', '#F3C3A1', '#D3A07C'] },
+  RT: { base: '#C9587A', edge: '#96345A', win: '#561A37', eye: '#FFFFFF', bag: '#FFD3C2', flap: '#F0A08E', roof: '#96345A', pane: '#C9587A', scene: ['#DDF2EA', '#AEDACA', '#8ABBA9'] },
+  basic: { ...ARCH_BODIES.basic, bag: '#FFD65C', flap: '#F0AE2E', roof: '#F0AE2E', pane: '#2F80F5', scene: null },
+} as const satisfies Record<string, SpecialArchColors>
+
+/*
  * Head parts: how far each reaches above the feet, in arch widths (viewBox units / 16,
  * the plain crown being 0.99). A scene shrinks a tall one so it stays under the sky.
  */

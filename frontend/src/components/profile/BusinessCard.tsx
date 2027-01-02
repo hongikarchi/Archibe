@@ -4,7 +4,9 @@ import Arch from '../Arch.tsx'
 import ArchScene from '../ArchScene.tsx'
 import scene from '../ArchScene.module.css'
 import ProfileQr from './ProfileQr.tsx'
+import { ARCH_HEAD_RISE } from '../archColors.ts'
 import { useTranslation } from '../../i18n/index.ts'
+import { specialArchOf } from '../../utils/specialArch.ts'
 import s from './BusinessCard.module.css'
 
 /*
@@ -18,6 +20,7 @@ interface BusinessCardProps {
   name: string
   role: string    // "role, affiliation"; '' = no line
   typeName: string // '' = no line
+  typeCode?: string | null // picks the special arch
   hintId?: string
   flipped: boolean
   onFlip: () => void
@@ -26,10 +29,13 @@ interface BusinessCardProps {
 // Names longer than this take the smaller title size.
 const LONG_NAME = 10
 
-export default function BusinessCard({ userId, name, role, typeName, hintId, flipped, onFlip }: BusinessCardProps) {
+export default function BusinessCard({ userId, name, role, typeName, typeCode, hintId, flipped, onFlip }: BusinessCardProps) {
   const { t } = useTranslation()
   const [host] = useState(() => window.location.host)
   const long = name.length > LONG_NAME
+  const special = specialArchOf(typeCode)
+  // A tall head takes a smaller perched arch, so it never reaches the sentence above.
+  const rise = special.head ? ARCH_HEAD_RISE[special.head] : 1
 
   function onKeyDown(e: KeyboardEvent) {
     if (e.key !== 'Enter' && e.key !== ' ') return
@@ -48,8 +54,7 @@ export default function BusinessCard({ userId, name, role, typeName, hintId, fli
         onKeyDown={onKeyDown}
       >
         <div className={`${s.face} ${scene.palette} ${flipped ? s.away : ''}`}>
-          {/* The basic arch for everyone; a personal "special arch" will go here. */}
-          <ArchScene still archShare={0.56} groundShare={0.37} className={s.scene}>
+          <ArchScene still special={special} archShare={0.56} groundShare={0.37} className={s.scene}>
             <div className={s.plate}>
               <span className={`${s.name} ${long ? s.nameLong : ''}`}>{name}</span>
               {role && <span className={s.role}>{role}</span>}
@@ -62,7 +67,7 @@ export default function BusinessCard({ userId, name, role, typeName, hintId, fli
         <div className={`${s.face} ${s.back} ${flipped ? '' : s.away}`}>
           <span className={s.call}>{t('share.scanQr')}</span>
           <span className={s.perch}>
-            <Arch size="auto" still className={s.perched} style={{ width: 'auto', height: 'min(100%, 90px)' }} />
+            <Arch size="auto" still special={special} className={s.perched} style={{ width: 'auto', height: `min(${100 / rise}%, ${90 / rise}px)` }} />
           </span>
           <span className={s.qr}>
             <ProfileQr userId={userId} size={196} />

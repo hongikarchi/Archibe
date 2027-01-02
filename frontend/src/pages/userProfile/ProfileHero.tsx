@@ -4,6 +4,7 @@ import FlipPhoto from '../../components/FlipPhoto.tsx'
 import PentagonChart from '../../components/PentagonChart.tsx'
 import EmptyPentagon from '../../components/EmptyPentagon.tsx'
 import PentagonSheet from '../../components/PentagonSheet.tsx'
+import ProfileArch from '../../components/profile/ProfileArch.tsx'
 import { personalityVector, type Axes } from '../../utils/pentagon.ts'
 import { uploadAvatar } from '../../api/profiles.ts'
 import { useRoleText } from '../../hooks/useRoleText.ts'
@@ -258,6 +259,7 @@ export default function ProfileHero({
   return (
     /* HERO BLOCK — narrower nested column (max-width 480) */
     <div style={{ maxWidth: 480, margin: '0 auto 12px' }}>
+      <ProfileArch typeCode={personality?.type_code} />
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
 
         {isMe || vector ? (

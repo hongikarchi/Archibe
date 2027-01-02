@@ -4,6 +4,7 @@ import Arch from '../components/Arch.tsx'
 import BoardCard from '../components/profile/BoardCard.tsx'
 import EmptyState from '../components/EmptyState.tsx'
 import PageLogoHeader from '../components/PageLogoHeader.tsx'
+import ProfileArch from '../components/profile/ProfileArch.tsx'
 import Skeleton from '../components/Skeleton.tsx'
 import { getPublicUserProfile } from '../api/profiles.ts'
 import { useRoleText } from '../hooks/useRoleText.ts'
@@ -119,6 +120,7 @@ function PublicProfile({ userId }: { userId: string }) {
               : <p className={s.message}>{t('profileB3.profileNotFound')}</p>
           ) : !user ? (
             <div role="status" aria-label={t('profileB3.loadingProfile')}>
+              <Skeleton radius="var(--radius-lg)" style={{ height: 200, marginBottom: 16 }} />
               <div className={s.identity}>
                 <Skeleton radius="50%" style={{ width: 120, height: 120 }} />
                 <Skeleton style={{ width: 140, height: 28, marginTop: 12 }} />
@@ -130,6 +132,7 @@ function PublicProfile({ userId }: { userId: string }) {
             </div>
           ) : (
             <main>
+              <ProfileArch typeCode={user.personality?.type_code} />
               <div className={s.identity}>
                 {user.avatar_url && !photoFailed ? (
                   <img src={user.avatar_url} alt={t('profile.avatarAlt')} className={s.photo} onError={() => setPhotoFailed(true)} />

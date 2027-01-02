@@ -32,6 +32,11 @@
   animation: blink 4s infinite;
 }
 
+/* The special arch's 'sure' eyes are outlined too. */
+.eyesSure {
+  stroke: var(--arch-eyes);
+}
+
 .eyesLine {
   fill: none;
   stroke: var(--arch-eyes);

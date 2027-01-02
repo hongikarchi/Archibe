@@ -732,10 +732,14 @@ A small arch-shaped robot: two legs, a window for a face, two eyes. It is the ap
 icon turned into a character, and it replaces the AI-made building picture on result
 cards, saved reports, social cards and profile boards.
 
-- **Two kinds, one component.** The **persona arch** (페르소나 아치) belongs to one report:
+- **Three kinds, one component.** The **persona arch** (페르소나 아치) belongs to one report:
   body, greenery on its head (vines or a little grass) and an object beside it, put together from pre-drawn parts by
-  rule, never by an image AI. The **basic arch** (기본 아치) is the black one. Do not call
-  either of them "내 아치".
+  rule, never by an image AI. The **basic arch** (기본 아치) is the black one. The
+  **special arch** (특별 아치) belongs to a person: body color, eyes, head part from the
+  personality type, and a bag. Rules: `docs/decisions/2027-01-02-special-arch.md`. Do not call
+  any of them "내 아치".
+- Special arch: profile and business card (§8.17). Without a visible type (not assessed, or
+  hidden) it is the basic arch with a yellow bag, and the page does not say why.
 - Persona arch: report, result cards, board cards in the social list and on the profile,
   board cover. Basic arch: search, chat result, loading, taste found, empty messages, and
   boards without a report.
@@ -770,7 +774,6 @@ darker shade of it (§1.2) for the pentagon, white for the person's shape. Tappi
 side still changes the photo.
 
 - **Not assessed yet**: an empty pentagon with a grey dashed outline, nothing inside.
-  Provisional (2026-12-31): a special arch per personality type is planned.
 - **Another person**: their shape is white, the viewer's own shape is a dashed outline over
   it in the sheet. Without a visible result there is only the photo: no dots, no hint, and
   the page does not say why.
@@ -812,20 +815,19 @@ is 16px; titles and running text sit 22px from the edge.
 | **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list. Competitions: accent-tint cards with a status pill and a large Jua "D-11"; closed ones on surface-2 |
 | **Messages, empty** | Scene in a `--radius-lg` card: a small arch carries a notebook and wanders slowly (15s loop). Title, one line, button "소셜에서 사람 찾기" to `/people` |
 | **Messages** | One rounded card per conversation: unread on `--accent-tint` with a count, read on a quiet surface. Without a photo the circle shows a white initial on one of four fixed colors |
-| **Profile** | Photo circle 148px that flips to the pentagon (§8.14), name, counts, then board cards in two columns |
+| **Profile** | Scene band with the special arch (200px, `--radius-lg`), photo circle 148px that flips to the pentagon (§8.14), name, counts, then board cards in two columns |
 | **Assessment** | Progress bar (§8.13) under the top bar, question card with five pill answers; result as an accent card like the pentagon sheet |
-| **Profile, logged out** | What the QR code opens: logo, "로그인" at the right, photo, name, role and affiliation, type name, public boards in two columns, and a fixed accent panel with one button, "내 취향 찾기". No tab bar, no counts, no links |
+| **Profile, logged out** | What the QR code opens: logo, "로그인" at the right, scene band with the special arch, photo, name, role and affiliation, type name, public boards in two columns, and a fixed accent panel with one button, "내 취향 찾기". No tab bar, no counts, no links |
 
 ### 8.17 Business Card
 Decided 2026-12-31. A sheet (§8.10) with one portrait card (306x500) that flips on tap,
 then "링크 복사" and "공유하기". On a small screen the sheet may use the full height
 (an exception to §8.10) and the card shrinks; the QR code never goes below 150px.
 
-- **Front**: scene (§8.15) with the **basic arch**, never the persona arch of a board. A special
-  arch per person will take its place (planned, not designed yet); white plate with name, role and affiliation, type name in words. Empty
+- **Front**: scene (§8.15) with the person's **special arch** (§8.12), never the persona arch of a board; white plate with name, role and affiliation, type name in words. Empty
   lines are left out. Email, Instagram and website are not on the card.
 - **Back**: `--accent-1-fill`, one Jua sentence, the QR code on a white panel with the
-  basic arch standing on it. The code is dark on white in every theme so cameras can read it.
+  special arch standing on it. The code is dark on white in every theme so cameras can read it.
 
 ### 8.18 Swipe Pill
 Decided 2027-01-02. The accent button above the tab bar while swiping (`FinishReportButton`):

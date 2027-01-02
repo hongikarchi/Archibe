@@ -1,11 +1,14 @@
 /*
- * Persona arch parts (issue #641): body patterns, head parts and the things beside the
- * arch, ported shape for shape from the approved drawing. Same viewBox as Arch.tsx, the
- * only component that renders these. Fixed colors live here and in archColors.ts.
+ * Arch parts (issue #641): persona body patterns, head parts, the things beside the arch
+ * and the special arch's bag, ported shape for shape from the approved drawings. Same
+ * viewBox as Arch.tsx, the only component that renders these. Fixed colors live here and
+ * in archColors.ts.
  */
 import { ARCH_PALETTES } from './archColors.ts'
+import type { SpecialArchColors } from './archColors.ts'
 import type { ArchBody, ArchColor, ArchHead, ArchSide, PersonaArch } from '../utils/personaArch.ts'
 import { archColorsOf } from '../utils/personaArch.ts'
+import type { SpecialArch } from '../utils/specialArch.ts'
 
 const n = (v: number) => +v.toFixed(2)
 const at = (deg: number, r: number): [number, number] =>
@@ -176,10 +179,12 @@ function antenna() {
   </>
 }
 
+type HeadOwner = PersonaArch | SpecialArch
+
 /* The tower takes the color of its body (a shade darker on white plaster). */
-function castle(parts: PersonaArch) {
-  const { base, edge } = archColorsOf(parts)
-  const fill = parts.body === 'plaster' ? '#E6D9BD' : base
+function castle(parts: HeadOwner) {
+  const { base, edge } = 'body' in parts ? archColorsOf(parts) : parts.colors
+  const fill = 'body' in parts && parts.body === 'plaster' ? '#E6D9BD' : base
   return <>
     {rect(8.6, 1.5, 6.8, 5, fill)}
     {[8.1, 10.95, 13.8].map(x => rect(x, -.3, 2.1, 2.2, fill, x))}
@@ -208,13 +213,13 @@ function bird() {
   </>
 }
 
-const HEADS: Record<ArchHead, (parts: PersonaArch) => React.JSX.Element> =
+const HEADS: Record<ArchHead, (parts: HeadOwner) => React.JSX.Element> =
   { vine, little, roof, chimney, antenna, castle, pinwheel, bird }
 /* Drawn before the body; the others sit on top of it. */
 const BEHIND: ReadonlySet<ArchHead> = new Set<ArchHead>(['chimney', 'antenna', 'castle', 'pinwheel'])
 
 /** The head part, if it belongs in this layer. Rendered once before and once after the body. */
-export function ArchHeadPart({ parts, behind }: { parts: PersonaArch; behind: boolean }) {
+export function ArchHeadPart({ parts, behind }: { parts: HeadOwner; behind: boolean }) {
   if (!parts.head || BEHIND.has(parts.head) !== behind) return null
   return HEADS[parts.head](parts)
 }
@@ -286,5 +291,19 @@ export function ArchSidePart({ side }: { side: ArchSide }) {
   return <>
     <ellipse cx="23.200" cy="19.900" rx="3.100" ry=".5" fill="#000" opacity=".16" />
     {SIDES[side]()}
+  </>
+}
+
+/* ── The special arch's bag, a building peeking out of it (drawn over the body) ── */
+export function ArchBag({ colors }: { colors: SpecialArchColors }) {
+  return <>
+    <g transform="rotate(9 19 14)">
+      <path d="M17.700 15.500v-3.600l1.450-1.250 1.450 1.250v3.600z" fill="#fff" />
+      {line('M17.250 12.150l1.900-1.650 1.900 1.650', colors.roof, .65)}
+      {box(18.65, 12.25, 1, 1, .15, colors.pane)}
+    </g>
+    {box(16.6, 13.7, 4.8, 4.2, .8, colors.bag)}
+    <path d="M16.600 14.500a.8.8 0 0 1 .8-.8h3.200a.8.8 0 0 1 .8.8v.9q0 .7-.7.7h-3.400q-.7 0-.7-.7z" fill={colors.flap} />
+    {dot(19, 16.1, .38, '#fff')}
   </>
 }

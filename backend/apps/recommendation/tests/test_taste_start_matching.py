@@ -146,14 +146,32 @@ def _w(axis):
 
 def test_ranking_ties_penalty_and_keys(fake):
     out = matching.top_matches([_use(), _jp(), _brick()], limit=10)
-    # b4 = use + country - brick = 4; b2/b5 = country = 3 (tie -> snapshot order).
-    assert _ids(out) == ['b4', 'b2', 'b5']
-    assert out[0]['score'] == _w('use') + _w('country') - _w('material')
-    assert out[0]['hit'] == 2 and out[0]['total'] == 2
-    assert out[0]['matched_keys'] == [('use', 'Housing'), ('country', JP)]
-    assert out[1] == {'canonical_bld_id': 'b2', 'score': _w('country'),
+    # b4 is brick -> gone although it matches both want tags; b2/b5 tie -> snapshot order.
+    assert _ids(out) == ['b2', 'b5']
+    assert out[0] == {'canonical_bld_id': 'b2', 'score': _w('country'),
                       'matched_keys': [('country', JP)], 'hit': 1, 'total': 2}
     assert type(out[0]['score']) is float
+    assert _ids(matching.ranked_pool([_use(), _jp(), _brick()])) == ['b2', 'b5']
+    best = matching.top_matches([_use(), _jp()], limit=1)[0]
+    assert best['matched_keys'] == [('use', 'Housing'), ('country', JP)]
+    assert best['score'] == _w('use') + _w('country')
+
+
+def test_drop_excluded_keeps_order_and_unknown_ids(fake):
+    assert matching.drop_excluded([_brick()], ['b5', 'b4', 'zz', 'b1', 'b2']) == ['b5', 'zz', 'b2']
+
+
+def test_drop_excluded_without_exclude_tags_runs_no_query(fake):
+    assert matching.drop_excluded([_jp()], ['b4']) == ['b4']
+    assert fake.calls == []
+
+
+def test_region_excluded_country(fake):
+    asia = make_tag('region', 'Asia')
+    fake.members = {asia.match['location_country'][0]: ['b1', 'b2', 'b3'], JP: ['b2']}
+    japan_out = make_tag('country', JP, 'exclude')
+    # the fake matches a list parameter on its first item: 'China' for Asia
+    assert _ids(matching.top_matches([asia, japan_out], limit=10)) == ['b1', 'b3']
 
 
 def test_exclude_penalty_factor_applies(fake, settings):
@@ -341,7 +359,7 @@ def test_hung_refresh_is_given_up_on(fake, clock):
 
 def test_warm_tag_sets_covers_the_vocabulary(fake):
     matching.warm_tag_sets()
-    assert len(fake.calls) == 8               # snapshot + 7 axes
+    assert len(fake.calls) == 9               # snapshot + 8 axes
     seen = len(fake.calls)
     matching.top_matches([_use(), _brick(), make_tag('element', 'Courtyard'),
                           make_tag('built', 'built_only')])
@@ -452,3 +470,14 @@ class TestViews:
         assert [c['card']['canonical_bld_id'] for c in cards] == ['b2', 'c3', 'd4']
         assert all(c['hit'] == 0 and c['total'] == 0 for c in cards)
         assert dr.call_args.kwargs['n'] == 4
+
+    def test_exclude_only_random_cards_are_filtered(self, auth_client):
+        tag = make_tag('material', 'brick', 'exclude').to_dict()
+        db = FakeBuildings(['a1', 'b2', 'c3', 'd4', 'e5'], {'brick': ['b2']})
+        with mock.patch.object(matching, 'connections', db), \
+                mock.patch('apps.recommendation.views.taste_start.engine.get_diverse_random',
+                           return_value=[_card(i) for i in db.ids]) as dr:
+            r = auth_client.post(CARDS, {'tags': [tag]}, format='json')
+        assert r.status_code == 200
+        assert [c['card']['canonical_bld_id'] for c in r.json()['cards']] == ['a1', 'c3', 'd4']
+        assert dr.call_args.kwargs['n'] == 30

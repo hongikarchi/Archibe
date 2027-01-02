@@ -56,9 +56,13 @@ def _parse_exclude_ids(raw):
 def _build_cards(tags, exclude_ids):
     """Top-3 cards in match order: [{card, matched_keys, hit, total}]."""
     if not matching.has_want_tags(tags):
-        n = CARD_COUNT + len(exclude_ids)
+        # With exclude tags ask for far more, then filter.
+        ruled_out = any(t.polarity == 'exclude' for t in tags)
+        n = CARD_COUNT * (10 if ruled_out else 1) + len(exclude_ids)
         cards = [c for c in engine.get_diverse_random(n=n)
-                 if c.get('canonical_bld_id') not in set(exclude_ids)][:CARD_COUNT]
+                 if c.get('canonical_bld_id') not in set(exclude_ids)]
+        keep = set(matching.drop_excluded(tags, [c.get('canonical_bld_id') for c in cards]))
+        cards = [c for c in cards if c.get('canonical_bld_id') in keep][:CARD_COUNT]
         return [{'card': c, 'matched_keys': [], 'hit': 0, 'total': 0} for c in cards]
 
     matches = matching.top_matches(tags, exclude_ids=exclude_ids, limit=CARD_COUNT)

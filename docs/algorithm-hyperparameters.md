@@ -13,8 +13,8 @@ parameter, comment it there. Design intent and phase semantics: `docs/algorithm.
 | Key | Value | Type | Meaning (from code comment) |
 |---|---|---|---|
 | `bounded_pool_target` | 150 | int | N: session card pool size (taste_v2: tag-ranked pool page size) |
-| `taste_tag_weights` | `{use: 3, country: 3, material: 2, style: 2, year: 2, built: 2, element: 2, atmosphere: 1, color: 1}` | dict | Taste-start tag matching: fixed per-axis weights for ranking buildings by recognised tags. score = sum(weight of matched want tags) - factor * sum(weight of matched exclude tags). |
-| `taste_exclude_penalty_factor` | 1.0 | float | exclude tag = penalty (factor x axis weight), never a hard filter |
+| `taste_tag_weights` | `{use: 3, country: 3, material: 2, style: 2, year: 2, built: 2, element: 2, atmosphere: 1, color: 1, region: 3}` | dict | Taste-start tag matching: fixed per-axis weights for ranking buildings by recognised tags. score = sum(weight of matched want tags) - factor * sum(weight of matched exclude tags). |
+| `taste_exclude_penalty_factor` | 1.0 | float | exclude tags are removed from search results and pools; this only scores cards already in a pool (factor x axis weight) |
 | `taste_v2_check_share_one_like` | 0.5 | float | check-card share with exactly 1 like |
 | `taste_v2_check_share_consistent` | 0.25 | float | >=2 likes, mutually similar (3:1 match:check) |
 | `taste_v2_check_share_inconsistent` | 0.5 | float | >=2 likes, dissimilar (1:1) |

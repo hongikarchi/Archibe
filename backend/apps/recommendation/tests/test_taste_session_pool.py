@@ -17,6 +17,7 @@ def m():
     with mock.patch.object(sp, 'matching') as matching, mock.patch.object(sp, 'engine') as engine:
         matching.ranked_pool.return_value = []
         matching.score_ids.return_value = {}
+        matching.drop_excluded.side_effect = lambda tags, ids: list(ids)
         engine._random_pool.return_value = []
         yield SimpleNamespace(matching=matching, engine=engine)
 
@@ -76,6 +77,30 @@ def test_build_pool_no_want_tags_uses_diverse_scored(m):
     pool, scores = sp.build_pool(EXCL_ONLY, ['s1'], ['x'])
     assert pool == ['s1', 'q', 'z']                # sorted, excluded x/s1 removed, start first
     assert scores['q'] == -2.0 and scores['z'] == 0.0 and scores['s1'] == 0.0
+
+
+def _without(*gone):
+    return lambda tags, ids: [i for i in ids if i not in gone]
+
+
+def test_build_pool_diverse_drops_excluded_and_oversamples_but_keeps_start_ids(m):
+    m.matching.drop_excluded.side_effect = _without('q', 's1')
+    m.engine._random_pool.return_value = ['z', 'q', 's1']
+    pool, _ = sp.build_pool(EXCL_ONLY, ['s1'], [])
+    assert pool == ['s1', 'z']
+    assert m.engine._random_pool.call_args.args[0] == 150 * sp._OVERSAMPLE + 1
+
+
+def test_refresh_off_tag_drops_excluded_from_both_sources(m):
+    tags = WANT + EXCL_ONLY
+    m.matching.drop_excluded.side_effect = _without('bad')
+    m.engine.compute_taste_centroids.return_value = ([np.ones(2)], np.ones(2))
+    m.engine.taste_ranked_page.return_value = [{'canonical_bld_id': 'bad'}]
+    m.engine._random_pool.return_value = ['bad', 'r1']
+    s = session(['p0'], ['p0'], tags=tags)
+    assert sp.refresh_if_low(s, [{'embedding': [0.1, 0.1], 'round': 1}]) is True
+    assert s.pool_ids == ['p0', 'r1']
+    assert m.engine.taste_ranked_page.call_args.args[2] == 150 * sp._OVERSAMPLE
 
 
 # -- refresh_if_low --------------------------------------------------------------

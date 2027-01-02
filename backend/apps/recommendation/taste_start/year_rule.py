@@ -22,21 +22,27 @@ def parse_years(text):
       "2010년대" -> (2010, 2019); "90년대" -> (1990, 1999);
       "2000년 이후" -> (2000, None); "1950년 이전" -> (None, 1950).
     """
+    found = find_years(text)
+    return found[0] if found else None
+
+
+def find_years(text):
+    """parse_years plus the (start, end) of the words that produced the range, or None."""
     m = _DECADE_4.search(text)
     if m:
         d = int(m.group(1)) // 10 * 10
-        return (d, d + 9)
+        return (d, d + 9), m.span()
     m = _DECADE_2.search(text)
     if m:
         d = int(m.group(1))
         d = (1900 if d >= 30 else 2000) + d
-        return (d, d + 9)
+        return (d, d + 9), m.span()
     m = _AFTER.search(text)
     if m:
-        return (int(m.group(1)), None)
+        return (int(m.group(1)), None), m.span()
     m = _BEFORE.search(text)
     if m:
-        return (None, int(m.group(1)))
+        return (None, int(m.group(1))), m.span()
     return None
 
 

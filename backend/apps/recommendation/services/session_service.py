@@ -220,9 +220,11 @@ def _create_session_from_filters(request, profile, recent_cutoff, project, force
                          matching.top_matches(tags, exclude_ids=exclude_ids, limit=_MAX_START_IDS)]
         else:
             excl = set(exclude_ids)
-            start_ids = [c['canonical_bld_id'] for c in
-                         engine.get_diverse_random(n=_MAX_START_IDS + len(excl))
-                         if c and c.get('canonical_bld_id') not in excl][:_MAX_START_IDS]
+            ruled_out = any(t.polarity == 'exclude' for t in tags)
+            n = _MAX_START_IDS * (10 if ruled_out else 1) + len(excl)
+            start_ids = matching.drop_excluded(tags, [
+                c['canonical_bld_id'] for c in engine.get_diverse_random(n=n)
+                if c and c.get('canonical_bld_id') not in excl])[:_MAX_START_IDS]
     if not start_ids:
         return Response({'detail': 'No buildings match your criteria'}, status=404)
 

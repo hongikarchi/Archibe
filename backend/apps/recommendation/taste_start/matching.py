@@ -6,7 +6,9 @@ never ILIKE substring), and buildings get a weighted score:
 
     score = sum(weight of satisfied want tags) - factor * sum(weight of satisfied exclude tags)
 
-Exclude is a penalty, never a filter. Candidates must satisfy >= 1 want tag.
+Exclude is a hard filter for search results and pools: candidates must satisfy
+>= 1 want tag and no exclude tag. The penalty term only shows in score_ids (cards
+that are already in a pool).
 Ordering is deterministic: score DESC, n_sources DESC, confidence_tier
 (T1 > T2 > T3), canonical_bld_id ASC.
 
@@ -298,7 +300,7 @@ def warm_tag_sets():
     axes = [[make_tag('use', v, kind='program') for v in vocab.PROGRAM]
             + [make_tag('use', v, kind='typology') for v in vocab.TYPOLOGY]]
     axes += [[make_tag(axis, v) for v in vocab.AXIS_VOCAB[axis]]
-             for axis in ('style', 'atmosphere', 'color', 'material', 'element', 'built')]
+             for axis in ('style', 'atmosphere', 'color', 'region', 'material', 'element', 'built')]
     snap = _snapshot()
     for tags in axes:
         _tag_sets(snap, scored_tags(tags))
@@ -345,6 +347,9 @@ def _run(tags, exclude_ids, limit):
     sets = _tag_sets(snap, scored)
     score = _scores(scored, sets, len(snap.ids))
     candidates = np.logical_or.reduce([sets[i] for i in want_idx])
+    for tag, members in zip(scored, sets):
+        if tag.polarity == 'exclude':
+            candidates &= ~members
     candidates[[snap.pos[b] for b in exclude_ids if b in snap.pos]] = False
     at = np.flatnonzero(candidates)                     # already in tie-break order
     at = at[np.argsort(-score[at], kind='stable')]
@@ -361,6 +366,20 @@ def _run(tags, exclude_ids, limit):
             'total': total,
         })
     return out
+
+
+def drop_excluded(tags, ids):
+    """`ids` in order, minus buildings that satisfy an exclude tag (for paths outside _run).
+
+    Ids not in the snapshot stay. No query when there are no exclude tags.
+    """
+    ids = list(ids)
+    excluded = [t for t in scored_tags(tags) if t.polarity == 'exclude']
+    if not ids or not excluded:
+        return ids
+    snap = _snapshot()
+    sets = _tag_sets(snap, excluded)
+    return [b for b in ids if b not in snap.pos or not any(s[snap.pos[b]] for s in sets)]
 
 
 def score_ids(tags, ids):

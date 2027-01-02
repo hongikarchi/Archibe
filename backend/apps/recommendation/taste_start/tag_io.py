@@ -12,7 +12,7 @@ from . import vocab
 from .recognizer import make_tag
 
 MAX_TAGS = 30
-_TAG_AXES = ('style', 'atmosphere', 'color', 'country', 'material', 'element', 'built')
+_TAG_AXES = ('style', 'atmosphere', 'color', 'country', 'region', 'material', 'element', 'built')
 
 
 def _is_year(v):

@@ -19,6 +19,7 @@ function TagChip({ tag, matched, language, t }) {
 export default function Round({ round, isLatest, language, t, busy, starting, onStep, onFindAgain, onStart, onCardReport, onCardCancel, onQuerySheet, sheetOpen }) {
   const front = round.cards[round.index] || round.cards[0]
   const chips = useMemo(() => buildChips(round.tags, front?.matched_keys), [round.tags, front])
+  const excluded = round.tags.filter(tg => tg.polarity === 'exclude')
   const n = round.cards.length
   const reports = round.reports || {}
   const kept = keptCards(round.cards, reports).length
@@ -29,11 +30,21 @@ export default function Round({ round, isLatest, language, t, busy, starting, on
       <UserBubble text={round.text} />
 
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
-        {chips.length > 0 && (
+        {(chips.length > 0 || excluded.length > 0) && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {chips.map(({ tag, matched }) => (
               <TagChip key={tagKey(tag)} tag={tag} matched={matched} language={language} t={t} />
             ))}
+            {excluded.map(tg => (
+              <span key={`exclude:${tagKey(tg)}`} className={`${ps.tag} ${ps.tagExcluded}`}>
+                {t('search.tasteTagExcluded', { label: tagLabel(tg, language) })}
+              </span>
+            ))}
+          </div>
+        )}
+        {round.source === 'dictionary' && (
+          <div style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-text-muted)', wordBreak: 'keep-all' }}>
+            {t('search.tasteWordsOnly')}
           </div>
         )}
         {round.tags.length > 0 && (

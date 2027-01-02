@@ -37,11 +37,11 @@ export default function QueryReportSheet({ round, language, t, onClose, onSubmit
           const on = picked.includes(k)
           return (
             <button
-              key={k} type="button" aria-pressed={on}
+              key={`${tg.polarity}:${k}`} type="button" aria-pressed={on}
               className={btn.chip}
               onClick={() => setPicked(on ? picked.filter(x => x !== k) : [...picked, k])}
             >
-              {tg.polarity === 'exclude' ? '− ' : ''}{tagLabel(tg, language)}
+              {tg.polarity === 'exclude' ? t('search.tasteTagExcluded', { label: tagLabel(tg, language) }) : tagLabel(tg, language)}
             </button>
           )
         })}

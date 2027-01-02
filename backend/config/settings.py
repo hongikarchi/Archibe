@@ -438,9 +438,9 @@ RECOMMENDATION = {
     # score = sum(weight of matched want tags) - factor * sum(weight of matched exclude tags).
     'taste_tag_weights': {
         'use': 3, 'country': 3, 'material': 2, 'style': 2, 'year': 2, 'built': 2,
-        'element': 2, 'atmosphere': 1, 'color': 1,
+        'element': 2, 'atmosphere': 1, 'color': 1, 'region': 3,
     },
-    'taste_exclude_penalty_factor': 1.0,  # exclude tag = penalty (factor x axis weight), never a hard filter
+    'taste_exclude_penalty_factor': 1.0,  # exclude tags are removed from search results and pools; this only scores cards already in a pool (factor x axis weight)
     # taste_v2 -- Taste-start redesign (docs/decisions/2026-10-11-taste-start-redesign.md §5/§8)
     'taste_v2_check_share_one_like': 0.5,       # check-card share with exactly 1 like
     'taste_v2_check_share_consistent': 0.25,    # >=2 likes, mutually similar (3:1 match:check)

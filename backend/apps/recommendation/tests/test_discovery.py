@@ -7,13 +7,14 @@ Tests cover:
   - DiscoveryPromoteView POST (by draft_id, most-recent fallback, 400 no likes)
   - _tier_from_project_rows tier boundaries on DB boards (drafts are counted)
   - create_discovery_draft always creates a new board
-  - get_discovery_draft ownership + prefix guard
+  - get_discovery_draft ownership + draft guard
   - is_discovery_draft_name predicate
   - _interleave_local_global pattern check
   - Profile board list now includes discovery draft boards
   - ISSUE 1: promote-to-taste reuses the draft Project (single board)
   - ISSUE 2: create_discovery_draft with tz_offset_minutes uses local time
 """
+import re
 from datetime import timedelta
 
 import numpy as np
@@ -21,8 +22,8 @@ import pytest
 from unittest.mock import patch, MagicMock
 
 from apps.recommendation.models import Project
+from apps.recommendation.draft_name import DRAFT_NAME_PATTERN
 from apps.recommendation.discovery_feed import (
-    DISCOVERY_DRAFT_PREFIX,
     create_discovery_draft,
     get_discovery_draft,
     is_discovery_draft_name,
@@ -30,6 +31,9 @@ from apps.recommendation.discovery_feed import (
     _greedy_fps,
     _tier_from_project_rows,
 )
+
+
+KO_NAME = r'\d{1,2}월 \d{1,2}일 (새벽|아침|낮|저녁|밤)의 탐색'
 
 
 def _tier_for(profile):
@@ -68,24 +72,21 @@ def test_create_discovery_draft_makes_new_board(user_profile):
     d1 = create_discovery_draft(user_profile)
     d2 = create_discovery_draft(user_profile)
     assert d1.project_id != d2.project_id
-    assert d1.name.startswith(DISCOVERY_DRAFT_PREFIX)
-    assert d2.name.startswith(DISCOVERY_DRAFT_PREFIX)
+    assert is_discovery_draft_name(d1.name)
+    assert is_discovery_draft_name(d2.name)
     assert d1.visibility == 'public'
     assert d2.visibility == 'public'
     # Both boards exist in DB
     assert Project.objects.filter(
-        user=user_profile, name__startswith=DISCOVERY_DRAFT_PREFIX
+        user=user_profile, name__regex=DRAFT_NAME_PATTERN
     ).count() == 2
 
 
 @pytest.mark.django_db
 def test_create_discovery_draft_name_format(user_profile):
-    """Draft name must match 'discovery_YYMMDD_HHMM' format."""
-    import re
+    """A Korean user's draft is named '<month>월 <day>일 <time of day>의 탐색'."""
     draft = create_discovery_draft(user_profile)
-    assert re.match(r'^discovery_\d{6}_\d{4}$', draft.name), (
-        f"Name '{draft.name}' does not match expected format 'discovery_YYMMDD_HHMM'"
-    )
+    assert re.fullmatch(KO_NAME, draft.name), draft.name
 
 
 # ── get_discovery_draft ───────────────────────────────────────────────────────
@@ -492,7 +493,7 @@ def test_feedback_without_draft_id_creates_new_draft(auth_client, user_profile):
     # A draft board must have been created
     draft_id = payload['draft_id']
     draft = Project.objects.get(project_id=draft_id, user=user_profile)
-    assert draft.name.startswith(DISCOVERY_DRAFT_PREFIX)
+    assert is_discovery_draft_name(draft.name)
     liked_ids = [e['id'] if isinstance(e, dict) else e for e in draft.liked_ids]
     assert 'bld_000001' in liked_ids
 
@@ -538,7 +539,7 @@ def test_feedback_with_valid_draft_id_appends_to_same_draft(auth_client, user_pr
 
     # Only 1 draft board was created (not 2)
     assert Project.objects.filter(
-        user=user_profile, name__startswith=DISCOVERY_DRAFT_PREFIX
+        user=user_profile, name__regex=DRAFT_NAME_PATTERN
     ).count() == 1
 
 
@@ -565,7 +566,7 @@ def test_feedback_invalid_draft_id_creates_new_draft(auth_client, user_profile):
     assert payload['draft_id'] != fake_uuid
     # One draft board exists
     assert Project.objects.filter(
-        user=user_profile, name__startswith=DISCOVERY_DRAFT_PREFIX
+        user=user_profile, name__regex=DRAFT_NAME_PATTERN
     ).count() == 1
 
 
@@ -978,7 +979,7 @@ def test_feedback_malformed_draft_id_creates_new_draft_not_500(auth_client, user
     assert 'draft_id' in payload
     # A new draft board was created (graceful fallback on malformed draft_id)
     assert Project.objects.filter(
-        user=user_profile, name__startswith=DISCOVERY_DRAFT_PREFIX
+        user=user_profile, name__regex=DRAFT_NAME_PATTERN
     ).count() == 1
 
 
@@ -1287,8 +1288,8 @@ def test_promote_fallback_most_recent_also_reuses_draft(auth_client, user_profil
 @pytest.mark.django_db
 def test_create_discovery_draft_kst_offset(user_profile):
     """ISSUE 2: tz_offset_minutes=-540 (KST, browser getTimezoneOffset()) must
-    produce a board name whose HHMM equals UTC+9 local time — i.e. different
-    from the UTC-based name when the two times cross a minute boundary.
+    produce a board name from UTC+9 local time — i.e. different from the
+    UTC-based name when the two fall in different parts of the day.
 
     Strategy: freeze 'now' to a known UTC time (e.g. 2026-06-28 03:30 UTC)
     and assert the draft name uses 12:30 (UTC+9) rather than 03:30 (UTC).
@@ -1304,12 +1305,12 @@ def test_create_discovery_draft_kst_offset(user_profile):
         draft_utc = create_discovery_draft(user_profile, tz_offset_minutes=0)
         draft_kst = create_discovery_draft(user_profile, tz_offset_minutes=-540)
 
-    # UTC draft: suffix _260628_0330
-    assert draft_utc.name == 'discovery_260628_0330', (
+    # UTC draft: 03:30
+    assert draft_utc.name == '6월 28일 새벽의 탐색', (
         f'UTC draft name mismatch: {draft_utc.name!r}'
     )
-    # KST draft: UTC+9 → 03:30 + 9h = 12:30 → suffix _260628_1230
-    assert draft_kst.name == 'discovery_260628_1230', (
+    # KST draft: UTC+9 → 03:30 + 9h = 12:30
+    assert draft_kst.name == '6월 28일 낮의 탐색', (
         f'KST draft name mismatch: {draft_kst.name!r}'
     )
 
@@ -1319,10 +1320,9 @@ def test_create_discovery_draft_invalid_tz_clamps_to_utc(user_profile):
     """ISSUE 2: out-of-range or non-integer tz_offset_minutes silently falls back
     to UTC (no exception, valid board name).
     """
-    import re
     for bad_tz in [999, -999, 'bogus', None, 9999.9]:
         draft = create_discovery_draft(user_profile, tz_offset_minutes=bad_tz)
-        assert re.match(r'^discovery_\d{6}_\d{4}$', draft.name), (
+        assert is_discovery_draft_name(draft.name), (
             f'Invalid tz {bad_tz!r} produced bad name: {draft.name!r}'
         )
 
@@ -1361,9 +1361,9 @@ def test_feedback_timezone_offset_minutes_accepted(auth_client, user_profile):
     assert resp.status_code == 200
     payload = resp.json()
     draft = Project.objects.get(project_id=payload['draft_id'], user=user_profile)
-    # KST (UTC+9): 03:30 UTC → 12:30 local → 'discovery_260628_1230'
-    assert draft.name == 'discovery_260628_1230', (
-        f'Expected KST-based name discovery_260628_1230, got {draft.name!r}'
+    # KST (UTC+9): 03:30 UTC → 12:30 local
+    assert draft.name == '6월 28일 낮의 탐색', (
+        f'Expected KST-based name 6월 28일 낮의 탐색, got {draft.name!r}'
     )
 
 
@@ -1568,7 +1568,7 @@ def test_feedback_no_draft_id_twice_reuses_recent_draft(auth_client, user_profil
     assert r1.status_code == 200 and r2.status_code == 200
     assert r1.json()['draft_id'] == r2.json()['draft_id']
     assert r2.json()['draft_like_count'] == 2
-    drafts = Project.objects.filter(user=user_profile, name__startswith=DISCOVERY_DRAFT_PREFIX)
+    drafts = Project.objects.filter(user=user_profile, name__regex=DRAFT_NAME_PATTERN)
     assert drafts.count() == 1
 
 
@@ -1586,7 +1586,7 @@ def test_feedback_no_draft_id_old_draft_creates_new(auth_client, user_profile):
     assert resp.status_code == 200
     assert resp.json()['draft_id'] != str(old.project_id)
     assert Project.objects.filter(
-        user=user_profile, name__startswith=DISCOVERY_DRAFT_PREFIX
+        user=user_profile, name__regex=DRAFT_NAME_PATTERN
     ).count() == 2
 
 

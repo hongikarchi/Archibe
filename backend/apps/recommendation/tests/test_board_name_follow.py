@@ -207,12 +207,11 @@ class TestReportWriteEdgeCases:
 
 
 class TestDiscoveryDraftNameFollow:
-    """Pure rule: a discovery_ default name counts as 'not renamed by user'."""
+    """Pure rule: a discovery draft default name counts as 'not renamed by user'."""
 
-    def test_prefix_mirror_matches_discovery_feed(self):
-        from apps.recommendation import report_name
-        from apps.recommendation.discovery_feed import DISCOVERY_DRAFT_PREFIX
-        assert report_name._DISCOVERY_DRAFT_PREFIX == DISCOVERY_DRAFT_PREFIX
+    @pytest.mark.parametrize('name', ['1월 2일 밤의 탐색', 'Jan 2 night finds 2'])
+    def test_first_report_replaces_new_form_name(self, name):
+        assert followed_board_name(name, None, NEW) == '새 이름'
 
     def test_first_report_replaces_discovery_name(self):
         assert followed_board_name('discovery_261023_1430', None, NEW) == '새 이름'

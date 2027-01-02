@@ -4,9 +4,8 @@ discovery_feed.py — Discovery tab v3.2 chunk builder.
 Pure functions: no engine.py edits. Imports engine helpers read-only.
 
 Architecture:
-  - create_discovery_draft       — create a new per-session timestamped draft board
+  - create_discovery_draft       — create a new per-session draft board
   - get_discovery_draft          — look up a draft by id (ownership + draft guard)
-  - is_discovery_draft_name      — predicate for draft-board name detection
   - is_discovery_draft           — the same for a board, also after its report renamed it
   - _tier_from_project_rows      — 3-Tier logic (cold / single / multi)
   - build_discovery_chunk        — Exclusion Zone + FPS split + micro-interleave
@@ -28,6 +27,7 @@ from django.core.exceptions import ValidationError
 from django.db import connections as _dj_connections
 from django.utils import timezone
 
+from .draft_name import DRAFT_NAME_PATTERN, build_draft_name, is_discovery_draft_name
 from .models import Project
 from . import engine, discovery_pool
 from .engine_vecmath import _normalize
@@ -36,11 +36,10 @@ logger = logging.getLogger('apps.recommendation')
 
 RC = settings.RECOMMENDATION  # shorthand
 
-# Per-session draft boards are named with this prefix (e.g. 'discovery_260604_1430').
+# Per-session draft boards are recognised by their default name (draft_name.py).
 # These are normal visible boards — shown on the profile, not hidden.
-DISCOVERY_DRAFT_PREFIX = 'discovery_'
 
-# The persona report gives a draft its own name, so the prefix is gone after it.
+# The persona report gives a draft its own name, so the default name is gone after it.
 # The report then carries the origin: its generation_id starts with this mark
 # (views/reports.py). That id is opaque to clients and never shown to viewers.
 DISCOVERY_REPORT_MARK = 'discovery-'
@@ -61,12 +60,7 @@ def _liked_id_only(liked_ids):
     ]
 
 
-# ── Draft name predicate ──────────────────────────────────────────────────────
-
-def is_discovery_draft_name(name):
-    """Return True iff `name` looks like a discovery draft board name."""
-    return bool(name) and name.startswith(DISCOVERY_DRAFT_PREFIX)
-
+# ── Draft check ───────────────────────────────────────────────────────────────
 
 def is_discovery_draft(project):
     """True iff the board is a discovery draft, also after its report renamed it."""
@@ -82,7 +76,8 @@ def is_discovery_draft(project):
 def create_discovery_draft(profile, tz_offset_minutes=0):
     """Create a brand-new per-session Discovery draft Project.
 
-    Name format: 'discovery_YYMMDD_HHMM' (e.g. 'discovery_260604_1430').
+    Name: date and time of day in the user's language (draft_name.build_draft_name),
+    e.g. '1월 2일 밤의 탐색' / 'Jan 2 night finds', numbered if already taken.
     Every call creates a NEW board — NOT get_or_create.
 
     tz_offset_minutes: the browser's getTimezoneOffset() value (minutes,
@@ -96,7 +91,7 @@ def create_discovery_draft(profile, tz_offset_minutes=0):
       disliked_ids = Discovery passes (list[str], rolling history)
 
     Draft boards are visible on the profile (normal boards with a
-    name-prefix convention, not a hidden reserved name).
+    naming convention, not a hidden reserved name).
     """
     try:
         tz_offset_minutes = int(tz_offset_minutes)
@@ -114,7 +109,11 @@ def create_discovery_draft(profile, tz_offset_minutes=0):
     else:
         local_dt = timezone.now()  # UTC fallback
 
-    name = DISCOVERY_DRAFT_PREFIX + local_dt.strftime('%y%m%d_%H%M')
+    name = build_draft_name(
+        local_dt,
+        profile.language or 'ko',
+        Project.objects.filter(user=profile).values_list('name', flat=True),
+    )
     draft = Project.objects.create(
         user=profile,
         name=name,
@@ -143,7 +142,7 @@ def get_or_create_recent_discovery_draft(profile, tz_offset_minutes=0, guest_boa
             Project.objects
             .filter(
                 user=profile,
-                name__startswith=DISCOVERY_DRAFT_PREFIX,
+                name__regex=DRAFT_NAME_PATTERN,
                 created_at__gte=cutoff,
             )
             .order_by('-created_at')

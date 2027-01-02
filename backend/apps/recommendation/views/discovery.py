@@ -6,7 +6,7 @@ POST /api/v1/discovery/feedback/           — record like/dislike into a draft 
 POST /api/v1/discovery/promote-to-taste/  — promote draft likes into a pre-seeded Taste session
 
 v3.2 changes vs v3.1:
-  - Draft boards are per-session timestamped (name = 'discovery_YYMMDD_HHMM').
+  - Draft boards are per-session, named by date and time of day (draft_name.py).
   - feedback/ accepts optional draft_id; returns draft_id in response.
   - promote-to-taste/ accepts optional draft_id; falls back to most-recent draft.
   - Draft boards are visible on the user's profile (normal boards).
@@ -39,8 +39,8 @@ from ..services.hydration import cache_embedding
 from ..services import promote_prefetch
 from ..throttles import PromoteToTasteThrottle
 from ..taste_start import session_pool, session_selector, swipe_rules
+from ..draft_name import DRAFT_NAME_PATTERN
 from ..discovery_feed import (  # noqa: F401
-    DISCOVERY_DRAFT_PREFIX,
     get_or_create_recent_discovery_draft,
     get_discovery_draft,
     _tier_from_project_rows,
@@ -386,7 +386,7 @@ def _resolve_promote_draft(profile, draft_id):
         # Fall back to the most-recently updated draft board for this user.
         draft = (
             Project.objects
-            .filter(user=profile, name__startswith=DISCOVERY_DRAFT_PREFIX)
+            .filter(user=profile, name__regex=DRAFT_NAME_PATTERN)
             .order_by('-updated_at')
             .first()
         )
@@ -575,7 +575,7 @@ class DiscoveryPromoteView(APIView):
     Draft resolution:
       - draft_id given + resolves to a valid discovery draft → use it.
       - draft_id omitted or invalid → use the most-recent draft board
-        (name startswith 'discovery_', ordered by updated_at desc).
+        (default draft name, see draft_name.py; ordered by updated_at desc).
       - No draft exists, or fewer than discovery_promote_threshold (10)
         likes → 400 not_enough_likes.
 

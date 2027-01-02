@@ -47,9 +47,13 @@ MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # The old registry counts on from about 040000 and is not on every computer, so the new ids take a range of their
 # own. Six digits: the app's URLs accept nothing else (backend/apps/recommendation/urls.py).
 ID_BASE = 100_000
-# Luxury Antonovich Design: interior design for private homes, which the product leaves out (AGENTS.md). Its buildings
-# wait for the user's decision (#541).
-WAITING_OFFICES = {"luxury-antonovich-design"}
+# Interior design, lists of sample houses and adverts for renderings instead of buildings: these offices wait for the
+# user's decision (#541, job note).
+WAITING_OFFICES = {
+    "luxury-antonovich-design",
+    "cong-ty-kien-truc-xay-dung-neohouse", "nehouse",  # NEOHouse, two accounts
+    "yantram-interior-design-firms-1",
+    "jmsd"}  # JS Engineering - Architectural Visualization Company
 SLOTS = ("exterior", "interior", "drawing", "aerial", "detail")
 OUTPUTS = ("buildings.jsonl.gz", "building_images.jsonl.gz", "offices.jsonl", "ids.jsonl", "left_out.jsonl",
            "tag_vocabulary_labels.json")

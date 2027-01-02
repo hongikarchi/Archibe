@@ -4,28 +4,23 @@ import { useTranslation } from '../i18n/index.ts'
 import { axisPoint, pentagonPoints } from '../utils/pentagon.ts'
 
 /*
- * The flat personality pentagon (DESIGN.md §8.14), always drawn on an accent
- * ground: darker shade = the frame, white = the person's shape.
- *  - `small`: inside the photo circle, no labels.
- *  - `large`: sheet and result screen, with axis labels.
+ * The flat personality pentagon (DESIGN.md §8.14), with axis labels. On the result
+ * screen it sits on an accent ground: darker shade = the frame, white = the person's
+ * shape. `plain` (the type sheet) is for the card ground: accent-tint frame, accent shape.
  * `compare` (values of the viewer) is drawn over it as a dashed outline.
  */
-const SIZES = {
-  small: { w: 148, h: 148, cx: 74, cy: 80, r: 58, frame: 10, shape: 7 },
-  large: { w: 346, h: 282, cx: 173, cy: 154, r: 99, frame: 18, shape: 12 },
-}
+const SIZE = { w: 346, h: 282, cx: 173, cy: 154, r: 99, frame: 18, shape: 12 }
 const FULL = [1, 1, 1, 1, 1]
 
 interface PentagonChartProps {
   vector: number[]
   compare?: number[] | null
-  size?: keyof typeof SIZES
+  plain?: boolean
 }
 
-export default function PentagonChart({ vector, compare = null, size = 'large' }: PentagonChartProps) {
+export default function PentagonChart({ vector, compare = null, plain = false }: PentagonChartProps) {
   const { t } = useTranslation()
-  const { w, h, cx, cy, r, frame, shape } = SIZES[size]
-  const large = size === 'large'
+  const { w, h, cx, cy, r, frame, shape } = SIZE
   const person = pentagonPoints(vector, r, cx, cy)
   const mine = compare && pentagonPoints(compare, r, cx, cy)
 
@@ -34,10 +29,9 @@ export default function PentagonChart({ vector, compare = null, size = 'large' }
       viewBox={`0 0 ${w} ${h}`}
       width={w}
       height={h}
-      className={styles.root}
-      role={large ? 'img' : undefined}
-      aria-label={large ? t('personCard.axisAria') : undefined}
-      aria-hidden={large ? undefined : true}
+      className={plain ? `${styles.root} ${styles.plain}` : styles.root}
+      role="img"
+      aria-label={t('personCard.axisAria')}
     >
       <polygon className={styles.frame} points={pentagonPoints(FULL, r, cx, cy)} strokeWidth={frame} />
       {FULL.map((_, i) => {
@@ -51,7 +45,7 @@ export default function PentagonChart({ vector, compare = null, size = 'large' }
           <polygon className={styles.compare} points={mine} />
         </>
       )}
-      {large && AXIS_KEYS.map((key, i) => {
+      {AXIS_KEYS.map((key, i) => {
         const at = axisPoint(i, r * 1.33, cx, cy)
         // The side labels stand above their corners, clear of the frame and of the edge.
         if (i === 1 || i === 4) {

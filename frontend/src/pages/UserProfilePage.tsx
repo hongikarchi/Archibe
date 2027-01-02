@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import { useParams, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import styles from './UserProfilePage.module.css'
@@ -54,7 +54,20 @@ function formatBoardDate(iso) {
   }
 }
 
-// Loading / error screens: top bar in place, message centred below it.
+// The signed-in user's own first-page profile response, so a revisit paints at
+// once. Memory only; used only when the id matches the profile being shown.
+let ownProfile: { userId: string; data: any } | null = null
+
+const pageStyle: CSSProperties = {
+  height: 'var(--page-height)',
+  overflowY: 'auto',
+  background: 'var(--color-bg)',
+  paddingBottom: 'var(--tabbar-clearance)',
+}
+// Unified responsive container (max-width 1100)
+const containerStyle: CSSProperties = { position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '28px 20px 40px' }
+
+// Error screen: top bar in place, message centred below it.
 const statePageStyle: CSSProperties = {
   height: 'var(--page-height)',
   background: 'var(--color-bg)',
@@ -284,14 +297,28 @@ export default function UserProfilePage() {
     return { ...b, board_id: b.project_id, date: formatBoardDate(b.date) }
   }
 
-  useEffect(() => {
+  // Layout effect: a remembered profile is applied before the first paint, so
+  // the skeleton never flashes.
+  useLayoutEffect(() => {
     if (!effectiveUserId) {
       setLoading(false)
       setError('notFound')
       return
     }
     let cancelled = false
-    setLoading(true)
+    const own = effectiveUserId === sessionStorage.getItem('archithon_user')
+    const cached = own && ownProfile?.userId === effectiveUserId ? ownProfile.data : null
+    const apply = (data) => {
+      const boardsPayload = data.boards || {}
+      const items = (boardsPayload.items || []).map(adaptBoard)
+      setBoards(items)
+      setBoardsTotalCount(boardsPayload.total_count ?? items.length)
+      setBoardsHasMore(boardsPayload.has_more ?? false)
+      setBoardsPage(boardsPayload.page ?? 1)
+      // Store profile without boards — boards are in separate state
+      setUser({ ...data, boards: undefined })
+    }
+    setLoading(!cached)
     setError(null)
     // Reset view state (also runs on a TabBar re-tap refresh)
     setActiveTab('boards')
@@ -327,21 +354,21 @@ export default function UserProfilePage() {
     // navigating between two profiles without an unmount must not leak the
     // previous user's works.
     setWorks(null)
+    if (cached) apply(cached)
     getUserProfile(effectiveUserId, { boardsPage: 1, boardsPageSize: 12 })
       .then(data => {
         if (cancelled) return
-        const boardsPayload = data.boards || {}
-        const items = (boardsPayload.items || []).map(adaptBoard)
-        setBoards(items)
-        setBoardsTotalCount(boardsPayload.total_count ?? items.length)
-        setBoardsHasMore(boardsPayload.has_more ?? false)
-        setBoardsPage(boardsPayload.page ?? 1)
-        // Store profile without boards — boards are in separate state
-        setUser({ ...data, boards: undefined })
+        if (own) ownProfile = { userId: effectiveUserId, data }
+        apply(data)
       })
       .catch(err => {
         if (cancelled) return
-        setError(err?.status === 404 ? 'notFound' : 'load')
+        if (err?.status === 404) {
+          if (own) ownProfile = null
+          setError('notFound')
+        } else if (!cached) {
+          setError('load') // a failed refresh keeps the remembered page
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -357,7 +384,11 @@ export default function UserProfilePage() {
       const data = await getUserProfile(effectiveUserId, { boardsPage: nextPage, boardsPageSize: 12 })
       const boardsPayload = data.boards || {}
       const items = (boardsPayload.items || []).map(adaptBoard)
-      setBoards(prev => [...prev, ...items])
+      // The first page may have been refreshed while this one was in flight.
+      setBoards(prev => {
+        const seen = new Set(prev.map(b => b.board_id))
+        return [...prev, ...items.filter(b => !seen.has(b.board_id))]
+      })
       setBoardsPage(boardsPayload.page ?? nextPage)
       setBoardsHasMore(boardsPayload.has_more ?? false)
     } catch (err) {
@@ -377,7 +408,8 @@ export default function UserProfilePage() {
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [loadMoreBoards])
+    // activeTab: the sentinel is a new element each time the boards tab mounts.
+  }, [loadMoreBoards, activeTab])
 
   // Liked tab infinite scroll -- own sentinel, same 200px lead as the boards tab.
   useEffect(() => {
@@ -540,10 +572,20 @@ export default function UserProfilePage() {
 
   if (loading) {
     return (
-      <div style={statePageStyle}>
+      <div style={pageStyle}>
         {topBar}
-        <div style={stateBodyStyle}>
-          {t('profileB3.loadingProfile')}
+        <div style={containerStyle} role="status" aria-label={t('profileB3.loadingProfile')}>
+          <div style={{ maxWidth: 480, margin: '0 auto 12px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <Skeleton radius="var(--radius-lg)" style={{ height: 200, marginBottom: 16 }} />
+            <Skeleton circle height={96} style={{ marginBottom: 12 }} />
+            <Skeleton width={140} height={31} />
+            <Skeleton width={180} style={{ margin: '3px 0 2px' }} />
+            <Skeleton width={200} height={57} style={{ marginTop: 12, marginBottom: 8 }} />
+          </div>
+          <Skeleton height={46} style={{ marginBottom: 20 }} />
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(220px, calc(50% - 7px)), 1fr))', gap: 14 }}>
+            {[0, 1, 2, 3].map(i => <Skeleton key={i} height="auto" radius="var(--radius-md)" style={{ aspectRatio: '2 / 3' }} />)}
+          </div>
         </div>
       </div>
     )
@@ -563,16 +605,10 @@ export default function UserProfilePage() {
   }
 
   return (
-    <div ref={scrollRef} style={{
-      height: 'var(--page-height)',
-      overflowY: 'auto',
-      background: 'var(--color-bg)',
-      paddingBottom: 'var(--tabbar-clearance)'
-    }}>
+    <div ref={scrollRef} style={pageStyle}>
       {topBar}
 
-      {/* Unified responsive container (max-width 1100) */}
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '28px 20px 40px' }}>
+      <div style={containerStyle}>
 
         {/* FULL-MESSAGING-1: in-flow (NOT fixed) so it can never overlap the
             fixed PageTopControls rails; both render nothing while the
@@ -601,7 +637,10 @@ export default function UserProfilePage() {
           onUploadingChange={setAvatarUploading}
           myPersonality={myPersonality}
           myPersonalityState={myPersonalityState}
-          onAvatarUpdated={(updatedUser) => setUser(prev => ({ ...prev, avatar_url: updatedUser.avatar_url }))}
+          onAvatarUpdated={(updatedUser) => {
+            if (ownProfile) ownProfile.data = { ...ownProfile.data, avatar_url: updatedUser.avatar_url }
+            setUser(prev => ({ ...prev, avatar_url: updatedUser.avatar_url }))
+          }}
         />
 
         {/* Follow CTA — reflects users/<id>/follow/ (follow / follow back,

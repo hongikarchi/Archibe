@@ -6,3 +6,20 @@
   margin-bottom: 16px;
   border-radius: var(--radius-lg);
 }
+
+/* Covers the scene. */
+.open {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.open:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 2px;
+}

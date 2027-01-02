@@ -1,31 +1,45 @@
-/* Fixed white like the arch cards; the ground is always the theme's accent. */
+/* On the accent ground: fixed white like the arch cards. */
 .root {
-  --pent-white: #FFFFFF;
-  --pent-shade: color-mix(in srgb, var(--accent-1-fill) 80%, #000);
+  --pent-frame: color-mix(in srgb, var(--accent-1-fill) 80%, #000);
+  --pent-axis: var(--accent-1-fill);
+  --pent-shape: #FFFFFF;
+  --pent-label: #FFFFFF;
+  --pent-halo: #FFFFFF;
+  --pent-dash: color-mix(in srgb, var(--accent-1-fill) 40%, #000);
   display: block;
   max-width: 100%;
   height: auto;
   overflow: visible;
 }
 
+/* On the sheet's card ground, themed. */
+.plain {
+  --pent-frame: var(--accent-tint);
+  --pent-axis: var(--color-card);
+  --pent-shape: var(--accent-1-fill);
+  --pent-label: var(--color-text);
+  --pent-halo: var(--color-card);
+  --pent-dash: var(--color-text);
+}
+
 .frame {
-  fill: var(--pent-shade);
-  stroke: var(--pent-shade);
+  fill: var(--pent-frame);
+  stroke: var(--pent-frame);
   stroke-linejoin: round;
 }
 
 .axis {
-  stroke: var(--accent-1-fill);
+  stroke: var(--pent-axis);
   stroke-width: 1.5;
 }
 
 .shape {
-  fill: var(--pent-white);
-  stroke: var(--pent-white);
+  fill: var(--pent-shape);
+  stroke: var(--pent-shape);
   stroke-linejoin: round;
 }
 
-/* Dark dashes on a white halo read on both the white shape and the shade. */
+/* Dashes on a halo read on both the shape and the frame. */
 .compareHalo,
 .compare {
   fill: none;
@@ -33,16 +47,16 @@
   stroke-dasharray: 8 6;
 }
 .compareHalo {
-  stroke: var(--pent-white);
+  stroke: var(--pent-halo);
   stroke-width: 6;
 }
 .compare {
-  stroke: color-mix(in srgb, var(--accent-1-fill) 40%, #000);
+  stroke: var(--pent-dash);
   stroke-width: 3;
 }
 
 .label {
-  fill: var(--pent-white);
+  fill: var(--pent-label);
   font-family: inherit;
   font-size: var(--fs-emphasis);
   font-weight: var(--fw-bold);

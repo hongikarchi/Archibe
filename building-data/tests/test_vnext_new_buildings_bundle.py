@@ -5,7 +5,7 @@ from test_vnext_s4_covers import image
 
 from tools import vnext_new_buildings_bundle as B
 
-CITIES = {"Italy": {"rome": "Rome"}, "Korea, South": {"seoul": "Seoul"}}
+CITIES = {"Italy": {"rome": "Rome", "lz": "LZ"}, "Korea, South": {"seoul": "Seoul"}}
 
 
 @pytest.mark.parametrize(("address", "place"), [
@@ -13,6 +13,9 @@ CITIES = {"Italy": {"rome": "Rome"}, "Korea, South": {"seoul": "Seoul"}}
     ("Via Appia 3, ROME, Italy", ("Italy", "Rome")),
     ("Via Appia 3, Somewhere, Italy", ("Italy", None)),           # not sure which part is the city
     ("12 Main St, Austin, TX 78701, United States", ("United States", "Austin")),
+    ("Washington, D. C., DC, United States", ("United States", "Washington")),
+    ("CA, United States", ("United States", None)), ("Kanagawa Prefecture, Japan", ("Japan", None)),
+    ("Vila, Rome, LZ, Italy", ("Italy", "Rome")),
     ("Tbilisi, Georgia", ("Georgia", "Tbilisi")),
     ("Italy", ("Italy", None)),
     ("Atlantis", (None, None)), ("", (None, None)), (None, (None, None))])

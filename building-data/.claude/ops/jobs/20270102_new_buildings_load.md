@@ -47,7 +47,7 @@ new pictures.
   nothing else. All 46,767 ids are in `ids.jsonl`, loaded or not; a rerun that gives other ids stops.
 - **Only publishable rows are loaded**, by the present rules (`map_row`, `validate_rows`). The rest is in `left_out.jsonl` with
   every reason and its reserved id; the same tool loads it when the reason is gone.
-- **Country and city** only from the building's own address. Without a sure city: NULL. The office's country is not used.
+- **Country and city** only from the building's own address. Without a sure city, or with only a state ("CA"): NULL. The office's country is not used.
 - **Doubles.** Out: possible double of a building in the app; waiting for a decision; same name and office, or same cover, as
   one in the app. Of a pair inside the set the one with more pictures goes in.
 - **Office.** The app's office when its buildings come from the same Architizer firm, else a new one. The loader asks the

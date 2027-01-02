@@ -75,6 +75,12 @@ def building_id(vnx_id: str) -> str:
     return f"bld_{ID_BASE + n}"
 
 
+def is_region(part: str) -> bool:
+    """A state or a province, not a city: "CA", "Q.R.", "Son.", "Kanagawa Prefecture"."""
+    return (part.isupper() and sum(map(str.isalpha, part)) <= 4) or bool(
+        re.search(r"\.$| (County|Province|Prefecture|District|Region|Governorate)$", part))
+
+
 def country_city(address: str | None, known_cities: dict[str, dict[str, str]]) -> tuple[str | None, str | None]:
     """"City, Country" or a whole street address -> (country, city). None where the address does not say it."""
     parts = [p.strip() for p in (address or "").split(",") if p.strip()]
@@ -89,13 +95,12 @@ def country_city(address: str | None, known_cities: dict[str, dict[str, str]]) -
             break
     if not country:
         return None, None
-    if len(parts) == 1:
-        city = parts[0]
-    elif country == "United States":  # ..., city, (county,) state
-        city = next((p for p in reversed(parts[:-1]) if not p.endswith(" County")), None)
-    else:
+    if len(parts) > 1 and country == "United States":  # ..., city, (county,) state
+        parts = parts[:-1]
+    elif len(parts) > 1:
         known = known_cities.get(country, {})
-        city = next((known[p.casefold()] for p in reversed(parts) if p.casefold() in known), None)
+        parts = [known[p.casefold()] for p in parts if p.casefold() in known]
+    city = next((p for p in reversed(parts) if not is_region(p)), None)
     if city and (_is_suspicious_city(city) or not re.search(r"[^\W\d_]", city)):
         city = None
     return country, city

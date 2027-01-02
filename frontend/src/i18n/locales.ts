@@ -630,9 +630,9 @@ export const locales = {
       },
       archFace: {
         LO: '큰 눈과 안테나는 사람들과 생각을 주고받으며 앞에서 이끈다는 뜻이에요.',
-        LD: '당당한 눈과 성곽은 스스로 기준을 세우고 앞에서 이끈다는 뜻이에요.',
-        SO: '웃는 눈과 새는 사람들과 어울리며 팀을 돕는다는 뜻이에요.',
-        SD: '차분한 눈과 굴뚝은 조용히 집중하며 팀을 받쳐 준다는 뜻이에요.',
+        LD: '당당한 눈과 성곽은 스스로 세운 기준을 굳게 지키며 앞에서 이끈다는 뜻이에요.',
+        SO: '웃는 눈과 새는 동료 곁으로 날아가 힘을 보탠다는 뜻이에요.',
+        SD: '차분한 눈과 굴뚝은 조용히 집중하며 팀에게 온기를 준다는 뜻이에요.',
       },
       about: {
         CLON: '새로운 아이디어를 꺼내고 사람들과 의견을 나누며 방향을 잡아요. 본 적 없는 형태를 함께 실험할 때 즐거워요.',
@@ -2001,9 +2001,9 @@ export const locales = {
       },
       archFace: {
         LO: 'The big eyes and antenna mean leading while trading ideas with people.',
-        LD: 'The confident eyes and castle mean setting a standard and leading from the front.',
-        SO: 'The smiling eyes and bird mean helping the team by being with people.',
-        SD: 'The calm eyes and chimney mean quiet focus that holds the team up.',
+        LD: 'The confident eyes and castle mean holding firm to a standard and leading from the front.',
+        SO: "The smiling eyes and bird mean flying to a teammate's side to help.",
+        SD: 'The calm eyes and chimney mean quiet focus that keeps the team warm.',
       },
       about: {
         CLON: 'Brings up new ideas and finds direction by trading views with people. Enjoys experimenting together with forms no one has seen.',

@@ -21,6 +21,9 @@
   pointer-events: none;
   animation: toastIn var(--motion-normal) var(--motion-ease);
 }
+/* Above the finish pill while it is on screen (an inline `bottom` still wins).
+   MainLayout keeps the swipe page mounted but hidden: that pill does not count. */
+:global(body:has([data-finish-pill]:not([data-offscreen] *))) .toast { bottom: calc(var(--tabbar-clearance) + 54px); }
 .success { border-color: var(--accent-2); }
 .error { border-color: var(--color-destructive); }
 @keyframes toastIn {

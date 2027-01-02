@@ -9,6 +9,8 @@
   bottom: calc(var(--tabbar-height) + 10px + env(safe-area-inset-bottom, 0px) + 8px);
   max-width: var(--tabbar-max-width);
   margin: 0 auto;
+  display: flex;
+  justify-content: flex-end;
   z-index: 99;
   pointer-events: none;
   /* Same duration/easing as the TabBar's own size change. */
@@ -28,14 +30,86 @@
   }
 }
 
-.wrap .btn {
-  pointer-events: auto;
+/* The arch sits behind the pill, head and eyes above it. Collapsing: the label
+ * fades, the width and the arch move, then the circle left over shrinks away.
+ * Opening is the reverse. Each state's transitions are the ones into it. */
+.btn {
+  position: relative;
+  isolation: isolate;
   width: 100%;
-  box-sizing: border-box;
-  /* 44, not 50: the pages reserve 52px for this button and its gap. */
-  min-height: 44px;
-  padding: 0 8px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: #fff;
+  font-family: inherit;
+  font-size: var(--fs-emphasis);
+  font-weight: var(--fw-bold);
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    width .8s cubic-bezier(.3, 0, .2, 1) .2s,
+    transform var(--motion-fast) var(--motion-ease);
+}
+.btn:disabled { cursor: default; }
+.btn:active:not(:disabled) { transform: scale(0.97); }
+.btn:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 2px;
+}
+
+.arch {
+  position: absolute;
+  bottom: 30px;
+  left: 28px;
+  transition: left .8s cubic-bezier(.3, 0, .2, 1) .2s;
+}
+
+.pill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--accent-1-fill);
+  transition:
+    transform .25s ease,
+    background-color var(--motion-fast) var(--motion-ease);
+}
+.btn:hover:not(:disabled) .pill {
+  background: color-mix(in srgb, var(--accent-1-fill), #000 8%);
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
+  transition: opacity .2s ease .8s;
+}
+
+.btn[data-collapsed] {
+  width: 50px;
+  transition:
+    width .8s cubic-bezier(.3, 0, .2, 1),
+    transform var(--motion-fast) var(--motion-ease);
+}
+.btn[data-collapsed] .arch {
+  left: 2px;
+  transition: left .8s cubic-bezier(.3, 0, .2, 1);
+}
+.btn[data-collapsed] .pill {
+  transform: scale(0);
+  transition:
+    transform .25s ease .75s,
+    background-color var(--motion-fast) var(--motion-ease);
+}
+.btn[data-collapsed] .label {
+  opacity: 0;
+  transition: opacity .2s ease;
 }
 
 .spinner {
@@ -46,4 +120,17 @@
   border-radius: 50%;
   border: 2px solid color-mix(in srgb, #fff 40%, transparent);
   border-top-color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .btn .arch,
+  .btn .pill,
+  .btn .label,
+  .btn[data-collapsed],
+  .btn[data-collapsed] .arch,
+  .btn[data-collapsed] .pill,
+  .btn[data-collapsed] .label {
+    transition: none;
+  }
 }

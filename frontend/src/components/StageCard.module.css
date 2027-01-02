@@ -54,6 +54,7 @@
   font-size: var(--fs-emphasis);
   font-weight: var(--fw-medium);
   line-height: 1.5;
+  white-space: pre-line;
   text-wrap: balance;
 }
 
@@ -142,7 +143,7 @@
   flex: 1;
   min-width: 0;
   padding: 0 8px;
-  background: var(--stage-ink);
+  background: rgba(255, 255, 255, .2);
   color: var(--stage-white);
   line-height: 1.25;
   transition:
@@ -151,7 +152,7 @@
     transform var(--motion-fast) var(--motion-ease);
 }
 .card .actions > button:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--stage-ink), var(--stage-white) 8%);
+  background: rgba(255, 255, 255, .28);
 }
 .card .actions > button:last-child {
   background: var(--stage-white);

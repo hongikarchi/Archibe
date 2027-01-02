@@ -145,11 +145,12 @@ export default function CardStack({ round, index, onStep, rankLabel, t, language
                     pointerEvents: isFront && !galOpen ? 'auto' : 'none',
                   }}>
                     <CardImage card={c} priority={isFront} />
-                    <span style={{
+                    {/* The open detail needs the whole card. */}
+                    {!(isFront && ui.exp) && <span style={{
                       position: 'absolute', top: 16, left: 16, zIndex: 4,
                       fontSize: 'var(--fs-caption)', fontWeight: 700, color: '#fff',
                       background: 'var(--accent-1-fill)', borderRadius: 'var(--radius-pill)', padding: '3px 12px',
-                    }}>{rankLabel(j + 1)}</span>
+                    }}>{rankLabel(j + 1)}</span>}
                     <TasteCardDetail
                       card={c} t={t}
                       expanded={isFront && ui.exp}

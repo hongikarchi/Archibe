@@ -312,6 +312,14 @@ class World:
     def click(self, name):
         self.page.get_by_role("button", name=name, exact=True).click()
 
+    def click_finish(self):
+        """The report pill folds into the small arch: the first press may only open it."""
+        button = self.page.get_by_role("button", name="View report", exact=True)
+        if button.get_attribute("aria-expanded") == "false":
+            button.click()
+            self.page.wait_for_timeout(1000)  # presses do nothing while it opens
+        button.click()
+
     def start(self, first_reply):
         """Taste start through the UI, up to the swipe screen."""
         cards = [{"card": card(f"S{i}"), "matched_keys": [], "hit": 1, "total": 1} for i in (1, 2, 3)]
@@ -592,7 +600,7 @@ def action_card_left_keeps_exploring(w):
     w.wait_card("ACTION")
     w.wait_decoded("D")
     w.wait_decoded("C")
-    finish = w.page.get_by_role("button", name="Finish & View Report →")
+    finish = w.page.get_by_role("button", name="View report", exact=True)
     assert finish.count() == 0
     w.key("left")
     w.wait_card("Tower C")
@@ -621,7 +629,7 @@ def action_card_left_with_empty_queue_asks_state(w):
     w.on("GET", STATE, session("F", "G", n=0))
     w.key("left")
     w.wait_card("Tower F")
-    w.page.get_by_role("button", name="Finish & View Report →").wait_for()
+    w.page.get_by_role("button", name="View report", exact=True).wait_for()
     w.expect([("GET", STATE, None)])
 
 
@@ -763,7 +771,7 @@ def completed_session(w):
     reach_results_of_completed_session(w)
     w.on("GET", PROJECT, {"project_id": PID, "name": "Quiet Concrete", "final_report": REPORT_BODY,
                           "report_stale": False, "liked_ids": [{"id": bld("A")}], "is_temp": True})
-    w.click("Finish & View Report →")
+    w.click_finish()
     w.wait("results screen", lambda: w.page.url == f"{APP}/result/{SID}")
     w.wait("save button", lambda: w.page.get_by_role("button", name="Save and go to profile").count() > 0)
     w.wait_calls("GET", PROJECT, 2)
@@ -803,14 +811,14 @@ def finish_button_while_swipe_is_saving(w):
     w.on("POST", SWIPES, swipe_reply("D", n=15), held)
     w.key()
     w.wait_card("Tower B")
-    finish = w.page.get_by_role("button", name="Finish & View Report →")
+    finish = w.page.get_by_role("button", name="View report", exact=True)
     finish.wait_for()                           # swipe_count >= target + 5
     w.wait_decoded("C")
     w.key()
     w.wait_card("Tower C")
     w.wait_calls("POST", SWIPES, 2)
     w.on("GET", RESULT, {"liked_images": [], "predicted_images": []})
-    finish.click()
+    w.click_finish()
     w.wait("results screen", lambda: w.page.url == f"{APP}/result/{SID}")
     w.settle(500)
     # The results screen already asks for the result; the report waits for the save.
@@ -834,7 +842,7 @@ def results_page_replaces_an_old_stored_report(w):
     w.on("POST", REPORT, {"final_report": {**REPORT_BODY, "persona_type": "Old Report"}, "axis_scores": {}, "cached": True},
          {"final_report": REPORT_BODY, "axis_scores": {}})
     w.on("GET", PROJECT, {"project_id": PID, "report_stale": True, "liked_ids": [{"id": bld("A")}], "is_temp": True})
-    w.click("Finish & View Report →")
+    w.click_finish()
     w.wait_calls("POST", REPORT, 2)
     w.settle()
     w.expect([swipe_call("A", "BC"), ("POST", REPORT, {"client_liked_count": 1}), ("GET", PROJECT, None),
@@ -950,7 +958,7 @@ def reload_with_guide_card_on_screen(w):
     w.on("GET", STATE, session(ACTION, "D", progress=shown), session("D", progress=shown))
     w.page.reload()
     w.wait_card("ACTION")
-    finish = w.page.get_by_role("button", name="Finish & View Report →")
+    finish = w.page.get_by_role("button", name="View report", exact=True)
     assert finish.count() == 0, "the guide card is not passed yet"
     w.key("left")
     w.wait_card("Tower D")
@@ -967,7 +975,7 @@ def reload_with_guide_card_queued(w):
     w.on("GET", STATE, session("A", ACTION, progress=progress(0, action_card_shown=True)))
     w.page.reload()
     w.wait_card("Tower A")
-    assert w.page.get_by_role("button", name="Finish & View Report →").count() == 0, "the guide card is not passed yet"
+    assert w.page.get_by_role("button", name="View report", exact=True).count() == 0, "the guide card is not passed yet"
     w.on("POST", SWIPES, swipe_reply("D", n=1))
     w.key()
     w.wait_card("ACTION")
@@ -1095,7 +1103,7 @@ def save_board_from_results(w):
              "report_stale": False, "liked_ids": [{"id": bld("A")}], "is_temp": True,
              "visibility": "public", "user": {"user_id": 1, "display_name": "Tester"}}
     w.on("GET", PROJECT, board)
-    w.click("Finish & View Report →")
+    w.click_finish()
     w.page.get_by_role("button", name="Save and go to profile").click()
     w.wait("save sheet", lambda: w.see("Save Board"))
     assert w.page.locator("#save-board-name").input_value() == "Quiet Concrete"

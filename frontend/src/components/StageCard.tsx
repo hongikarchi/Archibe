@@ -8,7 +8,7 @@ import s from './StageCard.module.css'
 /*
  * StageCard — the message card that takes a photo card's place in a deck
  * (DESIGN.md §8.15). `actions` holds up to two buttons: the last one is drawn
- * white, the one before it ink. `children` sit between the text and the arch.
+ * white, the one before it translucent white. `children` sit between the text and the arch.
  */
 interface StageCardProps {
   title: string

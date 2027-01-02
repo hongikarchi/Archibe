@@ -246,8 +246,8 @@ export default function SwipePage({
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        // + 52px: reserves the fixed bottom Finish button (44px + 8px gap)
-        padding: '20px 16px calc(var(--tabbar-clearance) + 52px)',
+        // + 58px: reserves the fixed bottom Finish button (50px + 8px gap)
+        padding: '20px 16px calc(var(--tabbar-clearance) + 58px)',
         position: 'relative',
       }}>
         <PageTopControls
@@ -282,6 +282,7 @@ export default function SwipePage({
               onClick={onViewResults}
               disabled={isResultLoading}
               loading={isResultLoading}
+              pinned
             />
             <p style={{
               color: 'var(--color-text-dim)',
@@ -339,8 +340,8 @@ export default function SwipePage({
         display: 'flex', flexDirection: 'column', alignItems: 'center',
         justifyContent: 'flex-start', height: 'var(--page-height)', overflow: 'hidden',
         background: 'var(--color-bg)',
-        // + 52px once the fixed bottom Finish button shows (44px + 8px gap)
-        padding: `20px 16px calc(var(--tabbar-clearance) + ${isAt100 ? 52 : 0}px)`,
+        // + 58px once the fixed bottom Finish button shows (50px + 8px gap)
+        padding: `20px 16px calc(var(--tabbar-clearance) + ${isAt100 ? 58 : 0}px)`,
         position: 'relative',
       }}>
 
@@ -369,6 +370,7 @@ export default function SwipePage({
             onClick={onViewResults}
             disabled={isResultLoading}
             loading={isResultLoading}
+            reopen={phase === 'converged' || phase === 'completed'}
           />
         )}
 

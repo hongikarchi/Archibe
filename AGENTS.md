@@ -163,7 +163,8 @@ docs/         runbooks, decision records, research, reference
 
 Production: AWS in Seoul, one server with the API and Redis, RDS PostgreSQL
 (`user_data` app DB + `archi_data` buildings DB), CloudFront + S3 (site, photos):
-`deploy/RUN.md`. Local development uses Neon branches.
+`deploy/RUN.md`. Local development: PostgreSQL in Docker
+(`make db`, `docs/runbooks/local-setup.md` §4).
 Google login = auth-code flow (`VITE_GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET`).
 
 ## Conventions summary

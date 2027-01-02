@@ -5,7 +5,7 @@
 #
 # Runs in order:
 #   1. flake8 on backend/ (config from backend/.flake8 — no CLI flag overrides)
-#   2. unapplied-migration check (report-only: applying needs neondb_owner DDL —
+#   2. unapplied-migration check (report-only: the runtime user has no DDL —
 #      INFRA-DB-1 — so the fix is `make migrate-local`, never a bare migrate here)
 #   3. pytest <app> if app arg given, else pytest all
 #      (which database: backend/AGENTS.md § Tests and checks; CI stays the canonical gate)
@@ -38,7 +38,7 @@ UNAPPLIED=$("$PYTHON" manage.py showmigrations 2>&1 | grep -E '\[ \]' || true)
 if [ -n "$UNAPPLIED" ]; then
     echo "✗ unapplied migrations detected:"
     echo "$UNAPPLIED"
-    echo "  → run \`make migrate-local\` (prompts for neondb_owner password), then restart backend"
+    echo "  → run \`make migrate-local\`, then restart backend"
     exit 2
 fi
 echo "✓ no unapplied migrations"

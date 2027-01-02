@@ -3,8 +3,8 @@
 Owned by **Make DB** (`building-data/`). Django reads via raw SQL only —
 **never ORM, never migrate**.
 
-**Live since 2026-12-26:** AWS (RDS); Neon is for development only. The writer role
-there is `make_db_loader`, on the Neon development branches `neondb_owner`.
+**Live since 2026-12-26:** AWS (RDS); for development PostgreSQL in Docker
+(`docs/runbooks/local-setup.md` §4). The writer role is `make_db_loader` in both.
 
 **Status as of 2026-05-24** (production was on Neon then): the DB was renamed `neondb` → `archi_data`
 on the production branch (`<prod-endpoint>`). Two tables remain on the

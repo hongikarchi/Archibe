@@ -18,14 +18,14 @@ PYTHON := $(shell \
 	elif [ "$$(python3 -c 'print(42)' 2>/dev/null)" = "42" ]; then echo python3; \
 	else echo python; fi)
 
-.PHONY: setup dev backend frontend reset-db migrate-local migrate-prod hyperparams
+.PHONY: setup dev backend frontend db db-stop db-load db-sample reset-db migrate-local migrate-prod hyperparams
 
 # ── Setup ────────────────────────────────────────────────────────────────────
 setup:
 	@echo "==> Installing backend dependencies..."
 	cd $(BACKEND_DIR) && $(PYTHON) -m pip install -r requirements.txt
 	@echo "==> Running migrations..."
-	cd $(BACKEND_DIR) && $(PYTHON) manage.py migrate
+	@(cd $(BACKEND_DIR) && $(PYTHON) manage.py migrate --check >/dev/null 2>&1) || $(MAKE) migrate-local
 	@echo "==> Creating superuser (if not exists)..."
 	cd $(BACKEND_DIR) && $(PYTHON) manage.py shell -c \
 		"from django.contrib.auth import get_user_model; U = get_user_model(); U.objects.filter(email='$(DEV_SUPERUSER_EMAIL)').exists() or U.objects.create_superuser('admin', '$(DEV_SUPERUSER_EMAIL)', '$(DEV_SUPERUSER_PASSWORD)')"
@@ -58,6 +58,24 @@ backend:
 frontend:
 	cd $(FRONTEND_DIR) && npm run dev
 
+# ── Development database on this computer (Docker) ───────────────────────────
+# backend/compose.dev.yml; the data stays in a Docker volume. Guide: docs/runbooks/local-setup.md
+COMPOSE_DB = docker compose -f $(BACKEND_DIR)/compose.dev.yml
+
+db:
+	$(COMPOSE_DB) up -d --wait db
+
+db-stop:
+	$(COMPOSE_DB) stop
+
+# Real buildings from a file:  make db-load FILE=~/Downloads/archi_data.dump
+db-load:
+	@./tools/dev-db-load.sh "$(FILE)"
+
+# Made-up buildings, for when you do not have the file
+db-sample:
+	@./tools/dev-db-load.sh --sample
+
 # ── Reset DB (migrations only, no wipe) ─────────────────────────────────────
 reset-db:
 	cd $(BACKEND_DIR) && $(PYTHON) manage.py migrate
@@ -67,14 +85,16 @@ reset-db:
 hyperparams:
 	$(PYTHON) tools/gen-hyperparams.py
 
-# -- Local DB migrate (DDL via neondb_owner; prompts for pw, nothing persisted) --
-# Local runtime user make_web_app has no DDL (INFRA-DB-1). Applies pending migrations
-# to your LOCAL dev branch as neondb_owner, keeping DB_HOST/NAME from backend/.env so
-# DDL hits LOCAL, never prod. Password is prompted (read -s), never written to disk.
-# Runtime .env untouched. Procedure: docs/runbooks/local-setup.md §4 (INFRA-DB-1/ENV-1).
+# -- Local DB migrate -------------------------------------------------------------
+# The runtime user make_web_app has no DDL, so this signs in as another user for this one command;
+# backend/.env stays as it is. Database on this computer (make db): trial_admin, asks nothing.
+# Any other host is a Neon child branch from before: neondb_owner, password prompted, never written down.
 migrate-local:
 	@cd $(BACKEND_DIR); \
-	HOST=$$(grep -E '^DB_HOST=' .env | cut -d= -f2-); \
+	HOST=$$(grep -E '^DB_HOST=' .env | cut -d= -f2- | tr -d '\r'); \
+	case "$$HOST" in 127.0.0.1|localhost) \
+		DB_USER=trial_admin DB_PASSWORD=local $(PYTHON) manage.py migrate; exit $$?;; \
+	esac; \
 	NAME=$$(grep -E '^DB_NAME=' .env | cut -d= -f2-); \
 	echo; echo "Pending migrations (as current runtime user):"; \
 	$(PYTHON) manage.py showmigrations 2>/dev/null | grep '\[ \]' || echo "  (none -- DB already current)"; \

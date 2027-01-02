@@ -40,12 +40,16 @@ from tools.canonical_v2_c15_make_web_polish import (  # noqa: E402
 from tools.canonical_v2_upload_validator import map_row, validate_rows  # noqa: E402
 from tools.embed_strict import make_embedding_text  # noqa: E402
 from tools.vnext_new_buildings import latest_rows, read_only, sha256_file, with_retried  # noqa: E402
+from tools.vnext_source_talk import usable_description  # noqa: E402
 
 VERSION = "vnext-new-buildings-load-v1"
 MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 # The old registry counts on from about 040000 and is not on every computer, so the new ids take a range of their
 # own. Six digits: the app's URLs accept nothing else (backend/apps/recommendation/urls.py).
 ID_BASE = 100_000
+# Luxury Antonovich Design: interior design for private homes, which the product leaves out (AGENTS.md). Its buildings
+# wait for the user's decision (#541).
+WAITING_OFFICES = {"luxury-antonovich-design"}
 SLOTS = ("exterior", "interior", "drawing", "aerial", "detail")
 OUTPUTS = ("buildings.jsonl.gz", "building_images.jsonl.gz", "offices.jsonl", "ids.jsonl", "left_out.jsonl",
            "tag_vocabulary_labels.json")
@@ -251,6 +255,7 @@ def fixed_reasons(cover: dict, project: dict | None, country: str | None, descri
     """Why a building stays out, apart from the text analysis and its twins among the new ones."""
     same = set(cover["possible_same_as"].values())
     checks = {
+        "office_waits_for_a_decision": bool(project) and project["source_firm_slug"] in WAITING_OFFICES,
         "possible_double_of_a_building_in_the_app": "in_app" in same,
         "possible_double_waiting_for_a_decision": "other" in same,
         "same_name_and_office_as_a_building_in_the_app": same_name,
@@ -326,6 +331,10 @@ def build(data: Path, new: Path, out: Path) -> dict:
         reasons[v].append("double_of_another_new_building")
     for v in described - set(texts):
         reasons[v].append("text_not_ready")
+    description = {v: usable_description(t["visual_description"]) for v, t in texts.items()}
+    for v in texts:
+        if not description[v]:
+            reasons[v].append("description_only_about_its_source")
 
     retry = new / "pictures_retry"
     retried = {r["img_idx"]: r for _, rows, _, _ in latest_rows(engine, retry) for r in rows} if retry.exists() else {}
@@ -348,7 +357,8 @@ def build(data: Path, new: Path, out: Path) -> dict:
             "project_year": year, "year_kind": _year_kind(year),
             "architect_canonical_ids": [arch_id[slug]],
             "architect_names": [in_app[slug][1] if slug in in_app else firm_name or by_line], "architects_text": by_line,
-            **{k: t[k] for k in ("program", "style", "color_tone", "atmosphere", "material_visual", "visual_description")},
+            **{k: t[k] for k in ("program", "style", "color_tone", "atmosphere", "material_visual")},
+            "visual_description": description[v],
             **typology(sorted(p["categories"]), name, t["program"], crosswalk),
             "covers_by_type": by_type, "all_images": images, "best_image_per_cluster": clusters,
             "cover_image_url_default": c["cover_url"], "display_cover_url": c["cover_url"],
@@ -377,6 +387,7 @@ def build(data: Path, new: Path, out: Path) -> dict:
     no_firm = {"description": None, "office_locations_raw_json": None, "social_links_raw_json": None}
     offices = [office_row(arch_id[s], firms.get(s) or no_firm | {"source_firm_slug": s}, of_office[arch_id[s]], known_cities)
                for s in sorted(arch_id) if s not in in_app and arch_id[s] in of_office]
+    loaded = {f"vnx_bld_{int(b['canonical_bld_id'][4:]) - ID_BASE:06d}": b for b in buildings}
     left = [{"vnx_id": v, "canonical_bld_id": building_id(v), "name": covers[v]["name"], "reasons": reasons[v],
              **({"chosen_instead": twin[v]} if v in twin else {}),
              **({"possible_same_as": s} if (s := covers[v]["possible_same_as"]) else {})}
@@ -389,6 +400,8 @@ def build(data: Path, new: Path, out: Path) -> dict:
         "version": VERSION, "model": MODEL, "rows": rows,
         "summary": {
             "new_buildings": len(covers), "texts_ready": len(texts), "publishable": checked["publishable_rows"],
+            "descriptions_without_source_talk": sum(
+                b["visual_description"] != texts[v]["visual_description"] for v, b in loaded.items()),
             "offices_already_in_app": len(of_office) - len(offices),
             "left_out_by_reason": dict(Counter(r for v in reasons.values() for r in v).most_common()),
             "left_out_by_first_reason": dict(Counter(v[0] for v in reasons.values() if v).most_common()),

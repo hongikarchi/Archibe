@@ -45,6 +45,7 @@ OK = dict(project={"source_firm_slug": "firm"}, country="Italy", described=True,
     (cover(), {"same_name": True}, ["same_name_and_office_as_a_building_in_the_app"]),
     (cover(), {"app_covers": {"media/a.jpg"}}, ["same_cover_as_a_building_in_the_app"]),
     (cover(0, None), {}, ["missing_all_images"]),
+    (cover(), {"project": {"source_firm_slug": "luxury-antonovich-design"}}, ["office_waits_for_a_decision"]),
     (cover(3, None), {"described": False, "country": None, "project": None},
      ["missing_display_cover_url", "missing_description", "missing_country", "missing_office"])])
 def test_reasons_to_stay_out(given, changed, reasons):

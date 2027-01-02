@@ -56,12 +56,6 @@ Use of the account's week: 33 % before, 34 % after. The display has whole per ce
 
 The uploaded files were read back; all four SHA-256 are the same.
 
-## The other 37,630 (only after the user's yes)
+## The other 37,630
 
-About 32.1 million tokens and 3.1 hours at this speed; by the one point above about 8 % of a week, at most 15 %.
-
-    python tools/vnext_text_methods.py run --full --method B --new <data>/new_buildings_v1 --workers 6 --cap 40000000 --limit 10000
-    python tools/vnext_text_methods.py report --full --new <data>/new_buildings_v1
-
-Raise `--limit` in steps and read the account's use in between; the cap counts the first 5,000 too. Exit code 1 means that
-buildings are missing: the same command asks for them again.
+Done on the same day: `20270102_new_buildings_text_rest.md`.

@@ -105,7 +105,7 @@ _ARCH_BODIES = [
 _ARCH_HEADS = [None, 'vine', 'little', 'roof', 'antenna', 'chimney', 'castle', 'pinwheel', 'bird']
 _ARCH_SIDES = [
     None, 'mailbox', 'easel', 'suitcase', 'books', 'lamp', 'bench', 'ball', 'bell',
-    'cone', 'plant', 'streetlamp',
+    'cone', 'plant',
 ]
 
 

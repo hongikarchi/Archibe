@@ -6,6 +6,8 @@
     python tools/vnext_text_methods.py judge --new <folder> [--limit N]
     python tools/vnext_text_methods.py report --new <folder>
 
+With --full, entries, run --method B and report work on all new buildings that have a description, in <folder>/text_full.
+
 A: subscription AI (Claude Code), one building per call. B: the same, several buildings per call. C: a language model on
 this computer behind llama-server (OpenAI-compatible, --server). All three get the prompt of tools/d1_enrich_codex.py,
 whose vocabulary comes from core/vocab.py. The vocabulary is only asked for, never enforced, so that values outside it can
@@ -14,6 +16,11 @@ be counted. First answers are kept as they are; only a missing building is asked
 The judge (Codex, so another vendor than A, B and C) sees the source text, up to four pictures and the different values
 without the methods' names. A, B and the judge write their tokens into one ledger; no call starts that could pass --cap.
 Results go to <folder>/text100; everything resumes.
+
+--full is the real run. Its order is fixed (order.txt of the pictures, then the buildings without pictures), so a run with
+--limit 5000 and a later one without it continue each other. An answer with an empty field or a value outside the
+vocabulary does not count: the next run asks for that building again, and the later answer wins. `report` also writes
+texts.jsonl, one line per building. The ledger is its own; give --cap.
 
 A and B do not use Codex as d1_enrich_codex.py does: `codex exec` always adds the personal AGENTS.md of the computer to
 the prompt. It cost about 9,300 tokens per building (measured on two) and turned answers into another language.
@@ -128,7 +135,11 @@ def cmd_entries(a) -> int:
         "AND t.text_kind = 'clean_description' AND t.is_current = 1 WHERE b.is_active = 0")}
     entries = {b["vnx_id"]: make_entry(b["vnx_id"], rows[b["source"], b["source_building_id"]])
                for b in read_jsonl(a.new / "buildings.jsonl")}
-    sample = (a.new / "sample100.txt").read_text(encoding="utf-8").split()
+    if a.full:
+        order = (a.new / "order.txt").read_text(encoding="utf-8").split()
+        sample = [v for v in dict.fromkeys([*order, *entries]) if entries[v]["length_class"] != "none"]
+    else:
+        sample = (a.new / "sample100.txt").read_text(encoding="utf-8").split()
     a.out.mkdir(exist_ok=True)
     with open(a.out / "entries.jsonl", "w", encoding="utf-8", newline="\n") as f:
         f.writelines(json.dumps(entries[v], ensure_ascii=False) + "\n" for v in sample)
@@ -187,10 +198,16 @@ def parse(text: str | None, group: list[dict]) -> dict[str, dict]:
     return {r["cid"]: {f: r[f] for f in FIELDS} for r in rows if r.get("cid") in known and all(f in r for f in FIELDS)}
 
 
+def usable(answer: dict) -> bool:
+    """Every field is filled, and the four words are in the vocabulary."""
+    return (all(str(answer[f]) in v for f, v in VOCAB.items()) and isinstance(answer["material_visual"], list)
+            and bool(materials(answer)) and bool(str(answer["visual_description"] or "").strip()))
+
+
 def cmd_run(a) -> int:
     entries = read_jsonl(a.out / "entries.jsonl")[:a.limit]
     path = a.out / f"answers_{a.method}.jsonl"
-    done = {cid for call in read_jsonl(path) for cid in call["answers"]}
+    done = {cid for call in read_jsonl(path) for cid, x in call["answers"].items() if not a.full or usable(x)}
     todo = [e for e in entries if e["cid"] not in done]
     size = a.batch if a.method == "B" else 1
     ledger, lock, start = Ledger(a.out / "tokens.jsonl", a.cap), threading.Lock(), time.monotonic()
@@ -211,7 +228,8 @@ def cmd_run(a) -> int:
         answers = parse(r.pop("text"), group)
         with lock, open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps({"asked": [e["cid"] for e in group], **r, "answers": answers}, ensure_ascii=False) + "\n")
-        return None if len(answers) == len(group) else r["error"] or "answer incomplete"
+        good = sum(not a.full or usable(x) for x in answers.values())
+        return None if good == len(group) else r["error"] or "answer incomplete"
 
     with ThreadPoolExecutor(a.workers) as pool:
         problems = [p for p in pool.map(one, [todo[i:i + size] for i in range(0, len(todo), size)]) if p]
@@ -344,6 +362,11 @@ def cmd_report(a) -> int:
             "outside_vocabulary_share": round(sum(x[f] not in v for x in got.values() for f, v in VOCAB.items()) / n / 4, 4),
             "description_not_40_to_80_words": sum(not 40 <= len(x["visual_description"].split()) <= 80 for x in got.values()),
             "correct": correct_share(got, verdicts)}
+    if a.full:
+        got = {cid: x for cid, x in answers["B"].items() if usable(x)}
+        with open(a.out / "texts.jsonl", "w", encoding="utf-8", newline="\n") as f:
+            f.writelines(json.dumps({"vnx_id": e["cid"], **got[e["cid"]]}, ensure_ascii=False) + "\n"
+                         for e in read_jsonl(a.out / "entries.jsonl") if e["cid"] in got)
     (a.out / "report.json").write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     print(json.dumps(report, indent=1, ensure_ascii=False))
     return 0
@@ -354,6 +377,7 @@ def main(argv=None) -> int:
     ap.add_argument("command", choices=("entries", "run", "judge", "report"))
     ap.add_argument("--data", type=Path, help="entries: the raw data folder; it is only read")
     ap.add_argument("--new", type=Path, required=True, help="the --out folder of vnext_new_buildings.py")
+    ap.add_argument("--full", action="store_true", help="all new buildings with a description instead of the sample")
     ap.add_argument("--method", choices=METHODS)
     ap.add_argument("--batch", type=int, default=10, help="run B: buildings per call")
     ap.add_argument("--limit", type=int, help="only the first N buildings")
@@ -362,9 +386,11 @@ def main(argv=None) -> int:
     ap.add_argument("--judge-batch", type=int, default=10)
     ap.add_argument("--cap", type=int, default=TOKEN_CAP, help="most tokens of A, B and the judge together")
     a = ap.parse_args(argv)
-    a.out = a.new / "text100"
+    a.out = a.new / ("text_full" if a.full else "text100")
     if (a.command == "entries" and not a.data) or (a.command == "run" and not a.method):
         ap.error("entries needs --data, run needs --method")
+    if a.full and (a.command == "judge" or a.method in ("A", "C")):
+        ap.error("--full is for entries, run --method B and report")
     return {"entries": cmd_entries, "run": cmd_run, "judge": cmd_judge, "report": cmd_report}[a.command](a)
 
 

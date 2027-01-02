@@ -535,7 +535,7 @@ RECOMMENDATION = {
         'year_min': 1.0,          # year range (soft bonus, not exclusion)
         'year_max': 1.0,
     },
-    # BACK-LLM-5: taste_facts.py deterministic swipe-fact thresholds for
+    # BACK-LLM-5: pattern_paragraph/facts.py deterministic swipe-fact thresholds for
     # persona report grounding (pattern_paragraph). All facts are computed
     # relative to the SHOWN set (liked ∪ disliked), never a corpus baseline.
     'report_fact_min_shown':      3,     # min cards shown with a feature before it can become a fact

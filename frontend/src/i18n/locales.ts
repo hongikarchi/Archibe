@@ -553,7 +553,7 @@ export const locales = {
     },
     persona: {
       reportRegenerating: '다시 만드는 중',
-      patternTitle:      '패턴 분석',
+      patternTitle:      '취향 분석',
       patternEmpty:      '더 둘러보시면 취향 패턴을 분석해 드릴게요.',
       loadingFetch:      '리포트를 불러오는 중이에요',
       loadingMake:       '리포트를 만드는 중이에요',
@@ -1924,7 +1924,7 @@ export const locales = {
     },
     persona: {
       reportRegenerating: 'Regenerating',
-      patternTitle:      'Pattern Analysis',
+      patternTitle:      'Taste Analysis',
       patternEmpty:      "Keep exploring and we'll analyze your taste pattern.",
       loadingFetch:      'Loading the report',
       loadingMake:       'Creating your report',

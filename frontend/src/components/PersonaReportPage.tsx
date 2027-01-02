@@ -14,6 +14,7 @@ import s from './PersonaReportPage.module.css'
 import btn from './Button.module.css'
 import palette from './ArchScene.module.css'
 import AiLabel from './AiLabel.tsx'
+import PatternParagraph from './PatternParagraph.tsx'
 import ArchScene from './ArchScene.tsx'
 import { describePersonaArch } from '../utils/personaArch.ts'
 import { saveArchImage } from '../utils/saveArchImage.ts'
@@ -400,9 +401,7 @@ export function PersonaReportBody({
       <section className={`${s.section} ${s.accent}`}>
         <h2 data-rv className={`${s.rv} ${s.h2}`}>{t('persona.patternTitle')}</h2>
         <p data-rv className={`${s.rv} ${s.aiLine}`} style={delay(0.05)}><AiLabel /></p>
-        <p data-rv className={`${s.rv} ${s.pattern}`} style={delay(0.1)}>
-          {report.pattern_paragraph || t('persona.patternEmpty')}
-        </p>
+        <PatternParagraph data-rv className={`${s.rv} ${s.pattern}`} style={delay(0.1)} text={report.pattern_paragraph} />
         <div className={s.tags}>
           {tags.map((tag, i) => (
             <span

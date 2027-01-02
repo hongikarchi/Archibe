@@ -7,9 +7,9 @@
 
 | 무엇 | 파일 |
 |---|---|
-| 문장 구조 · 문체 · 예시 · 금지 표현 | `backend/apps/recommendation/services/_report_prompts.py` |
+| 문장 구조 · 문체 · 예시 · 금지 표현 | `backend/apps/recommendation/services/_report_prompts.py` (① 패턴 문단의 것은 `pattern_paragraph/` 폴더) |
 | 사실 채택 기준값 (최소 장수, 배수, 비율 등) | `backend/config/settings.py` → `RECOMMENDATION['report_*']` |
-| 사실 계산 로직 | `backend/apps/recommendation/services/taste_facts.py` |
+| 사실 계산 로직 | `backend/apps/recommendation/services/pattern_paragraph/facts.py` |
 | 리포트 이름 규칙과 단어 | `backend/apps/recommendation/services/persona_name.py` |
 | 이 설명 | `docs/report-writing.md` (이 파일) |
 
@@ -19,14 +19,24 @@
 |---|---|---|
 | `persona_type` | 리포트 이름. 보드 이름 기본값으로도 쓰임. AI가 아니라 서버가 좋아한 건물의 태그로 지음: 분위기(정원이 많으면 "정원이 있는") + 재료 + 장소 (예: 고요한 나무집). 재료는 페르소나 아치의 몸통과 같음 | 사용자 언어 |
 | `name_source` | `tags` = 위 규칙으로 지은 이름. 없으면 예전에 AI가 지은 이름이라 이름 옆에 AI 표시가 붙음 | — |
-| `pattern_paragraph` | ① 스와이프 패턴 사실 문단 | 사용자 언어 |
+| `pattern_paragraph` | ① 스와이프 패턴 사실 문단. **지금은 꺼 둠 (#691)**, 빈 글로 저장됨 | 사용자 언어 |
 | `description` | ② 취향 해석 문단 | 사용자 언어 |
 | `dominant_programs` / `styles` / `materials` | 태그 칩 | **항상 영어** |
-| `taste_facts` | ①의 근거 사실 목록 (화면 비표시, 추적용) | — |
+| `taste_facts` | ①의 근거 사실 목록 (화면 비표시, 추적용). 꺼 둔 동안 저장하지 않음 | — |
 
 사용자 언어 = `UserProfile.language` (기본 `ko`).
 
 ## ① 패턴 문단 (`pattern_paragraph`)
+
+> **2027-01-02부터 꺼 둠 (사용자 결정, #691).** 페르소나 아치 설명과 겹치는 내용이 많아서입니다. 아래 규칙은 다시 켤 때 그대로 쓰입니다.
+>
+> | 꺼 둔 것 | 스위치 |
+> |---|---|
+> | 사실 계산, AI에게 이 문단을 시키는 규칙, 숫자 검사, 대신 쓰는 문장 | `backend/apps/recommendation/services/pattern_paragraph/` 폴더의 `PATTERN_PARAGRAPH_ENABLED` |
+> | 두 화면에서 보여주기 | `frontend/src/components/PatternParagraph.tsx`의 `SHOW_PATTERN_PARAGRAPH` |
+>
+> - 다시 켜려면 둘 다 `true`로 바꿉니다. 꺼 둔 동안 만든 리포트에는 이 문단이 없으므로 다시 생성해야 나옵니다.
+> - 아래 「사실 계산」도 하지 않으며 `taste_facts`를 저장하지 않습니다. 좋아하고 넘긴 건물은 보드에 남아 있어, 다시 켠 뒤 리포트를 다시 생성하면 계산됩니다.
 
 - "보여드린 건물 중…"으로 시작(좋아요·싫어요 사실 모두 동일), 끊기지 않고 이어지는 **한 문단**, 약 200자. 이 도입구는 문단 첫머리에 한 번만 쓰고 사실마다 반복하지 않음.
 - `taste_facts`에 있는 사실만 사용. 좋아한 특징 → 넘긴 특징 순서. 숫자는 최대 2개.

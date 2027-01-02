@@ -1,15 +1,19 @@
 """
-_pattern_text.py -- deterministic pattern_paragraph builders (pure, no Django/LLM).
+text.py -- the paragraph's model-request fields, numeric guard and deterministic
+fallback sentences (pure, no Django/LLM).
 
-2026-10-25 product decision: the persona report's pattern paragraph must ALWAYS
+2026-10-25 product decision (while switched on): the pattern paragraph must ALWAYS
 be present. When the LLM leaves it blank (or breaks a numeric guard) the server
 builds it here from the same facts the LLM was handed, using the exact
-templates from _report_prompts.py. HARD LINE: every number stated comes from a
+templates from prompt.py. HARD LINE: every number stated comes from a
 fact dict (ratio_display / liked_with / liked_total) -- never invented.
 
 Interpretive/generic fallbacks contain no digits at all.
 """
+import logging
 import re
+
+logger = logging.getLogger('apps.recommendation')
 
 # axis -> (ko modifier placed before "건물", en phrase placed after "with"/"had")
 _KO_LABEL = {
@@ -191,3 +195,58 @@ def numbers_allowed(text, facts, pattern_mode):
             allowed.update(_DIGIT_RE.findall(str(fact.get('value', ''))))
         return all(t in allowed for t in tokens)
     return True
+
+
+def request_fields(taste_facts):
+    """The paragraph's part of the model request."""
+    return {
+        'pattern_mode': _pattern_mode(taste_facts.get('tier', 'none')),
+        'facts': [
+            {k: v for k, v in fact.items() if k != 'building_ids'}
+            for fact in taste_facts.get('facts', [])
+        ],
+    }
+
+
+def _pattern_mode(tier):
+    # 'facts' = like/dislike facts (strict or relaxed), 'composition' = liked-only
+    # counts, 'interpretive' = no grounded fact -> number-free paragraph from tags.
+    return {
+        'strict': 'facts', 'relaxed': 'facts', 'composition': 'composition',
+    }.get(tier, 'interpretive')
+
+
+def fill_paragraph(report, lang, taste_facts, liked_tag_frequencies):
+    """Guard / fill pattern_paragraph (both i18n blocks + top level), set pattern_source.
+
+    Every number must come from real data, so LLM text is guarded and blanks are
+    filled deterministically.
+    """
+    facts = taste_facts.get('facts', [])
+    tier = taste_facts.get('tier', 'none')
+    pattern_mode = _pattern_mode(tier)
+    pattern_source = {'strict': 'facts', 'relaxed': 'relaxed', 'composition': 'composition'}.get(
+        tier, 'interpretive',
+    )
+    used_fallback = False
+    for key in ('ko', 'en'):
+        block = report['i18n'][key]
+        text = (block.get('pattern_paragraph') or '').strip()
+        if text and not numbers_allowed(text, facts, pattern_mode):
+            logger.warning(
+                'generate_persona_report: %s pattern_paragraph has ungrounded numbers (mode=%s); using fallback',
+                key, pattern_mode,
+            )
+            text = ''
+        if not text:
+            text, kind = build_fallback_paragraph(facts, liked_tag_frequencies, key)
+            used_fallback = True
+            logger.warning(
+                'generate_persona_report: blank/rejected %s pattern_paragraph; deterministic fallback (%s)',
+                key, kind,
+            )
+        block['pattern_paragraph'] = text
+    if used_fallback:
+        pattern_source = 'fallback'
+    report['pattern_paragraph'] = report['i18n'][lang]['pattern_paragraph']
+    report['pattern_source'] = pattern_source

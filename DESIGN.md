@@ -767,15 +767,15 @@ cards, saved reports, social cards and profile boards.
 right above it, both 14px.
 
 ### 8.14 Personality Pentagon
-Lives inside the profile photo circle: swiping the photo sideways flips it to the
-pentagon, without labels. Tapping the pentagon opens a bottom sheet with the type name
-in words, the labelled pentagon and "다시 진단하기". Flat: `--accent-1-fill` sheet, a
-darker shade of it (§1.2) for the pentagon, white for the person's shape. Tapping the photo
-side still changes the photo.
+Tapping the special arch band at the top of a profile (§8.16) opens a bottom sheet with the
+type name in words, the labelled pentagon and "다시 진단하기". Flat: `--accent-1-fill` sheet, a
+darker shade of it (§1.2) for the pentagon, white for the person's shape. The band says so in
+one 12px line on its ground strip. The profile photo no longer flips (2027-01-02, the special
+arch took the pentagon's place); tapping it only changes the photo.
 
-- **Not assessed yet**: an empty pentagon with a grey dashed outline, nothing inside.
+- **Not assessed yet**: the sheet shows an empty pentagon with a grey dashed outline, nothing inside.
 - **Another person**: their shape is white, the viewer's own shape is a dashed outline over
-  it in the sheet. Without a visible result there is only the photo: no dots, no hint, and
+  it in the sheet. Without a visible result the band has no hint and cannot be tapped, and
   the page does not say why.
 
 ### 8.15 Arch Scene and Stage Cards
@@ -815,9 +815,9 @@ is 16px; titles and running text sit 22px from the edge.
 | **Social** | Large 사람 / 공모전 segment (52px, surface-2 track, strong-fill highlight), filter chips below (38px), then the list. Competitions: accent-tint cards with a status pill and a large Jua "D-11"; closed ones on surface-2 |
 | **Messages, empty** | Scene in a `--radius-lg` card: a small arch carries a notebook and wanders slowly (15s loop). Title, one line, button "소셜에서 사람 찾기" to `/people` |
 | **Messages** | One rounded card per conversation: unread on `--accent-tint` with a count, read on a quiet surface. Without a photo the circle shows a white initial on one of four fixed colors |
-| **Profile** | Scene band with the special arch (200px, `--radius-lg`), photo circle 148px that flips to the pentagon (§8.14), name, counts, then board cards in two columns |
+| **Profile** | Scene band with the special arch (200px, `--radius-lg`) that opens the type sheet (§8.14), photo circle 96px, name (`--fs-title`), counts, then board cards in two columns |
 | **Assessment** | Progress bar (§8.13) under the top bar, question card with five pill answers; result as an accent card like the pentagon sheet |
-| **Profile, logged out** | What the QR code opens: logo, "로그인" at the right, scene band with the special arch, photo, name, role and affiliation, type name, public boards in two columns, and a fixed accent panel with one button, "내 취향 찾기". No tab bar, no counts, no links |
+| **Profile, logged out** | What the QR code opens: logo, "로그인" at the right, scene band with the special arch (not tappable), photo and name as on Profile, role and affiliation, type name, public boards in two columns, and a fixed accent panel with one button, "내 취향 찾기". No tab bar, no counts, no links |
 
 ### 8.17 Business Card
 Decided 2026-12-31. A sheet (§8.10) with one portrait card (306x500) that flips on tap,

@@ -122,7 +122,7 @@ function PublicProfile({ userId }: { userId: string }) {
             <div role="status" aria-label={t('profileB3.loadingProfile')}>
               <Skeleton radius="var(--radius-lg)" style={{ height: 200, marginBottom: 16 }} />
               <div className={s.identity}>
-                <Skeleton radius="50%" style={{ width: 120, height: 120 }} />
+                <Skeleton radius="50%" style={{ width: 96, height: 96 }} />
                 <Skeleton style={{ width: 140, height: 28, marginTop: 12 }} />
                 <Skeleton style={{ width: 100, marginTop: 8 }} />
               </div>
@@ -138,7 +138,7 @@ function PublicProfile({ userId }: { userId: string }) {
                   <img src={user.avatar_url} alt={t('profile.avatarAlt')} className={s.photo} onError={() => setPhotoFailed(true)} />
                 ) : (
                   <div className={s.photo} aria-hidden="true">
-                    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                       <circle cx="12" cy="8" r="4" />
                       <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
                     </svg>

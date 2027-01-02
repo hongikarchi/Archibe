@@ -1,8 +1,5 @@
 import { Fragment, useState, useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import FlipPhoto from '../../components/FlipPhoto.tsx'
-import PentagonChart from '../../components/PentagonChart.tsx'
-import EmptyPentagon from '../../components/EmptyPentagon.tsx'
 import PentagonSheet from '../../components/PentagonSheet.tsx'
 import ProfileArch from '../../components/profile/ProfileArch.tsx'
 import { personalityVector, type Axes } from '../../utils/pentagon.ts'
@@ -118,11 +115,12 @@ export default function ProfileHero({
     personality && t('profilePersonality.typeSuffix', { type: personality.type_code }),
   ].filter(Boolean).join(', ')
 
-  // Personality behind the photo (DESIGN.md §8.14). Another person without one
-  // (hidden or not assessed, deliberately not told apart) keeps a plain photo.
+  // The arch band opens the type sheet (DESIGN.md §8.14). Another person without a
+  // visible type (hidden or not assessed, deliberately not told apart) has a plain band.
   const vector = personalityVector(personality)
   const compare = !isMe ? personalityVector(myPersonality) : null
   const toAssessment = (label: string) => ({ label, onClick: () => navigate('/assessment') })
+  const canOpen = isMe || !!vector
   const sheetAction = isMe
     ? toAssessment(t(vector ? 'profilePersonality.retake' : 'profilePersonality.takeAssessment'))
     : myPersonalityState === 'ready' && !myPersonality
@@ -208,7 +206,7 @@ export default function ProfileHero({
     />
   ) : (
     <div className={styles.photo}>
-      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="var(--color-text-dim)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="12" cy="8" r="4"></circle>
         <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"></path>
       </svg>
@@ -259,21 +257,14 @@ export default function ProfileHero({
   return (
     /* HERO BLOCK — narrower nested column (max-width 480) */
     <div style={{ maxWidth: 480, margin: '0 auto 12px' }}>
-      <ProfileArch typeCode={personality?.type_code} />
+      <ProfileArch
+        typeCode={personality?.type_code}
+        hint={canOpen ? t(vector ? 'profilePersonality.openHint' : 'profilePersonality.takeHint') : undefined}
+        onOpen={canOpen ? () => setSheetOpen(true) : undefined}
+      />
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center' }}>
 
-        {isMe || vector ? (
-          <FlipPhoto
-            front={photo}
-            back={vector
-              ? <PentagonChart vector={vector} size="small" />
-              : <span className={styles.emptyShape}><EmptyPentagon /></span>}
-            backHint={t(vector ? 'profilePersonality.openHint' : 'profilePersonality.takeHint')}
-            onOpen={() => setSheetOpen(true)}
-          />
-        ) : (
-          <div style={{ marginBottom: 14 }}>{photo}</div>
-        )}
+        <div style={{ marginBottom: 12 }}>{photo}</div>
 
         {sheetOpen && (
           <PentagonSheet

@@ -7,7 +7,7 @@ import { splitTypeName } from '../utils/pentagon.ts'
 import s from './PentagonSheet.module.css'
 
 /*
- * PentagonSheet — the sheet behind the pentagon side of the profile photo
+ * PentagonSheet — the sheet the special arch band on a profile opens
  * (DESIGN.md §8.14). With `vector`: accent sheet with the type in words.
  * Without: quiet sheet, "not assessed yet".
  */

@@ -1,6 +1,6 @@
 # 특별 아치
 
-**작성** 2027-01-02 · **Status:** 모습은 사용자 확정 (2027-01-02), 앱 화면은 확인 전 · **이슈** hongikarchi/Archibe#652
+**작성** 2027-01-02 · **Status:** 사용자 확정 (2027-01-02, 모습과 앱 화면) · **이슈** hongikarchi/Archibe#652
 **코드** 규칙은 `frontend/src/utils/specialArch.ts`, 그림은 `frontend/src/components/archParts.tsx`, 색은 `archColors.ts`
 
 ## 1. 무엇인가

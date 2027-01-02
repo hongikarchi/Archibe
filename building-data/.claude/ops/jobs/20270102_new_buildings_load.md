@@ -196,7 +196,7 @@ as they do with the full file, whose tag tables are larger (above).
 
 - **Home feed: almost never.** `discovery_feed.py` and `discovery_pool.py` take `TABLESAMPLE SYSTEM (2) ... LIMIT 120` (or 400). The
   sample comes in the order of the table and the limit cuts off its end, where new rows are. In the trial 0.3 % and 0.7 % of the
-  drawn buildings were new, at a share of 45 %. The present rows at the end have the same problem. It needs a change in `backend/`.
+  drawn buildings were new, at a share of 45 %. The present rows at the end have the same problem. Fixed in `backend/` with #687.
 - **Start by tags:** on equal score, buildings from more sources and a better tier come first; the new ones have one source and
   tier T3, so they come last.
 - **Nearest neighbours, the random part of a session, offices:** they take part like any other.
